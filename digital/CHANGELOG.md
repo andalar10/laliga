@@ -12,6 +12,7 @@ Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su
 - La caché de la app pasa a `lj-v4`.
 - **Cambio de fila**: al caer en la casilla se abre solo el Mercado con las dos filas a la vez (nombre, posición, club y precio de cada futbolista) y un botón «Renovar fila» encima de cada una, para decidir cuál renovar.
 - **Cartas de acción secretas**: en «Últimas jugadas» y en el Registro ya no se ve qué carta de acción roba un rival (solo «roba una carta de acción»); quien la roba la ve en su mano. Las de efecto inmediato (contrato, sanciones, ingresos) siguen siendo públicas.
+- **Fase 2 (partidos)**: en el panel del partido se ve la carta del futbolista que actúa junto al texto del paso; la clasificación cabe en el móvil y muestra 🥇🥈🥉 al acabar, con el campeón destacado en dorado. `tests/shots_fase2.py` simula una liga y saca capturas de cada paso.
 - **Corrección**: en móviles con otra fuente el nombre del futbolista quedaba tapado en el mercado; las cartas ya reservan siempre su espacio (nombre, club y habilidades nunca se encogen) y se comprueba con una fuente más ancha.
 
 ### Comprobaciones anti-regresión (añadidas)

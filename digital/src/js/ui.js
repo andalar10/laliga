@@ -266,7 +266,7 @@
     const ids = L.equipos.map((q) => q.id); const ord = LJ.liga.ordenar(L.tabla, ids);
     return '<table class="score liga"><tr><th>#</th><th>Equipo</th><th>PJ</th>' + (mini ? '' : '<th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th>') + '<th>DG</th><th>Pts</th></tr>' + ord.map((id, i) => {
       const t = L.tabla[id];
-      return '<tr class="' + (id === A.yo ? 'turno' : '') + '"><td>' + (i + 1) + '</td><td><span class="dot" style="background:' + colorEq(id) + '"></span> ' + esc(nombreDe(id)) + (id === A.yo ? ' (tú)' : '') + '</td><td>' + t.pj + '</td>' + (mini ? '' : '<td>' + t.g + '</td><td>' + t.e + '</td><td>' + t.p + '</td><td>' + t.gf + '</td><td>' + t.gc + '</td>') + '<td>' + (t.gf - t.gc) + '</td><td><b>' + t.pts + '</b></td></tr>';
+      return '<tr class="' + (id === A.yo ? 'turno' : '') + '"><td>' + (['🥇', '🥈', '🥉'][i] && A.E.fase === 'final' ? ['🥇', '🥈', '🥉'][i] : i + 1) + '</td><td class="eq"><span class="dot" style="background:' + colorEq(id) + '"></span> ' + esc(nombreDe(id)) + (id === A.yo ? ' (tú)' : '') + '</td><td>' + t.pj + '</td>' + (mini ? '' : '<td>' + t.g + '</td><td>' + t.e + '</td><td>' + t.p + '</td><td>' + t.gf + '</td><td>' + t.gc + '</td>') + '<td>' + (t.gf - t.gc) + '</td><td><b>' + t.pts + '</b></td></tr>';
     }).join('') + '</table>';
   }
   function listaJornada(k) {
@@ -293,14 +293,15 @@
     const E = A.E; const L = E.liga; const pt = E.partido;
     if (!L) return '';
     if (!pt) {
-      if (E.fase === 'final') { const ord = LJ.liga.ordenar(L.tabla, L.equipos.map((q) => q.id)); return '<div class="card-box c"><h2>🏆 ¡' + esc(nombreDe(ord[0])) + ' gana LALIGA!</h2><div class="mut">' + L.tabla[ord[0]].pts + ' puntos · diferencia de goles ' + (L.tabla[ord[0]].gf - L.tabla[ord[0]].gc) + '</div></div>'; }
+      if (E.fase === 'final') { const ord = LJ.liga.ordenar(L.tabla, L.equipos.map((q) => q.id)); return '<div class="card-box c campeon"><h2>🏆 ¡' + esc(nombreDe(ord[0])) + ' gana LALIGA!</h2><div class="mut">' + L.tabla[ord[0]].pts + ' puntos · diferencia de goles ' + (L.tabla[ord[0]].gf - L.tabla[ord[0]].gc) + '</div></div>'; }
       return '<div class="card-box c">Entre partidos…</div>';
     }
     const cols = [pt.l, pt.v];
     let h = '<div class="c mut">Jornada ' + (L.j + 1) + ' de ' + L.cal.length + ' · ' + (L.j < L.cal.length / 2 ? '1ª' : '2ª') + ' vuelta</div>';
     h += '<div class="mpart-score"><span style="border-bottom:3px solid ' + colorEq(pt.l) + '">' + esc(nombreDe(pt.l)) + '</span><b>' + pt.marcador[pt.l] + '</b><i>–</i><b>' + pt.marcador[pt.v] + '</b><span style="border-bottom:3px solid ' + colorEq(pt.v) + '">' + esc(nombreDe(pt.v)) + '</span></div>';
     h += '<div class="c mut sm">Jugada ' + Math.min(pt.ronda * 2 + pt.k + 1, 6) + ' de 6 · ' + (pt.jug ? 'línea de ' + LJ.liga.NOM_LINEA[pt.jug.linea] : 'cierre') + '</div>';
-    h += '<div class="card-box c b">' + esc(textoPaso(pt)) + '</div>';
+    const actCarta = pt.jug && pt.jug.carta && pt.paso !== 'mas90' ? '<div class="act-carta">' + cartaHTML(pt.jug.carta, { med: true }) + '</div>' : '';
+    h += '<div class="card-box paso-box' + (actCarta ? ' con' : ' c b') + '">' + actCarta + '<div class="txt c b">' + esc(textoPaso(pt)) + '</div></div>';
     h += '<div class="card-box"><h3>Últimas jugadas</h3><div class="log">' + E.log.slice(-9).reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div>';
     h += '<details class="card-box"><summary><b>Alineaciones</b></summary>' + cols.map((id) => pt.al[id] ? '<h3>' + esc(nombreDe(id)) + '</h3>' + campo({ slots: pt.al[id], suplentes: [] }, pt.jug && pt.jug.eq === id ? pt.jug.slot : null) : '<div class="mut" style="margin:6px 0">' + esc(nombreDe(id)) + ': rival sin entrenador (mismos valores en las tres líneas)</div>').join('') + '</details>';
     h += '<div class="card-box"><h3>Jornada ' + (L.j + 1) + '</h3>' + listaJornada(L.j) + '</div>';

@@ -254,3 +254,9 @@ table.liga td,table.liga th{padding:4px 5px}
 .fila-pick .col{display:flex;flex-direction:column;gap:6px}.fila-pick .carta.mini{--cw:var(--cw);width:100%;font-size:13px}
 .fila-pick .m-dots{display:none}.fila-pick .m-nm{min-width:0;flex:1}.fila-pick .m-nm b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:.95em;line-height:1.05;word-break:break-word}.fila-pick .m-nm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fila-pick .carta.mini .in{min-height:3.4em}
 .fila-pick .m-nm b{word-break:normal!important;overflow-wrap:normal;font-size:.88em}
+/* fase 2 */
+.paso-box.con{display:flex;align-items:center;gap:12px;padding:10px}.paso-box .act-carta{--cw:104px;width:104px;flex:none}.paso-box .act-carta .carta{--cw:104px;width:104px}.paso-box .txt{flex:1;text-align:left;font-size:1.05em}
+.score.liga td.eq{white-space:nowrap}
+.campeon{background:linear-gradient(160deg,#4a3a0a,#171b2e 70%)!important;border:2px solid #ffd966!important;box-shadow:0 0 24px #ffd96655}.campeon h2{color:#ffd966;margin:.2em 0}
+.mpart-score b{transition:transform .3s}
+.score.liga{width:100%;font-size:.84em;table-layout:auto}.score.liga th,.score.liga td{padding:6px 3px;text-align:center}.score.liga td.eq,.score.liga th:nth-child(2){text-align:left}
