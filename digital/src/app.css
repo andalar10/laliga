@@ -260,3 +260,13 @@ table.liga td,table.liga th{padding:4px 5px}
 .campeon{background:linear-gradient(160deg,#4a3a0a,#171b2e 70%)!important;border:2px solid #ffd966!important;box-shadow:0 0 24px #ffd96655}.campeon h2{color:#ffd966;margin:.2em 0}
 .mpart-score b{transition:transform .3s}
 .score.liga{width:100%;font-size:.84em;table-layout:auto}.score.liga th,.score.liga td{padding:6px 3px;text-align:center}.score.liga td.eq,.score.liga th:nth-child(2){text-align:left}
+.caras{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.cara{display:flex;align-items:center;gap:8px;background:#0b0f14;border:1px solid #ffffff22;border-radius:10px;padding:9px 10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;font-size:.95em}
+.cara em{font-style:normal;flex:none;width:1.7em;height:1.7em;border-radius:50%;background:#ffd966;color:#111;display:flex;align-items:center;justify-content:center;font-weight:800}
+.cara b{font-weight:400;flex:none}.cara span{min-width:0}.cara.g{border-color:#3fbf7a88}.cara.g span{color:#8dffb8}.cara.b{border-color:#e0555588}.cara.b span{color:#ff9a9a}
+.lin-jug{display:flex;flex-direction:column;gap:6px;margin-top:4px}.fila-j{display:flex;align-items:center;gap:8px}.fila-j .nums{display:flex;gap:4px;flex:none;min-width:3.6em}
+.fila-j .nums i{font-style:normal;width:1.9em;height:1.9em;border-radius:50%;background:#ffd966;color:#111;display:flex;align-items:center;justify-content:center;font-weight:800}
+.fila-j .carta.mini{flex:1;font-size:15px}.fila-j .sin{flex:1;font-size:.9em;opacity:.75;border:1px dashed #ffffff44;border-radius:10px;padding:8px}
+.act-mini .carta.mini{font-size:15px;margin:0 auto;max-width:360px}
+.card-box.peq{padding:8px 12px}.card-box.peq h3{font-size:.95em;margin:0 0 4px}.card-box.peq .log{font-size:.85em;max-height:none}.card-box.peq .log>div{padding:3px 8px}
+.fila-j{min-width:0}.fila-j .carta.mini{min-width:0;width:auto;max-width:100%}.fila-j .carta.mini .m-dots{display:none}

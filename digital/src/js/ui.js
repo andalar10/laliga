@@ -290,6 +290,24 @@
       default: return '';
     }
   }
+  /* Detalle del paso de un partido: qué futbolista toca con cada número, o qué acción da cada número. */
+  function carasHTML(caras) {
+    return '<div class="caras">' + caras.map((a, i) => { const d = LJ.mazo.acts[a] || { n: a, t: 'n' }; return '<div class="cara ' + d.t + '"><em>' + (i + 1) + '</em><b>' + (ICO_ACC[a] || '') + '</b><span>' + esc(d.n) + '</span></div>'; }).join('') + '</div>';
+  }
+  function detallePaso(pt) {
+    const j = pt.jug; if (!j || pt.paso === 'mas90') return '';
+    const al = pt.al[j.eq]; const k = LJ.mazo;
+    if (j.paso === 'jugador' && al) {
+      const ss = al.filter((x) => x.pos === j.linea);
+      return '<div class="mut sm c" style="margin:8px 0 4px">Número del dado → futbolista de ' + LJ.liga.NOM_LINEA[j.linea] + ' de ' + esc(nombreDe(j.eq)) + '</div><div class="lin-jug">' + ss.map((x) =>
+        '<div class="fila-j' + (x.carta ? '' : ' vacio') + '"><span class="nums">' + x.nums.map((n) => '<i>' + n + '</i>').join('') + '</span>' + (x.carta ? cartaHTML(x.carta, { mini: true }) : '<span class="sin">Sin futbolista · valen las acciones del sistema</span>') + '</div>').join('') + '</div>';
+    }
+    if (j.paso === 'accion' || j.paso === 'salvador') {
+      const c = j.carta ? Mo.carta(j.carta) : null;
+      return '<div class="mut sm c" style="margin:8px 0 4px">' + (c ? 'Número del dado → acción de ' + esc(c.name) : 'Acciones del sistema (casilla sin futbolista)') + '</div>' + (c ? '<div class="act-mini">' + cartaHTML(j.carta, { mini: true }) + '</div>' : '') + carasHTML(c ? c.acts : LJ.liga.GENERICAS[j.linea]);
+    }
+    return '';
+  }
   function panelPartido() {
     const E = A.E; const L = E.liga; const pt = E.partido;
     if (!L) return '';
@@ -301,9 +319,8 @@
     let h = '<div class="c mut">Jornada ' + (L.j + 1) + ' de ' + L.cal.length + ' · ' + (L.j < L.cal.length / 2 ? '1ª' : '2ª') + ' vuelta</div>';
     h += '<div class="mpart-score"><span style="border-bottom:3px solid ' + colorEq(pt.l) + '">' + esc(nombreDe(pt.l)) + '</span><b>' + pt.marcador[pt.l] + '</b><i>–</i><b>' + pt.marcador[pt.v] + '</b><span style="border-bottom:3px solid ' + colorEq(pt.v) + '">' + esc(nombreDe(pt.v)) + '</span></div>';
     h += '<div class="c mut sm">Jugada ' + Math.min(pt.ronda * 2 + pt.k + 1, 6) + ' de 6 · ' + (pt.jug ? 'línea de ' + LJ.liga.NOM_LINEA[pt.jug.linea] : 'cierre') + '</div>';
-    const actCarta = pt.jug && pt.jug.carta && pt.paso !== 'mas90' ? '<div class="act-carta">' + cartaHTML(pt.jug.carta, { med: true }) + '</div>' : '';
-    h += '<div class="card-box paso-box' + (actCarta ? ' con' : ' c b') + '">' + actCarta + '<div class="txt c b">' + esc(textoPaso(pt)) + '</div></div>';
-    h += '<div class="card-box"><h3>Últimas jugadas</h3><div class="log">' + E.log.slice(-9).reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div>';
+    h += '<div class="card-box paso-box"><div class="c b">' + esc(textoPaso(pt)) + '</div>' + detallePaso(pt) + '</div>';
+    h += '<div class="card-box peq"><h3>Últimas jugadas</h3><div class="log">' + E.log.slice(-4).reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div>';
     h += '<details class="card-box"><summary><b>Alineaciones</b></summary>' + cols.map((id) => pt.al[id] ? '<h3>' + esc(nombreDe(id)) + '</h3>' + campo({ slots: pt.al[id], suplentes: [] }, pt.jug && pt.jug.eq === id ? pt.jug.slot : null) : '<div class="mut" style="margin:6px 0">' + esc(nombreDe(id)) + ': rival sin entrenador (mismos valores en las tres líneas)</div>').join('') + '</details>';
     h += '<div class="card-box"><h3>Jornada ' + (L.j + 1) + '</h3>' + listaJornada(L.j) + '</div>';
     return h;
