@@ -23,4 +23,7 @@ for f in ('sw.js', 'manifest.webmanifest'):
     shutil.copy(S(f), os.path.join(R, 'dist', f))
 for f in glob.glob(S('icons', '*.png')):
     shutil.copy(f, os.path.join(R, 'dist', os.path.basename(f)))
+os.makedirs(os.path.join(R, 'dist', 'audio'), exist_ok=True)
+for f in glob.glob(S('audio', '*.mp3')):
+    shutil.copy(f, os.path.join(R, 'dist', 'audio', os.path.basename(f)))
 print('OK dist/index.html', round(len(html) / 1024), 'KB ·', len(mazos), 'mazo(s):', ', '.join(m['id'] for m in mazos))
