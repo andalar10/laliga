@@ -9,7 +9,7 @@ S = lambda *p: os.path.join(R, 'src', *p)
 rd = lambda p: open(p, encoding='utf-8').read()
 safe = lambda t: t.replace('</script', '<\\/script')
 mazos = [json.load(open(f, encoding='utf-8')) for f in sorted(glob.glob(S('data', '*.json')))]
-orden = ['board', 'formations', 'engine', 'net', 'ui']
+orden = ['board', 'formations', 'engine', 'bots', 'net', 'ui']
 html = rd(S('index.template.html'))
 html = html.replace('/*@CSS@*/', rd(S('app.css')))
 html = html.replace('/*@CONFIG@*/', safe(rd(S('config.js'))))

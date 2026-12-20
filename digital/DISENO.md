@@ -28,5 +28,8 @@ Ninguna: la 15 y la 26 son «Ficha defensas». Corregir cualquier casilla es cam
 - Los que completan 3 vueltas dejan de jugar (opción `seguir`).
 - Clausulazo permitido aunque el jugador tenga «sin fichar».
 
+## Máquinas (bots)
+`bots.js`: `LJ.bots.decidir(estado)` es una función pura que devuelve la acción del bot al que le toca. El anfitrión (`net.js`, `programarBots`) la ejecuta con retardo y reintenta con una acción segura (tirar/terminar) si fuese rechazada, para no bloquear nunca la partida. Los bots son jugadores normales con `bot:true` e id `botN`; no reciben mensajes privados. `?rapido=1` reduce las pausas para los tests.
+
 ## Red
 `?red=local` fuerza BroadcastChannel; `&cid=nombre` fija el id del dispositivo para probar varias pestañas en un mismo navegador. Con Supabase hay que rellenar `src/config.js` (URL + clave publicable); no se usan tablas.

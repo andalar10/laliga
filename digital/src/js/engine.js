@@ -11,7 +11,7 @@
 
   const COLORES = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fa5'];
   const NOM_COLOR = ['Rojo', 'Azul', 'Verde', 'Amarillo', 'Morado', 'Naranja', 'Turquesa', 'Rosa'];
-  const OPCIONES = { mazo: 'champions', dados: 1, reglasPropias: true, vueltas: 3, dineroInicial: 150, finVueltas: 'detener', tacticas: 'azar', maxJugadores: 8 };
+  const OPCIONES = { mazo: 'champions', dados: 1, reglasPropias: true, vueltas: 3, dineroInicial: 150, finVueltas: 'detener', tacticas: 'azar', bots: 0, maxJugadores: 8 };
   const KEYS = {
     'Baja forma física': 'baja_forma', 'Tarjeta roja': 'tarjeta_roja', 'Finalización de contrato': 'contrato',
     'Sanción 7M': 'sancion7', 'Sanción 4M': 'sancion4', 'Eliminación de fila': 'elim_fila',
@@ -72,9 +72,23 @@
       pagado: {}, bote: 0, turno: null, dados: { seq: 0, valores: [], quien: null, motivo: '' }, log: [], logN: 0,
     };
   }
+  function quitarBot(e) {
+    for (let i = e.jugadores.length - 1; i >= 0; i--) if (e.jugadores[i].bot) { e.jugadores.splice(i, 1); e.opciones.bots = Math.max(0, e.opciones.bots - 1); return; }
+  }
+  function fijarBots(e, n) { // deja exactamente n rivales de la máquina en la sala
+    const humanos = e.jugadores.filter((q) => !q.bot).length;
+    if (humanos + n > e.opciones.maxJugadores) fallo('Máximo ' + e.opciones.maxJugadores + ' entrenadores en total (hay ' + humanos + ' personas)');
+    e.jugadores = e.jugadores.filter((q) => !q.bot);
+    for (let k = 1; k <= n; k++) {
+      const usados = e.jugadores.map((q) => q.color); const color = COLORES.findIndex((_, i) => !usados.includes(i));
+      e.jugadores.push({ id: 'bot' + k, bot: true, nombre: '🤖 Máquina ' + k, color, conectado: true, formacion: null, slots: [], suplentes: [], dinero: 0, casilla: 0, vueltas: 0, sinFichar: 0, mano: [], pendientes: [] });
+    }
+    e.opciones.bots = n;
+  }
   function unirse(e, id, nombre) {
     if (e.fase !== 'lobby') fallo('La partida ya ha empezado');
     if (jug(e, id)) return;
+    if (e.jugadores.length >= e.opciones.maxJugadores && e.jugadores.some((q) => q.bot)) quitarBot(e); // una máquina cede su sitio
     if (e.jugadores.length >= e.opciones.maxJugadores) fallo('Partida llena (máximo ' + e.opciones.maxJugadores + ' entrenadores)');
     nombre = String(nombre || '').trim().slice(0, 16) || 'Entrenador';
     if (e.jugadores.some((p) => p.nombre.toLowerCase() === nombre.toLowerCase())) nombre += ' ' + (e.jugadores.length + 1);
@@ -276,6 +290,12 @@
           const n = String(a.nombre || '').trim().slice(0, 16); if (!n) fallo('Escribe un nombre');
           if (e.jugadores.some((q) => q.id !== p.id && q.nombre.toLowerCase() === n.toLowerCase())) fallo('Ese nombre ya está cogido');
           p.nombre = n; break;
+        }
+        case 'bots': {
+          if (a.j !== e.hostId) fallo('Solo la mesa puede configurar las máquinas');
+          if (e.fase !== 'lobby') fallo('La partida ya ha empezado');
+          const n = a.n | 0; if (n < 0 || n > 7) fallo('Entre 0 y 7 rivales de la máquina');
+          fijarBots(e, n); break;
         }
         case 'tactica': {
           if (e.fase !== 'lobby') fallo('La partida ya ha empezado');

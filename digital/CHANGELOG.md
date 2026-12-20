@@ -2,6 +2,18 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.5 — Jugar contra la máquina · 2026-12-20
+
+- **Botón «Jugar solo contra la máquina»** en la pantalla de inicio: crea la partida, te mete como entrenador y añade 3 rivales simulados (se pueden cambiar).
+- **Rivales de la máquina configurables de 1 a 7** al crear la partida (selector − / + en las opciones de la sala; máximo 8 entrenadores entre personas y máquinas). Se pueden mezclar con personas: si la sala está llena y entra una persona, una máquina cede su sitio.
+- **Las máquinas juegan desde la mesa**, con una pausa para que se vea qué hacen (se espera a que acabe la animación del dado). Comportamiento: tiran, compran para completar los once huecos titulares gastando con cabeza (cada máquina tiene su «carácter»: más prudente o más lanzada), dan clausulazos solo si les compensa y tienen hueco, renuevan filas del mercado, usan «ficha de los descartes» y venden lo más barato cuando hay deudas. Cada máquina recibe sistema de juego al azar y su color.
+- Si se recarga la mesa durante una partida, las máquinas continúan.
+
+### Comprobaciones anti-regresión (añadidas)
+11. `tests/test_engine.js`: 40 partidas completas solo con máquinas (1–7 rivales) sin romper invariantes y sin que ninguna acción de máquina sea rechazada; titulares medios ≥ 7/11.
+12. Sala llena cede sitio a una persona; solo la mesa configura las máquinas; máximo 7.
+13. `tests/test_ui_solo.py`: una persona contra 6 máquinas completa la fase 1 en el navegador (modo rápido `?rapido=1` acorta las pausas).
+
 ## v0.4 — Icono de la aplicación · 2026-12-20
 
 - Nuevo icono «LALIGA de Dani · Andalar Soft» como icono de la PWA (192, 512, maskable, Apple y favicon). Sustituye al icono provisional.

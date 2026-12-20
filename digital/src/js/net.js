@@ -50,6 +50,7 @@
       this.t = transporte(tipo, codigo, (m) => this.recibir(m), (s) => { this.estadoRed = s; if (s === 'listo') this.publicar(true); onCambio(this); });
       this.ping = setInterval(() => this.t.enviar({ k: 'ping', v: this.e.v }), 5000);
       this.publicar(true);
+      this.programarBots();
     }
     guardar() { LS.set('lj_host_' + this.codigo, { e: this.e, tokens: this.tokens, cid: this.cid }); }
     publicar(forzar) {
@@ -57,12 +58,31 @@
       try { this.t.enviar({ k: 'estado', e: Mo().vistaPublica(this.e) }); } catch (_) { /* canal aún cerrado */ }
       this.e.jugadores.forEach((p) => {
         const priv = JSON.stringify(Mo().vistaPrivada(this.e, p.id));
+        if (p.bot) return;
         if (forzar || this.ultPriv[p.id] !== priv) { this.ultPriv[p.id] = priv; if (p.id !== this.cid) this.enviarPriv(p.id); }
       });
       this.onCambio(this);
+      this.programarBots();
+    }
+    /* Las máquinas juegan desde el anfitrión, con retardo para que los demás vean qué hacen. */
+    programarBots() {
+      if (this.timerBot || this.cerrado) return;
+      const e = this.e; if (e.fase !== 'fichajes' || !e.turno) return;
+      const p = Mo().jug(e, e.turno.j); if (!p || !p.bot) return;
+      const esc = /[?&]rapido=1/.test(location.search) ? 0.02 : 1;
+      const espera = (this.ultAcc === 'tirar' ? 2800 : this.ultAcc === 'terminar' ? 1400 : 1000) * esc;
+      this.timerBot = setTimeout(() => {
+        this.timerBot = null;
+        const a = LJ.bots.decidir(this.e); if (!a) return;
+        this.ultAcc = a.t; let r = this.aplicar(a);
+        if (!r.ok) { // red de seguridad: nunca debe bloquear la partida
+          const t = this.e.turno; const b = t && t.paso === 'tirar' && !t.pendiente ? { t: 'tirar', j: a.j } : { t: 'terminar', j: a.j };
+          this.ultAcc = b.t; r = this.aplicar(b); if (!r.ok) this.programarBots(); return;
+        }
+      }, espera);
     }
     enviarPriv(cid) { try { this.t.enviar({ k: 'priv', para: cid, p: Mo().vistaPrivada(this.e, cid), v: this.e.v }); } catch (_) { /* nada */ } }
-    aplicar(a) { const r = Mo().aplicar(this.e, a); if (r.ok) this.publicar(); return r; }
+    aplicar(a) { this.ultAcc = a.t; const r = Mo().aplicar(this.e, a); if (r.ok) this.publicar(); return r; }
     recibir(m) {
       if (!m || !m.k) return;
       if (m.k === 'hola') {
@@ -80,13 +100,13 @@
         if (!m.cid || this.tokens[m.cid] !== m.token) { this.t.enviar({ k: 'err', para: m.cid, msg: 'Sesión no válida: vuelve a unirte' }); return; }
         const a = Object.assign({}, m.a, { j: m.cid });
         if (a.t === 'opciones' || a.t === 'iniciar') { this.t.enviar({ k: 'err', para: m.cid, msg: 'Solo la mesa puede hacer eso' }); return; }
-        const r = Mo().aplicar(this.e, a);
+        this.ultAcc = a.t; const r = Mo().aplicar(this.e, a);
         if (r.ok) this.publicar(); else this.t.enviar({ k: 'err', para: m.cid, msg: r.error });
       }
     }
     /* el dispositivo host también puede ser jugador */
     unirseComoJugador(nombre) { const tok = rid(10); this.tokens[this.cid] = tok; return this.aplicar({ t: 'unirse', j: this.cid, nombre }); }
-    cerrar() { clearInterval(this.ping); this.t.cerrar(); }
+    cerrar() { this.cerrado = true; clearTimeout(this.timerBot); clearInterval(this.ping); this.t.cerrar(); }
     static restaurar(codigo) { const s = LS.get('lj_host_' + codigo); return s && s.e ? s : null; }
   }
 

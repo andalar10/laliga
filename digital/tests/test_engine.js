@@ -147,3 +147,40 @@ console.log('Clausulazos:', stats.clausulazos, '· Ventas forzadas por deuda:', 
   assert.strictEqual(new Set(e.jugadores.map((p) => p.color)).size, 8, '8 colores distintos');
   console.log('OK: sistemas repetidos permitidos (8 jugadores)');
 }
+
+/* ---- máquinas: partidas completas jugadas solo por bots (1 humano simulado con la misma IA + 1..7 rivales) ---- */
+{
+  LJ.bots = require('../src/js/bots.js');
+  let jugadas = 0, medias = [];
+  for (let s = 1; s <= Math.max(10, Math.min(N, 40)); s++) {
+    const rng = mulberry(s * 104729); const nb = 1 + (s % 7);
+    const e = Mo.nuevaPartida('BOT' + s, 'host', { dados: s % 2 ? 1 : 2 });
+    assert(Mo.aplicar(e, { t: 'unirse', j: 'h1', nombre: 'Humano' }, rng).ok);
+    assert(Mo.aplicar(e, { t: 'bots', j: 'host', n: nb }, rng).ok, 'configurar ' + nb + ' bots');
+    assert.strictEqual(e.jugadores.length, 1 + nb);
+    assert(Mo.aplicar(e, { t: 'iniciar', j: 'host' }, rng).ok);
+    e.jugadores.find((p) => p.id === 'h1').bot = true; // el «humano» también lo juega la IA en este test
+    let pasos = 0;
+    while (e.fase === 'fichajes') {
+      if (++pasos > 30000) throw new Error('partida con bots sin terminar (seed ' + s + ')');
+      const a = LJ.bots.decidir(e, rng); assert(a, 'el bot debe decidir algo');
+      const antes = e.v; const r = Mo.aplicar(e, a, rng);
+      assert(r.ok, 'acción de bot rechazada: ' + JSON.stringify(a) + ' → ' + r.error);
+      invariantes(e);
+    }
+    assert.strictEqual(e.fase, 'jornadas');
+    e.jugadores.forEach((p) => medias.push(p.slots.filter((x) => x.carta).length));
+    jugadas++;
+  }
+  const media = medias.reduce((a, b) => a + b, 0) / medias.length;
+  assert(media >= 7, 'los bots deberían completar casi todo su once titular (media ' + media.toFixed(1) + ')');
+  console.log('OK: ' + jugadas + ' partidas solo con máquinas (1–7 rivales) · titulares medios al final: ' + media.toFixed(1) + '/11');
+  // una persona que entra en sala llena desplaza a una máquina
+  const e2 = Mo.nuevaPartida('B2', 'host', {});
+  assert(Mo.aplicar(e2, { t: 'bots', j: 'host', n: 7 }).ok); assert(Mo.aplicar(e2, { t: 'unirse', j: 'x', nombre: 'X' }).ok); assert.strictEqual(e2.opciones.bots, 7);
+  assert(Mo.aplicar(e2, { t: 'unirse', j: 'y', nombre: 'Y' }).ok);
+  assert.strictEqual(e2.jugadores.length, 8); assert.strictEqual(e2.opciones.bots, 6);
+  assert(!Mo.aplicar(e2, { t: 'bots', j: 'x', n: 1 }).ok, 'solo la mesa configura las máquinas');
+  assert(!Mo.aplicar(e2, { t: 'bots', j: 'host', n: 8 }).ok, 'máximo 7 máquinas');
+  console.log('OK: sala llena cede el sitio a una persona; solo la mesa configura las máquinas');
+}

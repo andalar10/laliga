@@ -100,6 +100,7 @@
     const red = R.tipoPorDefecto() === 'supabase' ? 'Supabase Realtime' : 'solo este navegador (modo prueba: aún no hay Supabase configurado)';
     return '<div class="wrap"><div class="c"><div class="logo">LALIGA <span>EL JUEGO</span></div><div class="mut">Versión digital multijugador · Red: ' + red + '</div></div>' +
       (ses ? '<div class="card-box"><b>Partida en curso: ' + esc(ses.codigo) + '</b><div class="row" style="margin-top:8px"><button class="pri grow" data-a="reanudar">Volver a la partida</button><button data-a="olvidar">Olvidar</button></div></div>' : '') +
+      '<div class="card-box"><h3>🤖 Jugar solo contra la máquina</h3><div class="mut sm">Tú contra 1 a 7 entrenadores simulados. Eliges cuántos al crear la partida.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="solo">Jugar contra la máquina</button></div></div>' +
       '<div class="card-box"><h3>🖥️ Crear partida (la mesa)</h3><div class="mut sm">Este dispositivo guarda el tablero y las reglas. Los demás se unen con el código.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="crear">Crear partida</button></div></div>' +
       '<div class="card-box"><h3>📱 Unirme como entrenador</h3><div class="row"><input id="i-nombre" class="grow" placeholder="Tu nombre" maxlength="16" value="' + esc(A.nombre) + '"><input id="i-codigo" style="width:7em;text-transform:uppercase;letter-spacing:.2em" placeholder="CÓDIGO" maxlength="4" value="' + esc(hash) + '"></div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="unirse">Unirme</button></div></div>' +
       '<div class="card-box"><h3>📺 Solo ver (pantalla de la mesa)</h3><div class="row"><input id="i-codigo2" style="width:7em;text-transform:uppercase;letter-spacing:.2em" placeholder="CÓDIGO" maxlength="4" value="' + esc(hash) + '"><button class="grow" data-a="vermesa">Ver partida</button></div></div></div>';
@@ -122,6 +123,7 @@
       h += '<div class="card-box"><h3>Opciones</h3>' +
         '<label class="mut sm">Mazo</label><select data-change="optMazo">' + mazos.map((m) => '<option value="' + m.id + '"' + (m.id === o.mazo ? ' selected' : '') + '>' + esc(m.nombre) + '</option>').join('') + '</select>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Dados para mover la ficha</span><button class="sm' + (o.dados === 1 ? ' pri' : '') + '" data-a="optDados" data-n="1">1 dado</button><button class="sm' + (o.dados === 2 ? ' pri' : '') + '" data-a="optDados" data-n="2">2 dados</button></div>' +
+        '<div class="row" style="margin-top:10px"><span class="grow">Rivales de la máquina 🤖</span><button class="sm" data-a="optBots" data-n="' + Math.max(0, o.bots - 1) + '"' + (o.bots <= 0 ? ' disabled' : '') + '>−</button><b id="n-bots" style="min-width:1.5em;text-align:center">' + o.bots + '</b><button class="sm" data-a="optBots" data-n="' + (o.bots + 1) + '"' + (o.bots >= 7 || E.jugadores.length >= o.maxJugadores ? ' disabled' : '') + '>+</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Sistema de juego de cada entrenador</span><button class="sm' + (o.tacticas !== 'elegir' ? ' pri' : '') + '" data-a="optTacticas" data-v="azar">al azar</button><button class="sm' + (o.tacticas === 'elegir' ? ' pri' : '') + '" data-a="optTacticas" data-v="elegir">lo elige cada uno</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Reglas propias (Salvador, Killer, Visión de juego)</span><button class="sm' + (o.reglasPropias ? ' pri' : '') + '" data-a="optReglas">' + (o.reglasPropias ? 'Activadas' : 'Desactivadas') + '</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Al completar las vueltas…</span><button class="sm' + (o.finVueltas === 'detener' ? ' pri' : '') + '" data-a="optFin" data-v="detener">deja de jugar</button><button class="sm' + (o.finVueltas === 'seguir' ? ' pri' : '') + '" data-a="optFin" data-v="seguir">sigue hasta el final</button></div></div>';
@@ -349,6 +351,14 @@
     color(d) { enviar({ t: 'color', c: +d.c }); },
     renombrar() { const n = prompt('Tu nombre', (yo() || {}).nombre || ''); if (n) { A.nombre = n; R.LS.set('lj_nombre', n); enviar({ t: 'nombre', nombre: n }); } },
     optTacticas(d) { enviar({ t: 'opciones', opciones: { tacticas: d.v } }); },
+    solo() {
+      const n = prompt('Tu nombre', A.nombre || ''); if (!n) return; A.nombre = n; R.LS.set('lj_nombre', n);
+      conectarHost(R.nuevoCodigo(), null);
+      const r = A.host.unirseComoJugador(n);
+      if (r.ok) { A.yo = A.cid; A.P = Mo.vistaPrivada(A.host.e, A.cid); const r2 = A.host.aplicar({ t: 'bots', j: A.cid, n: 3 }); if (!r2.ok) toast(r2.error); }
+      render();
+    },
+    optBots(d) { const r = enviar({ t: 'bots', n: +d.n }); if (r && !r.ok) toast(r.error); },
     tactica(d, el) { enviar({ t: 'tactica', id: el.value }); },
     optMazo(d, el) { enviar({ t: 'opciones', opciones: { mazo: el.value } }); },
     optDados(d) { enviar({ t: 'opciones', opciones: { dados: +d.n } }); },
