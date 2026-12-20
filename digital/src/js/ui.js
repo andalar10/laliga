@@ -189,6 +189,8 @@
   function vJuego() {
     const E = A.E; const tabs = tabsDef();
     if (!A.tab || !tabs.some((t) => t[0] === A.tab)) A.tab = tabs[0][0];
+    const filaPend = pidoFila();
+    if (filaPend && !A.filaVista) { A.tab = 'mercado'; A.filaVista = true; window.scrollTo(0, 0); } else if (!filaPend) A.filaVista = false;
     let cuerpo = '';
     if (A.tab === 'mesa') cuerpo = vMesa();
     else if (A.tab === 'partido') cuerpo = '<div class="wrap">' + panelPartido() + '</div>';
@@ -207,8 +209,13 @@
     return '<div class="wrap"><div class="mesa"><div>' + anillo(centroTablero(true)) + '<div class="legend" style="margin-top:6px"><span>Toca una casilla para ver qué hace · borde punteado: por confirmar</span></div></div>' +
       '<div><div class="card-box">' + marcador() + '</div>' + (E.liga ? '<div class="card-box"><h3>Clasificación</h3>' + tablaLiga(true) + '</div>' : '') + '<div class="card-box"><h3>Últimas jugadas</h3><div class="log">' + E.log.slice(-8).reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div></div></div></div>';
   }
+  function pidoFila() { const E = A.E; const p = yo(); const t = E && E.turno; return !!(p && t && t.j === p.id && t.pendiente && t.pendiente.tipo === 'fila'); }
   function vMercado() {
     const E = A.E; const p = yo(); const posibles = p ? Mo.fichajesPosibles(E, p) : [];
+    if (pidoFila()) {
+      return '<div class="wrap"><div class="aviso">🔄 <b>Cambio de fila</b>: compara las dos filas y toca la que quieres renovar (se sustituyen sus 4 cartas)</div><div class="mkt fila-pick">' + E.mercado.map((col, c) =>
+        '<div class="col"><button class="pri grow" data-a="fila" data-n="' + c + '">🔄 Renovar fila ' + (c + 1) + '</button>' + col.map((id) => '<div>' + cartaHTML(id, { mini: true }) + '</div>').join('') + '</div>').join('') + '</div></div>';
+    }
     let info = '';
     if (E.turno && p && E.turno.j === p.id) {
       const pm = E.turno.permiso; const bloq = Mo.puedeFicharAhora(E, p);

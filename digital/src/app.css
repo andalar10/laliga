@@ -251,3 +251,6 @@ table.liga td,table.liga th{padding:4px 5px}
 .c-top{height:2.6em}.crest{height:2.5em;width:2.1em}.c-art{height:5.6em}.carta .af{max-height:1.62em}.c-acts{gap:.15em}.c-sk{margin:.3em 0 .25em}
 .carta .af{flex:none;height:1.62em;max-height:none}
 .c-sk span{max-width:100%;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+.fila-pick .col{display:flex;flex-direction:column;gap:6px}.fila-pick .carta.mini{--cw:var(--cw);width:100%;font-size:13px}
+.fila-pick .m-dots{display:none}.fila-pick .m-nm{min-width:0;flex:1}.fila-pick .m-nm b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:.95em;line-height:1.05;word-break:break-word}.fila-pick .m-nm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fila-pick .carta.mini .in{min-height:3.4em}
+.fila-pick .m-nm b{word-break:normal!important;overflow-wrap:normal;font-size:.88em}
