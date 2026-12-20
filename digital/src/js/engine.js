@@ -345,8 +345,11 @@
           const cobro = pagadoDe(e, id) / 2; p.dinero += cobro; quitar(p, id); e.descartes.push(id); delete e.pagado[id];
           log(e, p.nombre + ' vende a ' + carta(id).name + ' a la banca por ' + M(cobro), p.id); revisarDeuda(e, p); break;
         }
-        case 'colocar': {
-          const p = exigirTurno(e, a); const id = a.carta;
+        case 'colocar': { // recolocar la plantilla: en cualquier momento (no hace falta tener el turno) y solo dentro de la misma demarcación
+          if (e.fase === 'lobby') fallo('La partida aún no ha empezado');
+          const p = jug(e, a.j); if (!p) fallo('No estás en la partida');
+          if (e.turno && e.turno.pendiente && e.turno.pendiente.tipo === 'clausulazo') fallo('No se puede recolocar mientras se resuelve un clausulazo');
+          const id = a.carta;
           if (!cartasDe(p).includes(id)) fallo('Ese futbolista no es tuyo');
           const c = carta(id); const origen = p.slots.find((s) => s.carta === id);
           if (a.slot === 'sup') { if (!origen) fallo('Ya es suplente'); origen.carta = null; p.suplentes.push(id); }

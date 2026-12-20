@@ -247,11 +247,19 @@
     E.jugadores.forEach((p) => { if (Mo.cartasDe(p).includes(id)) dueño = p; });
     const enMercado = E.mercado.flat().includes(id); const p = yo(); let acc = '';
     let h = '<div>' + cartaHTML(id, {}) + '<div class="mut sm" style="margin:8px 0">' + (dueño ? 'Jugador de <b>' + esc(dueño.nombre) + '</b>' + (Mo.esCapitan(dueño, id) ? ' · es el capitán' : ' · pagó ' + M(Mo.pagadoDe(E, id))) : enMercado ? 'En el mercado' : E.descartes.includes(id) ? 'En los descartes' : '') + '</div>';
-    if (p && dueño && dueño.id === p.id && miTurno()) {
-      acc += '<button class="bad grow" data-a="vender" data-id="' + id + '">Vender por ' + M(Mo.pagadoDe(E, id) / 2) + '</button>';
+    if (p && dueño && dueño.id === p.id) {
+      const act = p.slots.find((s) => s.carta === id);
+      const bloq = E.turno && E.turno.pendiente && E.turno.pendiente.tipo === 'clausulazo';
+      const nombreSlot = (s) => TB.POSN[s.pos] + ' · 🎲 ' + s.nums.join('·') + (s.cap ? ' · C' : '');
+      h += '<div class="mut sm" style="margin:0 0 6px">Ahora: <b>' + (act ? esc(nombreSlot(act)) : 'suplente') + '</b></div>';
       const slots = p.slots.filter((s) => s.pos === c.pos && s.carta !== id);
-      slots.forEach((s) => { acc += '<button class="grow" data-a="colocar" data-id="' + id + '" data-slot="' + s.id + '">' + (s.carta ? 'Cambiar por ' + esc(Mo.carta(s.carta).shirt) : 'Titular') + (s.cap ? ' (C)' : '') + '</button>'; });
-      if (p.slots.some((s) => s.carta === id)) acc += '<button class="grow" data-a="colocar" data-id="' + id + '" data-slot="sup">A suplentes</button>';
+      if (slots.length || act) h += '<div class="mut sm" style="margin:6px 0 4px">Mover dentro de mi sistema (' + TB.POSNP[c.pos] + '):</div>';
+      if (bloq && (slots.length || act)) h += '<div class="aviso">No se puede recolocar mientras se resuelve un clausulazo</div>';
+      else {
+        slots.forEach((s) => { acc += '<button class="grow" style="flex:1 1 100%!important" data-a="colocar" data-id="' + id + '" data-slot="' + s.id + '">➜ ' + esc(nombreSlot(s)) + (s.carta ? ' (cambia con ' + esc(Mo.carta(s.carta).shirt) + ')' : ' (libre)') + '</button>'; });
+        if (act) acc += '<button class="grow" style="flex:1 1 100%!important" data-a="colocar" data-id="' + id + '" data-slot="sup">➜ A suplentes</button>';
+      }
+      if (miTurno()) acc += '<button class="bad grow" data-a="vender" data-id="' + id + '">Vender por ' + M(Mo.pagadoDe(E, id) / 2) + '</button>';
     }
     return h + '<div class="row">' + acc + '<button class="grow" data-a="cerrar">Cerrar</button></div></div>';
   }

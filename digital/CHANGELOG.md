@@ -2,6 +2,15 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.8 — Mover futbolistas dentro de mi sistema · 2026-12-20
+
+- **Un futbolista puede ir a cualquier casilla de su demarcación en tu sistema** (un medio a cualquiera de las casillas de medios, incluida la del capitán; igual con defensas y delanteros) y también a/desde suplentes. Si la casilla está ocupada, se intercambian; si está libre, simplemente se mueve.
+- **Se puede hacer en cualquier momento**, no solo en tu turno (la colocación no afecta a nadie más). Única excepción: mientras hay un clausulazo pendiente, para que nadie esquive un robo cambiando de capitán.
+- En «Mi equipo», toca a un futbolista (titular o suplente): la hoja muestra **dónde está ahora** y una lista de **casillas destino con sus números de dado** (🎲), la marca de capitán (C) y con quién se intercambia. Vender sigue siendo solo en tu turno.
+
+### Comprobaciones anti-regresión (añadidas)
+19. `tests/test_engine.js`: «recolocar jugadores» — movimiento a casilla libre, intercambio, suplente↔titular, casilla del capitán (cambia quién es capitán), rechazo de otra demarcación / carta ajena / jugador ajeno, bloqueo con clausulazo pendiente, funciona fuera de turno.
+
 ## v0.6 — Mazo LaLiga 26-27 como primera opción · 2026-12-20
 
 - **Nuevo mazo «LALIGA 26-27»**: 170 futbolistas de 20 clubes (incluye Deportivo, Racing y Málaga) con sus 6 caras, rarezas, precios y habilidades, extraídos del PDF imprimible de cartas. Las 56 cartas de acción son las mismas que las de Champions.

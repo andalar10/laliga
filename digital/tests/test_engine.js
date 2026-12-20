@@ -46,6 +46,40 @@ function invariantes(e) {
   e.mercado.forEach((col) => assert(col.length <= 4));
 }
 
+/* ---- recolocar la plantilla (colocar): dentro de la misma demarcación y fuera de turno ---- */
+(function () {
+  const rng = mulberry(7); const e = Mo.nuevaPartida('COL', 'host', { mazo: 'laliga', tacticas: 'elegir' });
+  ['A', 'B'].forEach((n, i) => Mo.aplicar(e, { t: 'unirse', j: 'j' + i, nombre: n }, rng));
+  Mo.aplicar(e, { t: 'tactica', j: 'j0', id: 'tiki-taka' }, rng); Mo.aplicar(e, { t: 'tactica', j: 'j1', id: 'tiki-taka' }, rng);
+  assert(Mo.aplicar(e, { t: 'iniciar', j: 'host' }, rng).ok);
+  const quien = e.turno.j, otro = e.jugadores.find((p) => p.id !== quien);
+  const meds = LJ.mazo.idsJ.filter((id) => LJ.mazo.jug[id].pos === 'MED').slice(0, 4);
+  const delc = LJ.mazo.idsJ.find((id) => LJ.mazo.jug[id].pos === 'DEL');
+  [meds[0], meds[1], meds[2], delc].forEach((id) => { e.pilas.forEach((q) => { const k = q.indexOf(id); if (k >= 0) q.splice(k, 1); }); e.mercado.forEach((q) => { const k = q.indexOf(id); if (k >= 0) q.splice(k, 1); }); });
+  const meSl = otro.slots.filter((s) => s.pos === 'MED');
+  meSl[0].carta = meds[0]; meSl[1].carta = meds[1]; otro.suplentes.push(meds[2], delc);
+  const col = (carta, slot, j) => Mo.aplicar(e, { t: 'colocar', j: j || otro.id, carta, slot }, rng);
+  // fuera de turno: un medio titular pasa a otra casilla de medios libre
+  assert(col(meds[0], meSl[2].id).ok, 'un medio puede ir a cualquier casilla de medios, aunque no sea tu turno');
+  assert.strictEqual(meSl[2].carta, meds[0]); assert.strictEqual(meSl[0].carta, null);
+  // intercambio entre dos casillas ocupadas
+  assert(col(meds[1], meSl[2].id).ok); assert.strictEqual(meSl[2].carta, meds[1]); assert.strictEqual(meSl[1].carta, meds[0]);
+  // suplente a una casilla ocupada: el ocupante pasa a suplente
+  assert(col(meds[2], meSl[0].id).ok && meSl[0].carta === meds[2]);
+  // la casilla del capitán admite a cualquier medio
+  const cap = meSl.find((s) => s.cap); assert(col(meds[1], cap.id).ok && cap.carta === meds[1] && Mo.esCapitan(otro, meds[1]));
+  // otra demarcación, casilla inexistente, carta ajena y jugador ajeno: rechazados
+  assert(!col(delc, meSl[0].id).ok, 'un delantero no puede jugar de medio');
+  assert(!col(meds[0], 'XX9').ok); assert(!col(meds[3], meSl[0].id).ok, 'carta que no es tuya');
+  assert(!col(meds[0], meSl[0].id, 'fantasma').ok, 'solo quien está en la partida');
+  // no se puede recolocar mientras hay un clausulazo pendiente
+  e.turno.pendiente = { tipo: 'clausulazo' }; assert(!col(meds[2], 'sup').ok, 'bloqueado con clausulazo pendiente'); e.turno.pendiente = null;
+  assert(col(meds[2], 'sup').ok && otro.suplentes.includes(meds[2]));
+  assert(col(meds[2], meSl[2].id).ok); assert(col(delc, otro.slots.find((s) => s.pos === 'DEL').id).ok);
+  invariantes(e);
+})();
+console.log('OK: recolocar jugadores en cualquier casilla de su demarcación');
+
 /* ---- una partida con bots ---- */
 function partida(seed, nJug, opts, stats) {
   const rng = mulberry(seed);
