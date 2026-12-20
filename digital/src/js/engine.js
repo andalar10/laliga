@@ -165,7 +165,8 @@
     if (!e.accionMazo.length) e.accionMazo = barajar(e.accionDescartes.splice(0), rng);
     if (!e.accionMazo.length) { log(e, 'No quedan cartas de acción'); return; }
     const id = e.accionMazo.pop(); const c = accion(id);
-    log(e, p.nombre + ' roba «' + c.nombre + '»', p.id);
+    const secreta = !['contrato', 'sancion7', 'sancion4', 'ingreso7', 'ingreso4'].includes(c.k); // las que se guardan son secretas: solo las ve quien las roba
+    log(e, p.nombre + ' roba ' + (secreta ? 'una carta de acción' : '«' + c.nombre + '»'), p.id);
     switch (c.k) {
       case 'baja_forma': case 'tarjeta_roja': p.pendientes.push(id); break;
       case 'contrato': contrato(e, p); descartarAccion(e, id); break;
