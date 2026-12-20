@@ -1,0 +1,92 @@
+# Reglas del juego (base para la versión digital)
+
+Fuente: manual oficial de Educa Borrás, "El Juego de LALIGA" (19783_Manual_instrucciones.pdf).
+Las reglas propias de Andrés van aparte, como módulo opcional. Lo marcado con ❓ son huecos que necesitan el tablero o los sistemas de juego físicos.
+
+## 1. Resumen
+- Objetivo: formar el mejor equipo fichando futbolistas y ganar la liga. Gana quien tiene más puntos; el desempate es la diferencia de goles.
+- Caja: 2 dados, tablero, 160 cartas de futbolista, 56 de acción, 12 fichas (6 colores × 2), 6 sistemas de juego, calendario y billetes.
+- Equipos: 4 o 6. Los equipos sin entrenador usan plantillas fijas, no fichan y no tienen turno propio.
+- La versión digital admite hasta 8 dispositivos (decisión de Andrés). ❓ Hay que decidir si hay un máximo de entrenadores (6) y si el dispositivo "mesa" no cuenta como jugador.
+
+## 2. Preparación
+1. Calendario de 4 o 6 equipos.
+2. Cada entrenador recibe un sistema de juego aleatorio (los sistemas son formaciones distintas).
+3. Mercado: las cartas de futbolista se barajan en 2 pilas boca abajo y se descubren 8 (4 de cada pila), en 2 filas de 4. Plata y oro son estrellas con mejores acciones.
+4. Cartas de acción boca abajo.
+5. Cada entrenador empieza con 150M.
+6. Cada entrenador tiene dos fichas: una para el tablero y otra para marcar goles.
+
+## 3. Fase 1: periodo de fichajes (las 3 vueltas)
+- Por turnos: tirar el dado y avanzar en sentido horario.
+- Al caer en una casilla de fichaje se pueden fichar los futbolistas que permita, del mercado. Fichar es opcional.
+- Precio: el impreso en la carta, pagado a la banca. Sin dinero no se ficha.
+- Venta opcional a la banca por la mitad del precio de compra; la carta va a descartes.
+- Colocación: cada futbolista va a su demarcación (POR, DEF, MED, DEL). No se cambia el sistema ni se coloca fuera de posición. Los sobrantes son suplentes.
+- Cada casilla del sistema tiene números (probabilidad de participar). El portero es la excepción. La casilla marcada C es el capitán, protegido del Clausulazo.
+- Tras cada fichaje se repone el hueco con una carta de la pila que corresponda.
+- Fin de la fase: cuando todos los entrenadores han pasado 3 veces por SALIDA.
+
+### Casillas del tablero
+| Casilla | Efecto |
+|---|---|
+| SALIDA | Pasar: cobras 6M. Caer exactamente: cobras 9M |
+| Carta de acción | Robas una carta de acción |
+| 4 Millones sanción | Pagas 4M al bote |
+| 6 Millones ingresos | Cobras 6M de la banca |
+| Ficha 1 defensa / medio / delantero / portero | Puedes fichar 1 de esa demarcación |
+| Ficha defensas / medios / delanteros / porteros | Puedes fichar cualquier número de esa demarcación |
+| Ficha 1 futbolista libre | 1 de cualquier demarcación |
+| Ficha 1 a mitad de precio | 1 de cualquier demarcación a mitad de precio |
+| Turno sin fichar | No puedes fichar este turno ni el siguiente |
+| Clausulazo | Compras un futbolista de otro entrenador por el doble de su precio de compra (cobra el otro). No vale con el capitán |
+| Bote | Te llevas todo el dinero acumulado por sanciones |
+| Cambio fila | Renuevas obligatoriamente una fila entera (4 nuevos). Ese turno no se ficha |
+| Actualización mercado | Renuevas obligatoriamente los 8. Ese turno no se ficha |
+
+Regla general: nunca se queda en negativo. Si no hay dinero para una sanción, hay que vender futbolistas a la banca por la mitad.
+
+❓ Faltan el número de casillas, su orden exacto y cuántas hay de cada tipo.
+
+### Cartas de acción (56)
+- Los tipos y el número de copias de cada uno están en `champions/index.html` (ACTION_TYPES).
+- Inmediatas: Finalización de contrato (el de mayor valor se va y la banca paga la mitad de su valor, o el valor completo si es el capitán), Sanción 7M / 4M, Ingresos 7M / 4M.
+- Solo en turno propio: Eliminación de fila, Eliminación de mercado, Ficha un futbolista de descartes.
+- Se guardan para la fase 2: GOL +90' (suma un gol al acabar un partido), VAR gol anulado (anula un gol rival, salvo de penalti o en propia puerta).
+- Afectan al primer partido de la jornada: Baja forma física (encajas un gol al inicio), Tarjeta roja (el de mayor valor no juega y lo sustituye un suplente si lo hay).
+
+## 4. Fase 2: jornadas
+- Calendario con ida y vuelta: 2 partidos contra cada rival.
+- Antes de cada partido se pueden reordenar los futbolistas dentro del sistema, sin alterarlo.
+- Quién empieza: cada entrenador tira el dado y empieza el que saque más.
+- Cada entrenador hace 3 jugadas por partido: defensas, medios y delanteros, alternando entre equipos. La primera siempre es de defensa.
+- Cada jugada tiene dos tiradas: (1) qué futbolista de la línea actúa, según los números de su casilla; (2) qué acción, según su carta. Si el número no tiene carta, valen las acciones impresas en el sistema.
+- Victoria 3 puntos, empate 1, derrota 0.
+- Tras cada jornada hay 2 turnos extra de fichajes.
+- Contra un rival sin entrenador se omite la tirada de futbolista (valores iguales en toda la línea).
+
+### Acciones de las caras del dado
+Pase atrás · Asistencia medio · Asistencia delantero · Tarjeta roja (sale del partido y no juega el siguiente) · Pérdida de balón (pasa el turno) · Gol en propia (gol rival, sin parada del portero) · Tiro a puerta (tira el portero rival) · Penalti · Libre directo · Córner.
+
+### Tiradas de penaltis, libres y córners
+| Situación | Resultado |
+|---|---|
+| Penalti a favor | Marca con 3-6 (con 2-6 si es lanzador de penaltis) |
+| Penalti en contra | El portero para con 1-2 (con 1-3 si es especialista) |
+| Libre directo | Gol con 5-6 (con 4-6 si es especialista). El portero no interviene |
+| Córner a favor | Gol con 6 (con 5-6 si es rematador de córners) |
+
+## 5. Módulo opcional: reglas propias de Andrés
+- **Salvador** (porteros): tras encajar un gol, tira el dado; si sale uno de los números indicados el gol se anula. Salvador 1-2-3 salva con 1, 2 o 3; Salvador 1-2 con 1 o 2; Salvador 1 solo con 1.
+- **Killer** (delanteros cracks) y **Visión de juego** (medios cracks): si la primera tirada con ese futbolista sale mala, se puede repetir una vez y vale la segunda.
+- Se activan al crear la partida.
+
+## 6. Huecos pendientes (necesito fotos o texto)
+1. Tablero: número de casillas, orden y tipo de cada una.
+2. Los 6 sistemas de juego: formación, números de probabilidad por casilla, posición de la C y acciones impresas.
+3. Cómo se dividen las 2 pilas del mercado. ❓ ¿Por posición, por rareza o al azar?
+4. Para qué sirven los 2 dados. El manual casi siempre dice "el dado". ❓ ¿Se tira uno o los dos, y se suman al mover?
+5. Valores fijos de los equipos sin entrenador.
+6. Calendarios de 4 y 6 equipos (se necesitan en la fase 2, no ahora).
+7. Billetes: el digital puede llevar el saldo como un número.
+8. "Turno sin fichar": el manual dice que afecta a este turno y al siguiente, caigas donde caigas. Lo implementaré tal cual.

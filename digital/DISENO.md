@@ -1,0 +1,32 @@
+# Diseño técnico — Juego La Liga digital
+
+## Estructura
+- `src/js/board.js` tablero (44 casillas, campo `conf` por casilla), `formations.js` tácticas (datos), `engine.js` motor de reglas puro, `net.js` red, `ui.js` interfaz.
+- `src/data/*.json` mazos (se extraen con `tools/extraer_mazo.py` desde el `index.html` de cada baraja).
+- `build.py` mete todo en un único `dist/index.html` (+ `sw.js`, manifest, icono). Sin framework.
+
+## Arquitectura: anfitrión autoritativo
+- El dispositivo **mesa** ejecuta el motor. Los móviles envían *acciones* (`tirar`, `fichar`, `vender`, …) y reciben el **estado público** (`estado`) y, aparte, su **información privada** (`priv`: mano de cartas de acción).
+- El anfitrión guarda la partida en `localStorage` (`lj_host_<código>`); si recarga, continúa.
+- Los clientes guardan `lj_cli_<código>` (id y token) para reconectar con el mensaje `hola`. El anfitrión emite `ping` cada 5 s.
+- Privacidad: los mensajes privados solo se filtran en cliente (cualquiera con conocimientos técnicos podría leerlos). Aceptable para una partida familiar; si hiciera falta algo más estricto habría que pasar por tablas con RLS.
+
+## Motor
+- Estado serializable; cartas por id (`p12` jugador, `a3` acción); `rng` inyectable para tests.
+- `aplicar(estado, accion, rng)` devuelve `{ok:true}` o `{ok:false,error}`; nunca lanza por una acción inválida.
+- `vistaPublica` oculta mazos y manos; `vistaPrivada` devuelve la mano.
+
+## Casillas por confirmar
+Ninguna: la 15 y la 26 son «Ficha defensas». Corregir cualquier casilla es cambiar una línea en `board.js`.
+
+## Sistemas de juego
+`formations.js` contiene los 6 sistemas reales como datos (líneas de izquierda a derecha como en la hoja, números de dado y marca `'C'` del capitán). Varios entrenadores pueden compartir sistema. La tabla de jugadas (penalti, libre directo, córner) y las consecuencias por cara de cada futbolista son de la fase 2 y aún no están modeladas.
+
+## Decisiones provisionales (❓)
+- Reparto de las dos pilas de mercado: mitades al azar.
+- 1 dado por defecto (opción de 2).
+- Los que completan 3 vueltas dejan de jugar (opción `seguir`).
+- Clausulazo permitido aunque el jugador tenga «sin fichar».
+
+## Red
+`?red=local` fuerza BroadcastChannel; `&cid=nombre` fija el id del dispositivo para probar varias pestañas en un mismo navegador. Con Supabase hay que rellenar `src/config.js` (URL + clave publicable); no se usan tablas.

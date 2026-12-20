@@ -1,0 +1,55 @@
+# CHANGELOG — Juego La Liga digital (PWA multijugador)
+
+Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
+
+## v0.3 — Sistema al azar u opcional, color de ficha y nombre · 2026-12-20
+
+### Qué cambia
+- **Por defecto el sistema de cada entrenador se asigna al azar al empezar.** La mesa puede cambiar la opción «Sistema de juego»: *al azar* para todos o *lo elige cada uno* (entonces cada jugador lo escoge en la sala, pudiendo repetirse).
+- **Cada jugador elige el color de su ficha** (8 colores, no se pueden repetir) y puede cambiar su nombre desde la sala de espera.
+- **Hasta 8 entrenadores** por defecto.
+- Casillas 15 y 26 confirmadas como «Ficha defensas»; ya no queda ninguna casilla por confirmar.
+
+### Comprobaciones anti-regresión (añadidas)
+8. Con sistema «al azar» no se puede elegir sistema; con «elegir» sí. Todos acaban con sistema aunque no elijan.
+9. Colores únicos (8 distintos con 8 jugadores), color repetido o fuera de rango rechazado, nombres únicos.
+10. `tests/test_ui.py`: la mesa activa «lo elige cada uno», un móvil cambia de color y dos eligen el mismo sistema.
+
+## v0.2 — Tablero y sistemas de juego reales · 2026-12-20
+
+### Qué cambia
+- **Los 6 sistemas reales con su nombre**, con los números de dado y el capitán de cada casilla transcritos de las hojas físicas: Amarrategui (5-4-1), Catenaccio (5-3-2), Tiki-Taka (4-3-3), Por las bandas (4-4-2), Fútbol Control (3-5-2) y ¡Al ataque! (3-4-3). Se retiran los provisionales (4-5-1 no existe en el juego).
+- **El capitán ya no siempre es un medio**: en Catenaccio es un defensa y en ¡Al ataque! un delantero.
+- **Cada entrenador elige su sistema en la sala de espera, y puede repetirse** entre jugadores (el juego de mesa no lo permite, el digital sí). Quien no elige recibe uno al azar, intentando no repetir mientras haya libres. Hasta 8 jugadores.
+- **Tablero corregido con la foto buena**: las casillas 23 y 34 estaban cambiadas (23 = Cambio de fila, 34 = Actualización de mercado), la 11 es «Ficha porteros» (varios). Todas las casillas pasan a confianza alta salvo la 15 y la 26.
+
+### Comprobaciones anti-regresión (añadidas a las de v0.1)
+5. Cada sistema: 11 casillas, 1 capitán, caras 1-6 repartidas exactamente una vez por línea (`tests/test_engine.js`).
+6. 8 jugadores con sistemas repetidos inician partida; un sistema inexistente se rechaza.
+7. `tests/test_ui.py`: dos móviles eligen el mismo sistema en la sala y la partida llega al final.
+
+## v0.1 — Prototipo de la fase 1 (fichajes) · 2026-12-20
+
+### Qué hace
+- **Partida multidispositivo por código de sala** (4 letras). Un dispositivo hace de **mesa** (pantalla pública + anfitrión) y hasta 6 jugadores entran desde su móvil (el límite técnico puede subirse a 8).
+- **Elección de mazo al crear la partida** (de momento solo Champions 26-27; el selector está listo para añadir LaLiga).
+- **Opciones de partida**: 1 o 2 dados, reglas propias (Salvador, Killer, Visión de juego), vueltas (3), dinero inicial (150M), qué hacer al completar las vueltas.
+- **Vistas**: mesa (tablero + marcador + registro + equipos de todos) y móvil de jugador (Tablero, Mercado, Mi equipo con su táctica, Rivales, Registro). Las cartas de acción en mano solo las ve su dueño.
+- **Tablero de 44 casillas** con peones, casillas por confirmar marcadas con borde punteado.
+- **Dados públicos** con animación visible en todos los dispositivos.
+- **Fase 1 completa**: mover, cobrar SALIDA (+6M / +9M exacto), comprar en los 2 mercados, vender (mitad), clausulazo (2×, el capitán es intocable), turno sin fichar, cambio de fila, actualización de mercado, sanciones al bote, cartas de acción, ventas forzadas por deuda, fin de fase al completar las vueltas.
+- **6 tácticas** como datos: 4-4-2, 4-3-3, 5-4-1, 3-4-3, 4-5-1, 3-5-2 (números de dado por casilla provisionales).
+- **Reconexión** con token, persistencia del anfitrión en el dispositivo, PWA instalable y con caché offline.
+- Transporte **Supabase Realtime Broadcast** (sin tablas) o **local** (`?red=local`, pestañas del mismo navegador, para pruebas).
+
+### Comprobaciones anti-regresión (ejecutar antes de entregar cualquier cambio)
+1. `node tests/test_engine.js 150` → 150 partidas completas sin violar invariantes (dinero ≥ 0, cartas únicas, ≤ 11 por equipo, etc.).
+2. `python3 tests/test_ui.py http://localhost:8765` (con `dist/` servido) → mesa + 3 móviles terminan la fase 1, mismo número de versión de estado en todos, sin errores de consola, sin manos ajenas en el estado público.
+3. `grep` de funciones clave que no deben desaparecer: en `engine.js` → `nuevaPartida`, `aplicar`, `vistaPublica`, `vistaPrivada`, `fichajesPosibles`, `candidatosClausulazo`; en `net.js` → `Host`, `Cliente`; en `ui.js` → `render`, `ACC`.
+4. `python3 build.py` genera `dist/index.html` con el mazo incluido.
+
+### Pendiente / por confirmar
+- Sentido de giro del tablero (la flecha de SALIDA apunta hacia CAMBIO FILA): confirmado por la foto, pendiente solo de jugar una partida real.
+- Supabase (andalar-projects) configurado en `src/config.js`; no se ha podido probar la red real desde el entorno de desarrollo (sin acceso a websockets): probar con 2 dispositivos.
+- Fase 2 (liga de jornadas): no implementada.
+- Mazo LaLiga: falta el `index.html` original de las cartas.

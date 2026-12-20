@@ -1,0 +1,149 @@
+/* Pruebas del motor: partidas completas de la fase 1 con bots aleatorios + comprobaciones de invariantes.
+ * Uso: node tests/test_engine.js [nº de partidas] */
+'use strict';
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const src = path.join(__dirname, '..', 'src');
+require(path.join(src, 'js/board.js')); require(path.join(src, 'js/formations.js'));
+const Mo = require(path.join(src, 'js/engine.js'));
+const LJ = globalThis.LJ;
+Mo.cargarMazo(JSON.parse(fs.readFileSync(path.join(src, 'data/champions.json'), 'utf8')));
+
+function mulberry(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/* ---- comprobaciones estáticas ---- */
+assert.strictEqual(LJ.tablero.N, 44, 'el tablero debe tener 44 casillas');
+const celdas = new Set(LJ.tablero.CASILLAS.map((c) => { const q = LJ.tablero.celda(c.i); return q.x + ',' + q.y; }));
+assert.strictEqual(celdas.size, 44, 'cada casilla ocupa una celda distinta');
+LJ.formaciones.DEFS.forEach((d) => {
+  const s = LJ.formaciones.slotsDe(d);
+  assert.strictEqual(s.length, 11, d.id + ' debe tener 11 futbolistas');
+  assert.strictEqual(s.filter((x) => x.cap).length, 1, d.id + ' un capitán');
+  ['DEF', 'MED', 'DEL'].forEach((p) => {
+    const nums = s.filter((x) => x.pos === p).flatMap((x) => x.nums).sort().join('');
+    assert.strictEqual(nums, '123456', d.id + ' ' + p + ': las caras 1-6 deben repartirse exactamente una vez');
+  });
+});
+
+/* ---- invariantes ---- */
+function invariantes(e) {
+  const vistos = new Map();
+  const ver = (id, donde) => { assert(!vistos.has(id), 'carta duplicada ' + id + ' en ' + donde + ' y ' + vistos.get(id)); vistos.set(id, donde); };
+  e.pilas.flat().forEach((i) => ver(i, 'pila')); e.mercado.flat().forEach((i) => ver(i, 'mercado')); e.descartes.forEach((i) => ver(i, 'descartes'));
+  e.jugadores.forEach((p) => { Mo.cartasDe(p).forEach((i) => ver(i, 'equipo ' + p.nombre)); });
+  assert.strictEqual(vistos.size, 160, 'deben existir las 160 cartas de futbolista, hay ' + vistos.size);
+  const va = new Map();
+  const vera = (id, d) => { assert(!va.has(id), 'carta de acción duplicada ' + id + ' ' + d); va.set(id, d); };
+  e.accionMazo.forEach((i) => vera(i, 'mazo')); e.accionDescartes.forEach((i) => vera(i, 'desc'));
+  e.jugadores.forEach((p) => { p.mano.forEach((i) => vera(i, 'mano')); p.pendientes.forEach((i) => vera(i, 'pend')); });
+  assert.strictEqual(va.size, 56, 'deben existir las 56 cartas de acción, hay ' + va.size);
+  e.jugadores.forEach((p) => {
+    assert(p.dinero >= 0, p.nombre + ' con dinero negativo: ' + p.dinero);
+    p.slots.forEach((s) => { if (s.carta) assert.strictEqual(Mo.carta(s.carta).pos, s.pos, 'carta fuera de su demarcación'); });
+    // si queda un hueco titular, no debe haber suplente de esa demarcación esperando
+    p.slots.forEach((s) => { if (!s.carta) assert(!p.suplentes.some((x) => Mo.carta(x).pos === s.pos), 'suplente sin promocionar'); });
+  });
+  e.mercado.forEach((col) => assert(col.length <= 4));
+}
+
+/* ---- una partida con bots ---- */
+function partida(seed, nJug, opts, stats) {
+  const rng = mulberry(seed);
+  const e = Mo.nuevaPartida('TEST', 'host', opts);
+  for (let i = 0; i < nJug; i++) assert(Mo.aplicar(e, { t: 'unirse', j: 'j' + i, nombre: 'Bot' + i }, rng).ok);
+  assert(Mo.aplicar(e, { t: 'iniciar', j: 'host' }, rng).ok);
+  let pasos = 0;
+  while (e.fase === 'fichajes') {
+    if (++pasos > 20000) throw new Error('la partida no termina (seed ' + seed + ')');
+    const t = e.turno, p = Mo.jug(e, t.j); let a;
+    const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+    if (t.pendiente) {
+      if (t.pendiente.tipo === 'fila') a = { t: 'elegir_fila', j: p.id, fila: Math.floor(rng() * 2) };
+      else if (t.pendiente.tipo === 'clausulazo') {
+        const c = Mo.candidatosClausulazo(e, p);
+        if (c.length && rng() < 0.6) { const x = pick(c); a = { t: 'clausulazo', j: p.id, objetivo: x.j, carta: x.carta }; stats.clausulazos++; } else a = { t: 'renunciar', j: p.id };
+      } else if (t.pendiente.tipo === 'deuda') { a = { t: 'vender', j: p.id, carta: pick(Mo.cartasDe(p)) }; stats.deudas++; }
+    } else if (t.paso === 'tirar') {
+      const mano = p.mano.filter((id) => ['elim_fila', 'elim_mercado', 'ficha_descartes'].includes(Mo.accion(id).k));
+      if (mano.length && rng() < 0.5) {
+        const id = pick(mano), k = Mo.accion(id).k;
+        if (k === 'elim_fila') a = { t: 'jugar_carta', j: p.id, carta: id, fila: Math.floor(rng() * 2) };
+        else if (k === 'elim_mercado') a = { t: 'jugar_carta', j: p.id, carta: id };
+        else if (e.descartes.length) a = { t: 'jugar_carta', j: p.id, carta: id, objetivo: pick(e.descartes) };
+      }
+      if (!a && Mo.cartasDe(p).length && rng() < 0.1) a = { t: 'vender', j: p.id, carta: pick(Mo.cartasDe(p)) };
+      if (!a) a = { t: 'tirar', j: p.id };
+    } else {
+      const f = Mo.fichajesPosibles(e, p);
+      if (f.length && rng() < 0.75) a = { t: 'fichar', j: p.id, carta: pick(f) }; else a = { t: 'terminar', j: p.id };
+    }
+    if (!a) a = { t: 'terminar', j: p.id };
+    const antes = e.v; const r = Mo.aplicar(e, a, rng);
+    if (!r.ok) { // un bot torpe puede intentar algo inválido (p.ej. jugar una carta sin descartes): debe fallar limpio y no cambiar nada
+      assert.strictEqual(e.v, antes); stats.rechazos++;
+      if (t.paso === 'tirar' && !t.pendiente && a.t !== 'tirar') { assert(Mo.aplicar(e, { t: 'tirar', j: p.id }, rng).ok); }
+      else if (t.pendiente) throw new Error('acción forzosa rechazada: ' + JSON.stringify(a) + ' -> ' + r.error);
+      else assert(Mo.aplicar(e, { t: 'terminar', j: p.id }, rng).ok);
+    }
+    stats.acciones[a.t] = (stats.acciones[a.t] || 0) + 1;
+    invariantes(e);
+  }
+  assert.strictEqual(e.fase, 'jornadas');
+  e.jugadores.forEach((p) => assert(p.vueltas >= e.opciones.vueltas, p.nombre + ' no completó las vueltas'));
+  stats.turnos += pasos; return e;
+}
+
+const N = parseInt(process.argv[2] || '120', 10);
+const stats = { acciones: {}, clausulazos: 0, deudas: 0, rechazos: 0, turnos: 0 };
+let k = 0;
+for (let s = 1; s <= N; s++) {
+  const nJug = 2 + (s % 5); const dados = s % 2 ? 1 : 2; const finVueltas = s % 3 ? 'detener' : 'seguir';
+  partida(s * 7919, nJug, { dados, finVueltas }, stats); k++;
+}
+console.log('OK:', k, 'partidas completas de la fase 1 sin violar ningún invariante');
+console.log('Acciones:', JSON.stringify(stats.acciones));
+console.log('Clausulazos:', stats.clausulazos, '· Ventas forzadas por deuda:', stats.deudas, '· Intentos inválidos rechazados:', stats.rechazos);
+
+/* ---- reglas concretas ---- */
+{
+  const rng = mulberry(5);
+  const e = Mo.nuevaPartida('T2', 'host', { dados: 1 });
+  Mo.aplicar(e, { t: 'unirse', j: 'a', nombre: 'Ana' }, rng); Mo.aplicar(e, { t: 'unirse', j: 'b', nombre: 'Ben' }, rng);
+  assert(!Mo.aplicar(e, { t: 'iniciar', j: 'a' }, rng).ok, 'solo la mesa inicia');
+  assert(Mo.aplicar(e, { t: 'iniciar', j: 'host' }, rng).ok);
+  const t = e.turno, p = Mo.jug(e, t.j), otro = e.jugadores.find((x) => x.id !== t.j);
+  assert(!Mo.aplicar(e, { t: 'tirar', j: otro.id }, rng).ok, 'no se puede tirar fuera de turno');
+  assert(!Mo.aplicar(e, { t: 'terminar', j: p.id }, rng).ok, 'no se puede terminar sin tirar');
+  assert(!Mo.aplicar(e, { t: 'fichar', j: p.id, carta: e.mercado[0][0] }, rng).ok, 'no se puede fichar sin casilla de fichaje');
+  // SALIDA: pasar cobra 6M, caer justo cobra 9M
+  p.casilla = 40; p.dinero = 100; const rng6 = () => 0.99; // dado = 6 → 40+6=46 → casilla 2, una pasada
+  assert(Mo.aplicar(e, { t: 'tirar', j: p.id }, rng6).ok);
+  assert.strictEqual(p.vueltas, 1); assert.strictEqual(p.casilla, 2);
+  const q = otro; e.turno = { j: q.id, paso: 'tirar', permiso: null, pendiente: null, noFichar: false, n: 9 };
+  q.casilla = 38; q.dinero = 100; const dinero0 = q.dinero; // 38+6=44 → casilla 0: cae justo
+  assert(Mo.aplicar(e, { t: 'tirar', j: q.id }, rng6).ok);
+  assert.strictEqual(q.casilla, 0); assert.strictEqual(q.vueltas, 1); assert.strictEqual(q.dinero, dinero0 + 9, 'caer justo en SALIDA cobra 9M');
+  // vistas: la pública no filtra manos ni pilas
+  const v = Mo.vistaPublica(e); assert(!('pilas' in v) && !('accionMazo' in v)); v.jugadores.forEach((x) => assert(!('mano' in x) && typeof x.manoN === 'number'));
+  assert(!JSON.stringify(v).includes('"mano"'));
+  console.log('OK: reglas concretas (turnos, SALIDA 6M/9M, permisos, vistas privadas)');
+}
+
+/* ---- sistemas repetidos: varios entrenadores pueden elegir el mismo ---- */
+{
+  const e = LJ.motor.nuevaPartida('TEST', 'a', { maxJugadores: 8 });
+  ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].forEach((id) => assert(LJ.motor.aplicar(e, { t: 'unirse', j: id, nombre: id }).ok));
+  assert(!LJ.motor.aplicar(e, { t: 'tactica', j: 'a', id: 'tiki-taka' }).ok, 'con sistema al azar no se puede elegir');
+  assert(LJ.motor.aplicar(e, { t: 'opciones', j: 'a', opciones: { tacticas: 'elegir' } }).ok);
+  ['a', 'b', 'c'].forEach((id) => assert(LJ.motor.aplicar(e, { t: 'tactica', j: id, id: 'tiki-taka' }).ok, 'elegir el mismo sistema'));
+  assert(!LJ.motor.aplicar(e, { t: 'tactica', j: 'a', id: 'inventado' }).ok, 'sistema inexistente debe rechazarse');
+  assert(!LJ.motor.aplicar(e, { t: 'color', j: 'a', c: 7 }).ok, 'color repetido rechazado (lo tiene el 8.º jugador)');
+  assert(LJ.motor.aplicar(e, { t: 'color', j: 'h', c: 7 }).ok, 'volver a elegir el propio color es válido');
+  assert(!LJ.motor.aplicar(e, { t: 'color', j: 'b', c: 9 }).ok, 'color fuera de rango rechazado');
+  assert(LJ.motor.aplicar(e, { t: 'nombre', j: 'b', nombre: 'Beto' }).ok && !LJ.motor.aplicar(e, { t: 'nombre', j: 'c', nombre: 'beto' }).ok, 'nombres únicos');
+  const r = LJ.motor.aplicar(e, { t: 'iniciar', j: 'a' }, Math.random); assert(r.ok, r.error);
+  assert.strictEqual(e.jugadores.filter((p) => p.formacion === 'tiki-taka').length >= 3, true);
+  assert(e.jugadores.every((p) => p.slots.length === 11), 'todos con 11 casillas');
+  assert(e.jugadores.every((p) => p.formacion), 'todos con sistema (los que no eligieron, al azar)');
+  assert.strictEqual(new Set(e.jugadores.map((p) => p.color)).size, 8, '8 colores distintos');
+  console.log('OK: sistemas repetidos permitidos (8 jugadores)');
+}
