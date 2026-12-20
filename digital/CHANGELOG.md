@@ -22,6 +22,15 @@ Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su
 15. Integridad de mazos: ≥160 futbolistas, 56 acciones, todos los clubes y caras definidos, ≥20 por posición.
 16. `tools/extraer_laliga_pdf.py` regenera `src/data/laliga.json` desde el PDF.
 
+## v0.7.1 — Reconexión más robusta de la mesa · 2026-12-20
+
+- Si el navegador (p. ej. el de una tele) anuncia el bloqueo de pantalla pero falla al pedirlo, ya no se queda la pantalla en «Conectando…»: el estado de la partida se pinta igualmente.
+- La pantalla «Conectando con la sala» explica en qué punto está: conectando al servidor, esperando a la mesa, o sin conexión (reintenta sola).
+
+### Comprobaciones anti-regresión (añadidas)
+19. Con `navigator.wakeLock.request` lanzando excepción, la mesa entra igualmente en la partida.
+20. Recargar la mesa de solo lectura y pulsar «Volver a la partida» reconecta (`tests` manuales con `BroadcastChannel`).
+
 ## v0.7 — Mesa que se adapta a la resolución (portátil y tele) · 2026-12-20
 
 - **La vista «Mesa» escala sola con la pantalla** en horizontal (≥ 900 px): tamaño de letra, tablero, cartas, marcador y dado crecen o se reducen según ancho y alto, y el tablero cabe siempre entero en alto (de 1280×720 a 4K). Sin modos ni parámetros nuevos; en móvil y vertical no cambia nada.

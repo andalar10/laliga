@@ -297,7 +297,7 @@
   function render() {
     const app = $('#app');
     if (!A.enSala) { app.innerHTML = vInicio(); document.body.classList.remove('mesa-on'); return; }
-    if (!A.E) { app.innerHTML = '<div class="wrap c" style="padding-top:30vh"><div class="logo">LALIGA</div><div class="mut">Conectando con la sala ' + esc(A.codigo) + '…</div><div style="margin-top:20px"><button data-a="salir">Cancelar</button></div></div>'; return; }
+    if (!A.E) { app.innerHTML = '<div class="wrap c" style="padding-top:30vh"><div class="logo">LALIGA</div><div class="mut">Conectando con la sala ' + esc(A.codigo) + '…</div><div class="mut sm" style="margin-top:8px">' + (A.rol === 'host' ? 'Recuperando la partida guardada…' : A.red === 'error' || A.red === 'cerrado' ? '⚠️ Sin conexión con el servidor de salas; reintentando…' : A.red === 'listo' ? 'Servidor conectado. Esperando a que responda la mesa que creó la partida (debe tener la partida abierta).' : 'Conectando con el servidor…') + '</div><div style="margin-top:20px"><button data-a="salir">Cancelar</button></div></div>'; return; }
     try { Mo.activarMazo(A.E.opciones.mazo); } catch (_) { /* mazo no cargado */ }
     app.innerHTML = A.E.fase === 'lobby' ? vLobby() : vJuego();
     const top = $('.top'); if (top) document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px');
@@ -310,21 +310,24 @@
     const tj = E.turno ? E.turno.j : null;
     if (tj !== A.turnoAnt) { A.turnoAnt = tj; if (tj && tj === A.yo) { toast('🎲 ¡Es tu turno!'); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } }
     if (A.fase0 !== E.fase) { if (A.fase0 === 'lobby' && E.fase === 'fichajes') A.tab = null; A.fase0 = E.fase; }
-    if (A.rol !== 'jugador' && 'wakeLock' in navigator && !A.wl) navigator.wakeLock.request('screen').then((w) => { A.wl = w; }).catch(() => {});
+    if (A.rol !== 'jugador' && 'wakeLock' in navigator && !A.wl && !A.wlProbado) { /* algunos navegadores de tele lo anuncian pero fallan: nunca debe romper la conexión */
+      A.wlProbado = true;
+      try { const r = navigator.wakeLock.request('screen'); if (r && r.then) r.then((w) => { A.wl = w; }).catch(() => {}); } catch (_) { /* sin wake lock */ }
+    }
   }
 
   /* ---------- entrada/salida de sala ---------- */
   const sesion = (o) => (o ? R.LS.set('lj_sesion', o) : R.LS.del('lj_sesion'));
   function conectarHost(codigo, restaurado) {
     A.codigo = codigo; A.rol = 'host'; A.enSala = true; A.E = null; A.yo = restaurado && restaurado.e.jugadores.some((p) => p.id === A.cid) ? A.cid : null;
-    A.host = new R.Host(codigo, A.cid, R.tipoPorDefecto(), (h) => { A.host = h; A.E = Mo.vistaPublica(h.e); A.P = A.yo ? Mo.vistaPrivada(h.e, A.yo) : { mano: [] }; alEstado(); render(); }, restaurado);
+    A.host = new R.Host(codigo, A.cid, R.tipoPorDefecto(), (h) => { A.host = h; A.E = Mo.vistaPublica(h.e); A.P = A.yo ? Mo.vistaPrivada(h.e, A.yo) : { mano: [] }; try { alEstado(); } catch (_) { /* se pinta igualmente */ } render(); }, restaurado);
     sesion({ codigo, rol: 'host' });
   }
   function conectarCliente(codigo, nombre, rol) {
     A.codigo = codigo; A.rol = rol; A.enSala = true; A.E = null; A.yo = rol === 'jugador' ? A.cid : null; A.nombre = nombre;
     A.cli = new R.Cliente(codigo, A.cid, nombre, rol, R.tipoPorDefecto(), {
-      estado: (e) => { A.E = e; alEstado(); render(); }, priv: (p) => { A.P = p; render(); },
-      error: (m, fatal) => { toast(m); if (fatal) { salirSala(true); } }, red: (s) => { A.red = s; }, vivo: (v) => { if (v !== A.vivo) { A.vivo = v; render(); } },
+      estado: (e) => { A.E = e; try { alEstado(); } catch (_) { /* el estado se pinta igualmente */ } render(); }, priv: (p) => { A.P = p; render(); },
+      error: (m, fatal) => { toast(m); if (fatal) { salirSala(true); } }, red: (s) => { A.red = s; if (!A.E) render(); }, vivo: (v) => { if (v !== A.vivo) { A.vivo = v; render(); } },
     });
     sesion({ codigo, rol, nombre });
   }
