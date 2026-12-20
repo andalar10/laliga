@@ -1,0 +1,9 @@
+# LALIGA · El juego (digital)
+
+Versión digital multijugador (PWA) del juego de mesa LALIGA de Educa Borrás. Código en [`digital/`](digital/).
+
+- **Probar:** https://andalar10.github.io/laliga/ (se publica solo al hacer push a `main`).
+- **Cómo se juega:** un dispositivo crea la partida (la «mesa», pantalla pública) y los demás entran con el código de 4 letras desde el móvil.
+- **Documentación:** [`digital/REGLAS.md`](digital/REGLAS.md), [`digital/DISENO.md`](digital/DISENO.md), [`digital/CHANGELOG.md`](digital/CHANGELOG.md).
+- **Compilar en local:** `python3 digital/build.py` y servir `digital/dist/` (p. ej. `python3 -m http.server --directory digital/dist`).
+- **Tests:** `node digital/tests/test_engine.js 150` y `python3 digital/tests/test_ui.py http://localhost:8000`.
