@@ -426,7 +426,7 @@
   function mostrarDado(d) {
     try { LJ.audio.sfx('dado'); } catch (_) { /* sin audio */ }
     const ov = document.createElement('div'); ov.className = 'dado-ov';
-    ov.innerHTML = '<div class="dd">' + d.valores.map(() => '<div class="d roll">' + dadoHTML(1, 'xl') + '</div>').join('') + '</div><div class="t">' + esc(nombreDe(d.quien)) + ' tira…</div>';
+    ov.innerHTML = '<div class="dd">' + d.valores.map(() => '<div class="d roll">' + dadoHTML(1, 'xl') + '</div>').join('') + '</div><div class="t">' + esc(nombreDe(d.quien)) + ' tira…</div><div class="sig"></div>';
     $('#capas').appendChild(ov); let n = 0;
     const iv = setInterval(() => {
       ov.querySelectorAll('.d').forEach((x) => { x.innerHTML = dadoHTML(1 + Math.floor(Math.random() * 6), 'xl'); });
@@ -434,7 +434,8 @@
         clearInterval(iv);
         ov.querySelectorAll('.d').forEach((x, i) => { x.classList.remove('roll'); x.classList.add('stop'); x.innerHTML = dadoHTML(d.valores[i], 'xl'); });
         ov.querySelector('.t').textContent = nombreDe(d.quien) + ' saca ' + d.valores.join(d.motivo === 'mover' ? ' + ' : ' y ') + (d.valores.length > 1 && d.motivo === 'mover' ? ' = ' + d.valores.reduce((a, b) => a + b, 0) : '');
-        setTimeout(() => ov.remove(), 1700);
+        if (d.sig) { const sg = ov.querySelector('.sig'); sg.textContent = d.valores[d.valores.length - 1] + ' → ' + d.sig; sg.classList.add('on'); }
+        setTimeout(() => ov.remove(), d.sig ? 2600 : 1700);
       }
     }, 120);
   }

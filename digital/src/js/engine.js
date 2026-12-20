@@ -459,6 +459,7 @@
       case 'jugador': {
         const s = al.find((x) => x.pos === j.linea && x.nums.includes(d));
         j.slot = s ? s.id : null; j.carta = s ? s.carta : null;
+        e.dados.sig = s && s.carta ? carta(s.carta).name : 'sin futbolista';
         log(e, nom + ' saca ' + d + ' → ' + (j.carta ? carta(j.carta).name + ' (' + j.linea + ')' : 'casilla sin futbolista: valen las acciones del sistema')); j.paso = 'accion';
         j.nm = j.carta ? carta(j.carta).name : ({ DEF: 'un defensa', MED: 'un centrocampista', DEL: 'un delantero' })[j.linea] || 'un jugador'; const pv = j.prev;
         radio(e, pv && pv.nm === j.nm ? j.nm + ' sigue con el balón, lo protege y mira a ver qué hace.' : pv ? (pv.cara === 'PA' ? var3(e, [pv.nm + ' retrasa el balón y lo recibe ' + j.nm + '.', pv.nm + ' se la devuelve atrás a ' + j.nm + '.']) : pv.cara === 'AM' ? var3(e, [pv.nm + ' abre el juego y el balón llega a ' + j.nm + ' en el medio campo.', pv.nm + ' toca en corto para ' + j.nm + '.']) : var3(e, [pv.nm + ' filtra un pase al ataque y lo recibe ' + j.nm + '.', 'Gran pase de ' + pv.nm + ' que deja a ' + j.nm + ' con espacio.'])) : var3(e, ['Saca ' + nomEq(e, j.eq) + ': ' + j.nm + ' controla el balón.', 'Toca ' + nomEq(e, j.eq) + '. ' + j.nm + ' tiene el balón.']));
@@ -471,14 +472,14 @@
           const d2 = dado(rng); e.dados.valores = [d, d2]; cara = caras[d2 - 1];
           txt += ' (mala: repite por «' + (j.linea === 'DEL' ? 'Killer' : 'Visión de juego') + '» y saca ' + d2 + ' → ' + (LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara) + ')';
         }
-        j.cara = cara; log(e, txt); if (!j.nm) j.nm = c ? c.name : ({ DEF: 'un defensa', MED: 'un centrocampista', DEL: 'un delantero' })[j.linea] || 'un jugador'; radioCara(e, pt, j, cara); resolverCara(e, pt, j, cara); break;
+        j.cara = cara; e.dados.sig = LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara; log(e, txt); if (!j.nm) j.nm = c ? c.name : ({ DEF: 'un defensa', MED: 'un centrocampista', DEL: 'un delantero' })[j.linea] || 'un jugador'; radioCara(e, pt, j, cara); resolverCara(e, pt, j, cara); break;
       }
       case 'extra': {
         const c = j.carta ? carta(j.carta) : null; let lim;
         if (j.tipo === 'pf') lim = c && /Lanzador de penaltis/.test(c.skill || '') ? 2 : 3;
         else if (j.tipo === 'ld') lim = c && /libres directos/.test(c.skill || '') ? 4 : 5;
         else lim = al && al.some((s) => s.carta && /Remata-córners/.test(skillDe(s.carta))) ? 5 : 6;
-        if (d >= lim) { log(e, nom + ' saca ' + d + ': ¡' + NOMTIPO[j.tipo] + ' convertido!'); marcar(e, pt, j, j.eq, rivalDe(pt, j.eq), j.tipo); }
+        e.dados.sig = d >= lim ? '¡gol!' : 'falla'; if (d >= lim) { log(e, nom + ' saca ' + d + ': ¡' + NOMTIPO[j.tipo] + ' convertido!'); marcar(e, pt, j, j.eq, rivalDe(pt, j.eq), j.tipo); }
         else { radio(e, (j.nm || 'El lanzador') + ' ' + var3(e, ['la manda fuera, ¡no puede ser!', 'falla, el balón se marcha lejos de la portería.']) + ' (' + NOMTIPO[j.tipo] + ')', 'n'); log(e, nom + ' saca ' + d + ': no entra (' + NOMTIPO[j.tipo] + ')'); terminarJugada(e, pt); }
         break;
       }
@@ -486,17 +487,17 @@
         const g = portero(pt, quien);
         if (j.tipo === 'tp') {
           const cara = (g ? g.acts : LI().GENERICAS.POR)[d - 1];
-          if (cara === 'PAR') { radio(e, '🧤 ¡Paradón de ' + (g ? g.name : 'el portero') + '! Le niega el gol a ' + (j.nm || 'su rival') + '.', 'parada'); log(e, '🧤 ' + nom + ' saca ' + d + ': ¡parada' + (g ? ' de ' + g.name : '') + '!'); terminarJugada(e, pt); }
+          e.dados.sig = LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara; if (cara === 'PAR') { radio(e, '🧤 ¡Paradón de ' + (g ? g.name : 'el portero') + '! Le niega el gol a ' + (j.nm || 'su rival') + '.', 'parada'); log(e, '🧤 ' + nom + ' saca ' + d + ': ¡parada' + (g ? ' de ' + g.name : '') + '!'); terminarJugada(e, pt); }
           else { log(e, nom + ' saca ' + d + ': el portero no llega'); marcar(e, pt, j, j.eq, quien, 'tp'); }
         } else {
           const lim = g && /Experto en penaltis/.test(g.skill || '') ? 3 : 2;
-          if (d <= lim) { radio(e, '🧤 ¡Penalti parado! ' + (g ? g.name : 'El portero') + ' adivina el lado y salva a ' + nomEq(e, quien) + '.', 'parada'); log(e, '🧤 ' + nom + ' saca ' + d + ': ¡penalti parado!'); terminarJugada(e, pt); }
+          e.dados.sig = d <= lim ? 'penalti parado' : 'penalti marcado'; if (d <= lim) { radio(e, '🧤 ¡Penalti parado! ' + (g ? g.name : 'El portero') + ' adivina el lado y salva a ' + nomEq(e, quien) + '.', 'parada'); log(e, '🧤 ' + nom + ' saca ' + d + ': ¡penalti parado!'); terminarJugada(e, pt); }
           else { log(e, nom + ' saca ' + d + ': penalti marcado'); marcar(e, pt, j, rivalDe(pt, j.eq), j.eq, 'pc'); }
         }
         break;
       }
       case 'salvador': {
-        if (j.salva.includes(d)) { radio(e, '🧤 ¡Increíble! ' + (portero(pt, quien) || { name: 'El portero' }).name + ' lo saca bajo palos: el gol se anula.', 'parada'); pt.marcador[j.gol.anotador]--; log(e, '🧤 ' + nom + ' saca ' + d + ': ¡Salvador! El gol se anula ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v]); terminarJugada(e, pt); }
+        e.dados.sig = j.salva.includes(d) ? 'el portero lo salva' : 'el gol vale'; if (j.salva.includes(d)) { radio(e, '🧤 ¡Increíble! ' + (portero(pt, quien) || { name: 'El portero' }).name + ' lo saca bajo palos: el gol se anula.', 'parada'); pt.marcador[j.gol.anotador]--; log(e, '🧤 ' + nom + ' saca ' + d + ': ¡Salvador! El gol se anula ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v]); terminarJugada(e, pt); }
         else { log(e, nom + ' saca ' + d + ': el gol vale'); revisarVar(e, pt, j); }
         break;
       }

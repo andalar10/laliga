@@ -289,3 +289,4 @@ body.mesa-on .radio-now{font-size:1.9em}
 .mz{display:flex;justify-content:space-between;align-items:center;width:100%;margin:4px 0;padding:10px 12px;border-radius:10px;background:#1a2236;border:1px solid #ffffff22;color:#fff}
 .mz.on{border-color:#ffd966}.mz.on b{color:#ffd966}
 .mz{gap:14px}.mz span{text-align:left}
+.dado-ov .sig{min-height:1.6em;font-size:1.25em;font-weight:800;color:#ffd24a;text-align:center;padding:6px 14px;opacity:0;transition:opacity .2s;max-width:92vw;overflow-wrap:anywhere}.dado-ov .sig.on{opacity:1}
