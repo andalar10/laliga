@@ -2,6 +2,14 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.6 — Mesa que se adapta a la resolución (portátil y tele) · 2026-12-20
+
+- **La vista «Mesa» escala sola con la pantalla** en horizontal (≥ 900 px): tamaño de letra, tablero, cartas, marcador y dado crecen o se reducen según ancho y alto, y el tablero cabe siempre entero en alto (de 1280×720 a 4K). Sin modos ni parámetros nuevos; en móvil y vertical no cambia nada.
+
+### Comprobaciones anti-regresión (añadidas)
+1. Mesa en 1920×1080, 1280×720, 1366×768 y 3840×2160: el tablero termina por encima de la barra inferior y no hay errores de consola.
+2. `grep -c "mesa-on" src/app.css` ≥ 1 (bloque `@media(min-width:900px) and (orientation:landscape)`).
+
 ## v0.5 — Jugar contra la máquina · 2026-12-20
 
 - **Botón «Jugar solo contra la máquina»** en la pantalla de inicio: crea la partida, te mete como entrenador y añade 3 rivales simulados (se pueden cambiar).

@@ -83,6 +83,18 @@ h1,h2,h3{margin:.2em 0}
 /* mesa en pantalla grande */
 .mesa{display:grid;grid-template-columns:1fr;gap:10px}
 @media(min-width:1000px){body.mesa-on .wrap{max-width:1500px}.mesa{grid-template-columns:minmax(0,2.2fr) minmax(300px,1fr)}.mesa .centro{font-size:1.1em}}
+/* mesa adaptable: en pantallas horizontales (portátil, tele) todo escala con la resolución y el tablero cabe entero en alto */
+@media(min-width:900px) and (orientation:landscape){
+body.mesa-on{--u:clamp(15px,min(1.35vw,2.4vh),60px);--ringw:min(62vw,calc((100vh - 11*var(--u))*13/11));font-size:var(--u)}
+body.mesa-on .wrap{max-width:none;padding:calc(var(--u)*.6)}
+body.mesa-on .mesa{grid-template-columns:var(--ringw) minmax(0,1fr);gap:calc(var(--u)*.8);align-items:start}
+body.mesa-on .mesa>div:last-child{max-height:calc(100vh - 11*var(--u));overflow:auto}
+body.mesa-on .ring{width:var(--ringw)}
+body.mesa-on .sq{font-size:max(7px,calc(var(--ringw)*.0155))}
+body.mesa-on .carta,body.mesa-on .mkt-c .carta{font-size:calc(var(--u)*.8)}
+body.mesa-on .log{max-height:30vh}
+body.mesa-on .dado-ov .d{font-size:min(30vw,26vh)}
+}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:.8em;color:var(--mut)}
 @media(max-width:760px){.centro .mkt{display:none}}
 .mkt-c .carta{font-size:11px}
