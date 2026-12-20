@@ -10,7 +10,7 @@ rd = lambda p: open(p, encoding='utf-8').read()
 safe = lambda t: t.replace('</script', '<\\/script')
 mazos = [json.load(open(f, encoding='utf-8')) for f in glob.glob(S('data', '*.json'))]
 mazos.sort(key=lambda m: (m['id'] != 'laliga', m['id']))  # LaLiga siempre la primera opción
-orden = ['board', 'formations', 'engine', 'bots', 'net', 'ui']
+orden = ['board', 'formations', 'liga', 'engine', 'bots', 'net', 'visual', 'ui']
 html = rd(S('index.template.html'))
 html = html.replace('/*@CSS@*/', rd(S('app.css')))
 html = html.replace('/*@CONFIG@*/', safe(rd(S('config.js'))))

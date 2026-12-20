@@ -1,7 +1,7 @@
 /* Motor de reglas de LALIGA digital. Código puro, sin DOM ni red: lo ejecuta el dispositivo
  * "mesa" (host) y lo prueban los tests de Node. Todas las tiradas usan el `rng` que se le pasa.
  * Estado: objeto JSON serializable. Las cartas se referencian por id (p12 = futbolista, a3 = acción).
- * Fase 1 (fichajes, 3 vueltas) completa; fase 2 (jornadas) pendiente: aquí solo está el cierre de fase.
+ * Fase 1 (fichajes, 3 vueltas) y fase 2 (liga de jornadas con partidos, fichajes extra y clasificación).
  */
 (function (G) {
   'use strict';
@@ -11,7 +11,7 @@
 
   const COLORES = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fa5'];
   const NOM_COLOR = ['Rojo', 'Azul', 'Verde', 'Amarillo', 'Morado', 'Naranja', 'Turquesa', 'Rosa'];
-  const OPCIONES = { mazo: 'laliga', dados: 1, reglasPropias: true, vueltas: 3, dineroInicial: 150, finVueltas: 'detener', tacticas: 'azar', bots: 0, maxJugadores: 8 };
+  const OPCIONES = { mazo: 'laliga', dados: 1, reglasPropias: true, vueltas: 3, dineroInicial: 150, finVueltas: 'detener', tacticas: 'azar', bots: 0, maxJugadores: 8, relleno: 'auto' };
   const KEYS = {
     'Baja forma física': 'baja_forma', 'Tarjeta roja': 'tarjeta_roja', 'Finalización de contrato': 'contrato',
     'Sanción 7M': 'sancion7', 'Sanción 4M': 'sancion4', 'Eliminación de fila': 'elim_fila',
@@ -28,7 +28,7 @@
   const accion = (id) => LJ.mazo.acc[id];
   function barajar(a, rng) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   const dado = (rng) => 1 + Math.floor(rng() * 6);
-  function log(e, tx, j) { e.log.push({ n: ++e.logN, j: j || null, tx }); if (e.log.length > 150) e.log.splice(0, e.log.length - 150); }
+  function log(e, tx, j) { if (e.mudo) return; e.log.push({ n: ++e.logN, j: j || null, tx }); if (e.log.length > 150) e.log.splice(0, e.log.length - 150); }
 
   /* ---------- mazos ---------- */
   LJ.mazos = LJ.mazos || {};
@@ -196,7 +196,7 @@
   }
   function puedeFicharAhora(e, p) {
     const t = e.turno;
-    if (e.fase !== 'fichajes' || !t || t.j !== p.id) return 'No es tu turno';
+    if ((e.fase !== 'fichajes' && e.fase !== 'extra') || !t || t.j !== p.id) return 'No es tu turno';
     if (t.pendiente) return 'Resuelve primero lo pendiente';
     if (p.sinFichar > 0 || t.noFichar) return 'No puedes fichar este turno';
     return null;
@@ -246,14 +246,22 @@
   }
 
   /* ---------- turnos ---------- */
-  function finFichajes(e) {
+  function finFichajes(e, rng) {
     e.fase = 'jornadas'; e.turno = null;
-    log(e, 'Termina el periodo de fichajes. Empieza la fase de jornadas (pendiente de implementar).');
+    log(e, 'Termina el periodo de fichajes. Empieza la fase de jornadas.');
+    iniciarLiga(e, rng);
   }
-  function avanzarTurno(e) {
+  function avanzarTurno(e, rng) {
     const p = jug(e, e.turno.j);
     if (p.sinFichar > 0) p.sinFichar--;
-    if (e.jugadores.every((x) => x.vueltas >= e.opciones.vueltas)) { finFichajes(e); return; }
+    if (e.fase === 'extra') { // dos turnos extra para cada entrenador entre jornadas
+      e.extra.k++;
+      if (e.extra.k >= 2 * e.orden.length) { e.turno = null; e.extra = null; e.fase = 'jornadas'; log(e, 'Termina el periodo de fichajes extra'); siguientePartido(e, rng); return; }
+      const q = jug(e, e.orden[e.extra.k % e.orden.length]);
+      e.turno = { j: q.id, paso: 'tirar', permiso: null, pendiente: null, noFichar: false, n: e.extra.k + 1 };
+      log(e, 'Turno extra de ' + q.nombre, q.id); return;
+    }
+    if (e.jugadores.every((x) => x.vueltas >= e.opciones.vueltas)) { finFichajes(e, rng); return; }
     const i = e.orden.indexOf(p.id);
     for (let k = 1; k <= e.orden.length; k++) {
       const q = jug(e, e.orden[(i + k) % e.orden.length]);
@@ -262,12 +270,271 @@
         log(e, 'Turno de ' + q.nombre, q.id); return;
       }
     }
-    finFichajes(e);
+    finFichajes(e, rng);
+  }
+
+  /* ====================== FASE 2: LIGA ======================
+   * e.liga = { equipos[{id,nombre,color,relleno}], cal (jornadas), j, m, tabla, res[], sanc{} }
+   * e.partido = { l, v, orden, marcador, al (alineaciones), exp, ronda 0-2, k 0/1, paso 'jugada'|'mas90', jug, listos }
+   * jug (una jugada) = { eq, linea, paso 'jugador'|'accion'|'extra'|'portero'|'salvador'|'var', quien, slot, carta, cara, pasos, tipo, gol, salva }
+   * Quien tira el dado en cada momento es siempre j.quien. Los equipos sin entrenador (rellenos) y las máquinas
+   * los mueve la mesa con autoAccion().
+   */
+  const LI = () => LJ.liga;
+  const MALAS = ['PB', 'PC', 'GP', 'TR'];
+  const NOMTIPO = { tp: 'tiro a puerta', pf: 'penalti', pc: 'penalti en contra', ld: 'libre directo', co: 'córner', gp: 'gol en propia' };
+  const equipo = (e, id) => e.liga.equipos.find((q) => q.id === id);
+  const nomEq = (e, id) => (equipo(e, id) || { nombre: id }).nombre;
+  const esAuto = (e, id) => { const p = jug(e, id); return !p || !!p.bot; };
+  const rivalDe = (pt, id) => (id === pt.l ? pt.v : pt.l);
+  const skillDe = (id) => (id ? carta(id).skill || '' : '');
+  function portero(pt, id) { const al = pt.al[id]; const s = al && al.find((x) => x.pos === 'POR'); return s && s.carta ? carta(s.carta) : null; }
+
+  function iniciarLiga(e, rng) {
+    const ent = e.orden.slice(); const tam = LI().tamano(ent.length, e.opciones.relleno);
+    const equipos = ent.map((id) => { const p = jug(e, id); return { id, nombre: p.nombre, color: p.color, relleno: false }; });
+    for (let k = 1; equipos.length < tam; k++) equipos.push({ id: 'rival' + k, nombre: 'Rival sin entrenador ' + k, color: null, relleno: true });
+    const cal = LI().calendario(barajar(equipos.map((q) => q.id), rng));
+    e.liga = { equipos, cal, j: 0, m: 0, tabla: LI().tablaVacia(equipos.map((q) => q.id)), res: [], sanc: {} };
+    e.partido = null;
+    log(e, 'Empieza LALIGA: ' + equipos.length + ' equipos, ' + cal.length + ' jornadas (ida y vuelta)' + (tam > ent.length ? ' con ' + (tam - ent.length) + ' rival(es) sin entrenador' : ''));
+    siguientePartido(e, rng);
+  }
+  /* Alineación de un entrenador para un partido: copia de sus casillas sin las bajas (sancionados y tarjeta roja). */
+  function alinear(p, sancionados, nRojas) {
+    const slots = p.slots.map((s) => Object.assign({}, s, { nums: s.nums.slice() }));
+    const prohibidos = new Set(sancionados);
+    const sup = p.suplentes.filter((id) => !prohibidos.has(id)).sort((a, b) => carta(b).price - carta(a).price);
+    const fuera = [];
+    const sacar = (id) => {
+      const s = slots.find((x) => x.carta === id); if (!s) return; fuera.push(id); s.carta = null;
+      const k = sup.findIndex((x) => carta(x).pos === s.pos); if (k >= 0) s.carta = sup.splice(k, 1)[0];
+    };
+    sancionados.forEach(sacar);
+    for (let i = 0; i < nRojas; i++) {
+      const tit = slots.filter((s) => s.carta).sort((a, b) => carta(b.carta).price - carta(a.carta).price);
+      if (tit.length) sacar(tit[0].carta);
+    }
+    return { slots, fuera };
+  }
+  function nuevaJugada(e, pt) {
+    const eq = pt.orden[pt.k]; const linea = LI().LINEAS[pt.ronda];
+    log(e, '▶ Jugada de ' + LI().NOM_LINEA[linea] + ' de ' + nomEq(e, eq));
+    return { eq, linea, paso: pt.al[eq] ? 'jugador' : 'accion', quien: eq, slot: null, carta: null, cara: null, pasos: 0, tipo: null, gol: null, salva: null };
+  }
+  function empezarPartido(e, l, v, rng) {
+    const pt = { l, v, orden: [l, v], marcador: {}, al: {}, exp: {}, ronda: 0, k: 0, jug: null, listos: [], paso: 'jugada' };
+    pt.marcador[l] = 0; pt.marcador[v] = 0; pt.exp[l] = []; pt.exp[v] = [];
+    log(e, '🏟️ ' + nomEq(e, l) + ' – ' + nomEq(e, v) + ' (jornada ' + (e.liga.j + 1) + ')');
+    [l, v].forEach((id) => {
+      const p = jug(e, id);
+      if (!p) { pt.al[id] = null; return; }
+      const rojas = p.pendientes.filter((x) => accion(x).k === 'tarjeta_roja').length;
+      const bajas = p.pendientes.filter((x) => accion(x).k === 'baja_forma').length;
+      const r = alinear(p, e.liga.sanc[id] || [], rojas); pt.al[id] = r.slots;
+      if ((e.liga.sanc[id] || []).length) log(e, p.nombre + ' no puede alinear a ' + e.liga.sanc[id].map((x) => carta(x).name).join(', ') + ' (sancionado)', id);
+      if (rojas) log(e, '🟥 «Tarjeta roja»: ' + p.nombre + ' pierde a ' + r.fuera.slice(-rojas).map((x) => carta(x).name).join(', ') + ' en este partido', id);
+      if (bajas) { pt.marcador[rivalDe(pt, id)] += bajas; log(e, '🤕 «Baja forma física»: ' + p.nombre + ' encaja ' + bajas + ' gol(es) al inicio', id); }
+      p.pendientes.forEach((x) => descartarAccion(e, x)); p.pendientes = [];
+    });
+    let a, b; do { a = dado(rng); b = dado(rng); } while (a === b);
+    pt.orden = a > b ? [l, v] : [v, l];
+    log(e, 'Sorteo: ' + nomEq(e, l) + ' ' + a + ' · ' + nomEq(e, v) + ' ' + b + ' → empieza ' + nomEq(e, pt.orden[0]));
+    e.partido = pt; pt.jug = nuevaJugada(e, pt);
+  }
+  function siguientePartido(e, rng) {
+    const L = e.liga;
+    for (;;) {
+      const jor = L.cal[L.j];
+      if (L.m >= jor.length) { finJornada(e); return; }
+      const par = jor[L.m]; empezarPartido(e, par[0], par[1], rng);
+      if (esAuto(e, par[0]) && esAuto(e, par[1])) { simular(e, rng); continue; }
+      return;
+    }
+  }
+  function simular(e, rng) { // partido entre equipos que mueve la mesa: se juega entero de golpe
+    const pt = e.partido; let n = 0; e.mudo = true;
+    try { while (e.partido === pt) { if (++n > 3000) fallo('partido simulado sin fin'); const a = autoAccion(e); if (!a) fallo('partido simulado atascado'); ejecutarPartido(e, a, rng); } }
+    finally { delete e.mudo; }
+    const r = e.liga.res[e.liga.res.length - 1]; log(e, '🤖 ' + nomEq(e, r.l) + ' ' + r.gl + ' – ' + r.gv + ' ' + nomEq(e, r.v));
+  }
+  function finJornada(e) {
+    const L = e.liga; const ids = L.equipos.map((q) => q.id); const ord = LI().ordenar(L.tabla, ids);
+    log(e, '🏁 Fin de la jornada ' + (L.j + 1) + '. Líder: ' + nomEq(e, ord[0]) + ' (' + L.tabla[ord[0]].pts + ' pts)');
+    L.j++; L.m = 0;
+    if (L.j >= L.cal.length) {
+      e.fase = 'final'; e.turno = null; e.partido = null;
+      log(e, '🏆 ¡' + nomEq(e, ord[0]) + ' gana LALIGA con ' + L.tabla[ord[0]].pts + ' puntos!'); return;
+    }
+    e.fase = 'extra'; e.extra = { k: 0 }; e.partido = null;
+    e.turno = { j: e.orden[0], paso: 'tirar', permiso: null, pendiente: null, noFichar: false, n: 1 };
+    log(e, 'Periodo de fichajes extra: dos turnos para cada entrenador. Empieza ' + jug(e, e.orden[0]).nombre);
+  }
+  function terminarJugada(e, pt) {
+    pt.jug = null; pt.k++; if (pt.k >= 2) { pt.k = 0; pt.ronda++; }
+    if (pt.ronda >= 3) { pt.paso = 'mas90'; log(e, 'Fin de las jugadas. Marcador: ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v]); revisarListos(e, pt); return; }
+    pt.jug = nuevaJugada(e, pt);
+  }
+  function revisarListos(e, pt) { // quien no tiene cartas «GOL +90'» no tiene nada que hacer
+    [pt.l, pt.v].forEach((id) => { if (pt.listos.includes(id)) return; const p = jug(e, id); if (!p || !p.mano.some((c) => accion(c).k === 'gol90')) pt.listos.push(id); });
+    if (pt.listos.length >= 2) cerrarPartido(e, pt);
+  }
+  function cerrarPartido(e, pt) {
+    const L = e.liga; const gl = pt.marcador[pt.l], gv = pt.marcador[pt.v];
+    const tl = L.tabla[pt.l], tv = L.tabla[pt.v];
+    tl.pj++; tv.pj++; tl.gf += gl; tl.gc += gv; tv.gf += gv; tv.gc += gl;
+    if (gl > gv) { tl.g++; tv.p++; tl.pts += 3; } else if (gl < gv) { tv.g++; tl.p++; tv.pts += 3; } else { tl.e++; tv.e++; tl.pts++; tv.pts++; }
+    L.res.push({ j: L.j, l: pt.l, v: pt.v, gl, gv });
+    L.sanc[pt.l] = pt.exp[pt.l]; L.sanc[pt.v] = pt.exp[pt.v]; // los expulsados no juegan el siguiente partido
+    log(e, '⏱️ Final: ' + nomEq(e, pt.l) + ' ' + gl + ' – ' + gv + ' ' + nomEq(e, pt.v) + (gl === gv ? ' (empate)' : ' · gana ' + nomEq(e, gl > gv ? pt.l : pt.v)));
+    e.partido = null; L.m++;
+  }
+  function marcar(e, pt, j, anotador, contra, tipo) {
+    pt.marcador[anotador]++; j.gol = { anotador, contra, tipo };
+    log(e, '⚽ ¡GOL de ' + nomEq(e, anotador) + '! (' + NOMTIPO[tipo] + ') ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v]);
+    if (e.opciones.reglasPropias && tipo !== 'gp') {
+      const g = portero(pt, contra); const m = g && /Salvador ([\d-]+)/.exec(g.skill || '');
+      if (m) { j.salva = m[1].split('-').map(Number); j.paso = 'salvador'; j.quien = contra; log(e, '🧤 ' + g.name + ' tiene «Salvador»: tira el dado para anular el gol'); return; }
+    }
+    revisarVar(e, pt, j);
+  }
+  function revisarVar(e, pt, j) {
+    if (['tp', 'ld', 'co'].includes(j.gol.tipo)) {
+      const p = jug(e, j.gol.contra);
+      if (p && p.mano.some((c) => accion(c).k === 'var')) { j.paso = 'var'; j.quien = j.gol.contra; log(e, '📺 ' + p.nombre + ' puede usar el VAR'); return; }
+    }
+    terminarJugada(e, pt);
+  }
+  function redirigir(e, pt, j, linea, texto) {
+    log(e, texto);
+    if (++j.pasos > 40) { log(e, 'La jugada se diluye'); terminarJugada(e, pt); return; }
+    j.linea = linea; j.slot = null; j.carta = null; j.paso = pt.al[j.eq] ? 'jugador' : 'accion';
+  }
+  function resolverCara(e, pt, j, cara) {
+    const rv = rivalDe(pt, j.eq);
+    switch (cara) {
+      case 'PA': redirigir(e, pt, j, 'DEF', 'Pase atrás: la pelota vuelve a la defensa'); break;
+      case 'AM': redirigir(e, pt, j, 'MED', 'Asistencia: pase al medio'); break;
+      case 'AD': redirigir(e, pt, j, 'DEL', 'Asistencia: pase al delantero'); break;
+      case 'PB': log(e, '❌ Pérdida de balón: pasa el turno'); terminarJugada(e, pt); break;
+      case 'TR':
+        log(e, '🟥 ¡Tarjeta roja' + (j.carta ? ' a ' + carta(j.carta).name : '') + '! No podrá jugar el siguiente partido');
+        if (j.carta) { const s = pt.al[j.eq].find((x) => x.id === j.slot); if (s) s.carta = null; pt.exp[j.eq].push(j.carta); }
+        terminarJugada(e, pt); break;
+      case 'GP': log(e, '🙈 Gol en propia puerta'); marcar(e, pt, j, rv, j.eq, 'gp'); break;
+      case 'TP': j.tipo = 'tp'; j.paso = 'portero'; j.quien = rv; log(e, '🥅 Tiro a puerta: tira el portero de ' + nomEq(e, rv)); break;
+      case 'PC': j.tipo = 'pc'; j.paso = 'portero'; j.quien = j.eq; log(e, '⚠️ Penalti en contra: tiene que pararlo el portero de ' + nomEq(e, j.eq)); break;
+      case 'PF': case 'LD': case 'CO': j.tipo = cara.toLowerCase(); j.paso = 'extra'; log(e, ({ pf: '🎯 Penalti a favor', ld: '🎯 Libre directo', co: '🚩 Córner a favor' })[j.tipo] + ': vuelve a tirar el dado'); break;
+      default: log(e, 'Sin efecto'); terminarJugada(e, pt);
+    }
+  }
+  function tirada(e, pt, j, rng) {
+    const d = dado(rng); const quien = j.quien; const nom = nomEq(e, quien);
+    e.dados = { seq: e.dados.seq + 1, valores: [d], quien, motivo: 'partido' };
+    const al = pt.al[j.eq];
+    switch (j.paso) {
+      case 'jugador': {
+        const s = al.find((x) => x.pos === j.linea && x.nums.includes(d));
+        j.slot = s ? s.id : null; j.carta = s ? s.carta : null;
+        log(e, nom + ' saca ' + d + ' → ' + (j.carta ? carta(j.carta).name + ' (' + j.linea + ')' : 'casilla sin futbolista: valen las acciones del sistema')); j.paso = 'accion'; break;
+      }
+      case 'accion': {
+        const c = j.carta ? carta(j.carta) : null; const caras = c ? c.acts : LI().GENERICAS[j.linea];
+        let cara = caras[d - 1]; let txt = nom + ' saca ' + d + (c ? ' con ' + c.name : '') + ' → ' + (LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara);
+        if (c && e.opciones.reglasPropias && MALAS.includes(cara) && ((j.linea === 'DEL' && /Killer/.test(c.skill)) || (j.linea === 'MED' && /Visión de juego/.test(c.skill)))) {
+          const d2 = dado(rng); e.dados.valores = [d, d2]; cara = caras[d2 - 1];
+          txt += ' (mala: repite por «' + (j.linea === 'DEL' ? 'Killer' : 'Visión de juego') + '» y saca ' + d2 + ' → ' + (LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara) + ')';
+        }
+        j.cara = cara; log(e, txt); resolverCara(e, pt, j, cara); break;
+      }
+      case 'extra': {
+        const c = j.carta ? carta(j.carta) : null; let lim;
+        if (j.tipo === 'pf') lim = c && /Lanzador de penaltis/.test(c.skill || '') ? 2 : 3;
+        else if (j.tipo === 'ld') lim = c && /libres directos/.test(c.skill || '') ? 4 : 5;
+        else lim = al && al.some((s) => s.carta && /Remata-córners/.test(skillDe(s.carta))) ? 5 : 6;
+        if (d >= lim) { log(e, nom + ' saca ' + d + ': ¡' + NOMTIPO[j.tipo] + ' convertido!'); marcar(e, pt, j, j.eq, rivalDe(pt, j.eq), j.tipo); }
+        else { log(e, nom + ' saca ' + d + ': no entra (' + NOMTIPO[j.tipo] + ')'); terminarJugada(e, pt); }
+        break;
+      }
+      case 'portero': {
+        const g = portero(pt, quien);
+        if (j.tipo === 'tp') {
+          const cara = (g ? g.acts : LI().GENERICAS.POR)[d - 1];
+          if (cara === 'PAR') { log(e, '🧤 ' + nom + ' saca ' + d + ': ¡parada' + (g ? ' de ' + g.name : '') + '!'); terminarJugada(e, pt); }
+          else { log(e, nom + ' saca ' + d + ': el portero no llega'); marcar(e, pt, j, j.eq, quien, 'tp'); }
+        } else {
+          const lim = g && /Experto en penaltis/.test(g.skill || '') ? 3 : 2;
+          if (d <= lim) { log(e, '🧤 ' + nom + ' saca ' + d + ': ¡penalti parado!'); terminarJugada(e, pt); }
+          else { log(e, nom + ' saca ' + d + ': penalti marcado'); marcar(e, pt, j, rivalDe(pt, j.eq), j.eq, 'pc'); }
+        }
+        break;
+      }
+      case 'salvador': {
+        if (j.salva.includes(d)) { pt.marcador[j.gol.anotador]--; log(e, '🧤 ' + nom + ' saca ' + d + ': ¡Salvador! El gol se anula ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v]); terminarJugada(e, pt); }
+        else { log(e, nom + ' saca ' + d + ': el gol vale'); revisarVar(e, pt, j); }
+        break;
+      }
+      default: fallo('Paso desconocido');
+    }
+  }
+  function exigirEq(e, a, eq) { const p = jug(e, eq); if (p ? a.j !== p.id : a.j !== 'sistema') fallo('No te toca'); return p; }
+  function ejecutarPartido(e, a, rng) {
+    const pt = e.partido; if (e.fase !== 'jornadas' || !pt) fallo('No hay ningún partido en juego');
+    switch (a.t) {
+      case 'dado': {
+        const j = pt.jug; if (pt.paso !== 'jugada' || !j) fallo('Ahora no se tira el dado');
+        if (j.paso === 'var') fallo('Primero decide si usas el VAR');
+        exigirEq(e, a, j.quien); tirada(e, pt, j, rng); break;
+      }
+      case 'var': {
+        const j = pt.jug; if (pt.paso !== 'jugada' || !j || j.paso !== 'var') fallo('No hay ningún gol que anular');
+        const p = exigirEq(e, a, j.quien); const id = p.mano.find((c) => accion(c).k === 'var'); if (!id) fallo('No tienes la carta VAR');
+        if (a.usar) { p.mano.splice(p.mano.indexOf(id), 1); descartarAccion(e, id); pt.marcador[j.gol.anotador]--; log(e, '📺 VAR: ' + p.nombre + ' anula el gol ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v], p.id); }
+        else log(e, p.nombre + ' no usa el VAR', p.id);
+        terminarJugada(e, pt); break;
+      }
+      case 'jugar_gol90': {
+        if (pt.paso !== 'mas90') fallo('Solo se usa al terminar el partido');
+        const p = jug(e, a.j); if (!p || (p.id !== pt.l && p.id !== pt.v)) fallo('No juegas este partido');
+        if (pt.listos.includes(p.id)) fallo('Ya has terminado');
+        const k = p.mano.indexOf(a.carta); if (k < 0 || accion(a.carta).k !== 'gol90') fallo('No tienes esa carta');
+        p.mano.splice(k, 1); descartarAccion(e, a.carta); pt.marcador[p.id]++;
+        log(e, "⏱️ GOL +90': " + p.nombre + ' suma un gol ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v], p.id);
+        revisarListos(e, pt); break;
+      }
+      case 'listo': {
+        if (pt.paso !== 'mas90') fallo('El partido sigue en juego');
+        const p = jug(e, a.j); if (!p || (p.id !== pt.l && p.id !== pt.v)) fallo('No juegas este partido');
+        if (!pt.listos.includes(p.id)) pt.listos.push(p.id);
+        revisarListos(e, pt); break;
+      }
+      default: fallo('Acción desconocida: ' + a.t);
+    }
+  }
+  /* Quién tiene que hacer algo ahora en el partido: [{eq, tipo:'dado'|'var'|'mas90'}] */
+  function pendientesPartido(e) {
+    const pt = e.partido; if (e.fase !== 'jornadas' || !pt) return [];
+    if (pt.paso === 'mas90') return [pt.l, pt.v].filter((id) => !pt.listos.includes(id)).map((eq) => ({ eq, tipo: 'mas90' }));
+    const j = pt.jug; if (!j) return [];
+    return [{ eq: j.quien, tipo: j.paso === 'var' ? 'var' : 'dado' }];
+  }
+  /* Acción que debe ejecutar la mesa por un equipo sin entrenador o una máquina (o null si le toca a una persona). */
+  function autoAccion(e) {
+    const L = pendientesPartido(e);
+    for (let i = 0; i < L.length; i++) {
+      const x = L[i]; const p = jug(e, x.eq); if (p && !p.bot) continue;
+      const j = p ? p.id : 'sistema';
+      if (x.tipo === 'dado') return { t: 'dado', j };
+      if (x.tipo === 'var') return { t: 'var', j, usar: true };
+      const c = p && p.mano.find((id) => accion(id).k === 'gol90');
+      return c ? { t: 'jugar_gol90', j, carta: c } : { t: 'listo', j };
+    }
+    return null;
   }
 
   /* ---------- acciones ---------- */
   function exigirTurno(e, a) {
-    if (e.fase !== 'fichajes') fallo('No estamos en el periodo de fichajes');
+    if (e.fase !== 'fichajes' && e.fase !== 'extra') fallo('No estamos en el periodo de fichajes');
     if (!e.turno || e.turno.j !== a.j) fallo('No es tu turno');
     return jug(e, a.j);
   }
@@ -318,6 +585,7 @@
           if (o.reglasPropias != null) e.opciones.reglasPropias = !!o.reglasPropias;
           if (o.tacticas != null) { e.opciones.tacticas = o.tacticas === 'elegir' ? 'elegir' : 'azar'; if (e.opciones.tacticas === 'azar') e.jugadores.forEach((q) => { q.formacion = null; }); }
           if (o.finVueltas != null) e.opciones.finVueltas = o.finVueltas === 'seguir' ? 'seguir' : 'detener';
+          if (o.relleno != null) e.opciones.relleno = o.relleno === 'no' ? 'no' : 'auto';
           break;
         }
         case 'iniciar': if (a.j !== e.hostId) fallo('Solo la mesa puede empezar la partida'); if (e.fase !== 'lobby') fallo('Ya ha empezado'); iniciar(e, rng); break;
@@ -349,6 +617,7 @@
           if (e.fase === 'lobby') fallo('La partida aún no ha empezado');
           const p = jug(e, a.j); if (!p) fallo('No estás en la partida');
           if (e.turno && e.turno.pendiente && e.turno.pendiente.tipo === 'clausulazo') fallo('No se puede recolocar mientras se resuelve un clausulazo');
+          if (e.partido && (e.partido.l === p.id || e.partido.v === p.id)) fallo('No se puede recolocar durante tu partido');
           const id = a.carta;
           if (!cartasDe(p).includes(id)) fallo('Ese futbolista no es tuyo');
           const c = carta(id); const origen = p.slots.find((s) => s.carta === id);
@@ -398,8 +667,12 @@
           const p = exigirTurno(e, a);
           if (e.turno.pendiente) fallo(e.turno.pendiente.tipo === 'deuda' ? 'Debes vender futbolistas para pagar' : 'Resuelve primero lo pendiente');
           if (e.turno.paso === 'tirar') fallo('Tira el dado antes de terminar el turno');
-          log(e, p.nombre + ' termina su turno', p.id); avanzarTurno(e); break;
+          log(e, p.nombre + ' termina su turno', p.id); avanzarTurno(e, rng); break;
         }
+        case 'dado': case 'var': case 'jugar_gol90': case 'listo':
+          ejecutarPartido(e, a, rng);
+          if (!e.partido && e.fase === 'jornadas') siguientePartido(e, rng);
+          break;
         default: fallo('Acción desconocida: ' + a.t);
       }
       e.v++;
@@ -423,6 +696,6 @@
     return e.jugadores.map((p) => ({ id: p.id, nombre: p.nombre, color: p.color, formacion: p.formacion, n: cartasDe(p).length, valor: cartasDe(p).reduce((s, id) => s + carta(id).price, 0), dinero: p.dinero, vueltas: p.vueltas }));
   }
 
-  LJ.motor = { OPCIONES, COLORES, NOM_COLOR, cargarMazo, activarMazo, nuevaPartida, aplicar, vistaPublica, vistaPrivada, resumen, cartasDe, esCapitan, pagadoDe, precioFichaje, fichajesPosibles, puedeFicharAhora, candidatosClausulazo, M, jug, carta, accion };
+  LJ.motor = { OPCIONES, COLORES, NOM_COLOR, cargarMazo, activarMazo, nuevaPartida, aplicar, vistaPublica, vistaPrivada, resumen, cartasDe, esCapitan, pagadoDe, precioFichaje, fichajesPosibles, puedeFicharAhora, candidatosClausulazo, pendientesPartido, autoAccion, M, jug, carta, accion };
   if (typeof module !== 'undefined') module.exports = LJ.motor;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

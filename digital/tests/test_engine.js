@@ -1,9 +1,10 @@
 /* Pruebas del motor: partidas completas de la fase 1 con bots aleatorios + comprobaciones de invariantes.
+ * Incluye la fase 2 (liga): calendarios, reglas de cada jugada y ligas completas jugadas por máquinas.
  * Uso: node tests/test_engine.js [nº de partidas] */
 'use strict';
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const src = path.join(__dirname, '..', 'src');
-require(path.join(src, 'js/board.js')); require(path.join(src, 'js/formations.js'));
+require(path.join(src, 'js/board.js')); require(path.join(src, 'js/formations.js')); require(path.join(src, 'js/liga.js'));
 const Mo = require(path.join(src, 'js/engine.js'));
 const LJ = globalThis.LJ;
 ['laliga', 'champions'].forEach((id) => Mo.cargarMazo(JSON.parse(fs.readFileSync(path.join(src, 'data/' + id + '.json'), 'utf8'))));
@@ -122,7 +123,7 @@ function partida(seed, nJug, opts, stats) {
     stats.acciones[a.t] = (stats.acciones[a.t] || 0) + 1;
     invariantes(e);
   }
-  assert.strictEqual(e.fase, 'jornadas');
+  assert(['jornadas', 'extra'].includes(e.fase), 'tras los fichajes empieza la liga');
   e.jugadores.forEach((p) => assert(p.vueltas >= e.opciones.vueltas, p.nombre + ' no completó las vueltas'));
   stats.turnos += pasos; return e;
 }
@@ -212,7 +213,7 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
       assert(r.ok, 'acción de bot rechazada: ' + JSON.stringify(a) + ' → ' + r.error);
       invariantes(e);
     }
-    assert.strictEqual(e.fase, 'jornadas');
+    assert(['jornadas', 'extra'].includes(e.fase), 'tras los fichajes empieza la liga');
     e.jugadores.forEach((p) => medias.push(p.slots.filter((x) => x.carta).length));
     jugadas++;
   }
@@ -227,4 +228,198 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
   assert(!Mo.aplicar(e2, { t: 'bots', j: 'x', n: 1 }).ok, 'solo la mesa configura las máquinas');
   assert(!Mo.aplicar(e2, { t: 'bots', j: 'host', n: 8 }).ok, 'máximo 7 máquinas');
   console.log('OK: sala llena cede el sitio a una persona; solo la mesa configura las máquinas');
+}
+
+
+/* =====================  FASE 2: LIGA  ===================== */
+{
+  const Li = LJ.liga; LJ.bots = require('../src/js/bots.js');
+  /* ---- calendarios: cada pareja se enfrenta 2 veces (una en casa y otra fuera) y nadie juega dos veces en una jornada ---- */
+  for (let n = 2; n <= 8; n++) {
+    const ids = Array.from({ length: n }, (_, i) => 't' + i); const cal = Li.calendario(ids);
+    assert.strictEqual(cal.length, 2 * (n % 2 ? n : n - 1), 'jornadas con ' + n + ' equipos');
+    const vistos = {};
+    cal.forEach((j) => { const en = new Set(); j.forEach(([l, v]) => { assert(!en.has(l) && !en.has(v) && l !== v, 'equipo repetido en la jornada'); en.add(l); en.add(v); vistos[l + '>' + v] = (vistos[l + '>' + v] || 0) + 1; }); if (n % 2 === 0) assert.strictEqual(en.size, n, 'en cada jornada aparecen todos los equipos'); });
+    ids.forEach((a) => ids.forEach((b) => { if (a !== b) assert.strictEqual(vistos[a + '>' + b], 1, a + ' recibe a ' + b + ' una vez'); }));
+  }
+  assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => Li.tamano(n, 'auto')), [4, 4, 4, 4, 6, 6, 8, 8]);
+  assert.strictEqual(Li.tamano(3, 'no'), 3);
+  const tb = Li.tablaVacia(['x', 'y', 'z']); tb.x.pts = 3; tb.y.pts = 3; tb.y.gf = 5; tb.y.gc = 1; tb.x.gf = 2; tb.x.gc = 1; tb.z.pts = 7;
+  assert.deepStrictEqual(Li.ordenar(tb, ['x', 'y', 'z']), ['z', 'y', 'x'], 'desempate por diferencia de goles');
+  console.log('OK: calendarios de 2 a 8 equipos (ida y vuelta), tamaño con relleno y desempate');
+
+  /* ---- reglas de las jugadas, con dados guionizados ---- */
+  const rv = (v) => (v - 0.5) / 6; // rng que produce exactamente la cara v
+  const dados = (...vs) => { const q = vs.slice(); return () => { assert(q.length, 'faltan dados en el guion'); return rv(q.shift()); }; };
+  let nid = 0;
+  const crear = (pos, cara, skill) => { const id = 'zt' + (++nid); LJ.mazos.laliga.jug[id] = { id, club: 'RMA', name: 'T' + id, shirt: 'T', num: 1, pos, rar: 'n', price: 10, acts: [cara, cara, cara, cara, cara, cara], skill: skill || '' }; return id; };
+  const accionId = (k) => LJ.mazos.laliga.idsA.find((id) => LJ.mazos.laliga.acc[id].k === k);
+  function montar(opts, pend) {
+    const rng = mulberry(11); const e = Mo.nuevaPartida('LG', 'host', Object.assign({ mazo: 'laliga', relleno: 'no' }, opts || {}));
+    ['a', 'b'].forEach((id) => Mo.aplicar(e, { t: 'unirse', j: id, nombre: id.toUpperCase() }, rng));
+    assert(Mo.aplicar(e, { t: 'iniciar', j: 'host' }, rng).ok);
+    const usado = new Set();
+    e.jugadores.forEach((p) => { p.slots.forEach((s) => { const id = LJ.mazo.idsJ.find((x) => LJ.mazo.jug[x].pos === s.pos && !usado.has(x)); usado.add(id); s.carta = id; }); p.vueltas = 3; });
+    if (pend) Object.keys(pend).forEach((k) => pend[k].forEach((c) => Mo.jug(e, k).pendientes.push(accionId(c))));
+    e.turno = { j: 'a', paso: 'cierre', permiso: null, pendiente: null, noFichar: false, n: 99 };
+    assert(Mo.aplicar(e, { t: 'terminar', j: 'a' }, rng).ok);
+    assert.strictEqual(e.fase, 'jornadas'); assert(e.partido, 'empieza el primer partido');
+    return e;
+  }
+  /* Pone en todas las casillas de cada línea la carta indicada y deja que «a» ataque primero con una jugada nueva. */
+  function guion(e, cfg) {
+    const pt = e.partido; const neutra = { POR: crear('POR', 'GOL'), DEF: crear('DEF', 'PB'), MED: crear('MED', 'PB'), DEL: crear('DEL', 'PB') }; // sin habilidades que alteren la prueba
+    ['a', 'b'].forEach((id) => { pt.al[id].forEach((s) => { s.carta = (cfg[id] && cfg[id][s.pos]) || neutra[s.pos]; }); });
+    pt.orden = ['a', 'b']; pt.k = 0; pt.ronda = cfg.ronda || 0; pt.paso = 'jugada'; pt.listos = [];
+    pt.jug = nueva('a', ['DEF', 'MED', 'DEL'][pt.ronda]);
+    return pt;
+  }
+  const nueva = (eq, linea) => ({ eq, linea, paso: 'jugador', quien: eq, slot: null, carta: null, cara: null, pasos: 0, tipo: null, gol: null, salva: null });
+  /* Cada valor es una tirada distinta (una acción «dado»); se detiene en la primera rechazada. */
+  const dado = (e, j, ...vs) => { let r; for (const v of vs) { r = Mo.aplicar(e, { t: 'dado', j }, dados(v)); if (!r.ok) return r; } return r; };
+  const saltarExtra = (e) => { // juega con la IA los fichajes extra; el último que mueve queda como «máquina» para que el siguiente partido no se simule
+    let g = 0; while (e.fase === 'extra') { assert(++g < 5000); e.jugadores.forEach((p) => { p.bot = p.id === e.turno.j; }); const a = LJ.bots.decidir(e); assert(Mo.aplicar(e, a).ok); }
+    e.jugadores.forEach((p) => { p.bot = false; });
+  };
+
+  { // cadena de balón: defensa AM → medio TP → portero rival falla (GOL) → gol y turno del rival
+    const e = montar(); const pt = guion(e, { a: { DEF: crear('DEF', 'AM'), MED: crear('MED', 'TP') }, b: { POR: crear('POR', 'GOL') } });
+    assert(!dado(e, 'b', 3).ok, 'solo tira quien tiene la jugada');
+    assert(dado(e, 'a', 3).ok); assert.strictEqual(pt.jug.paso, 'accion');
+    assert(dado(e, 'a', 4).ok); assert.strictEqual(pt.jug.linea, 'MED'); assert.strictEqual(pt.jug.paso, 'jugador', 'asistencia medio → nueva tirada para elegir al medio');
+    assert(dado(e, 'a', 2, 5).ok); assert.strictEqual(pt.jug.paso, 'portero'); assert.strictEqual(pt.jug.quien, 'b');
+    assert(!dado(e, 'a', 1).ok, 'el portero rival es quien tira');
+    assert(dado(e, 'b', 1).ok); assert.strictEqual(pt.marcador.a, 1, 'gol de a');
+    assert.strictEqual(pt.jug.eq, 'b'); assert.strictEqual(pt.jug.linea, 'DEF', 'tras la jugada de a, la defensa de b');
+  }
+  { // pase atrás y pérdida de balón; las jugadas alternan entre equipos
+    const e = montar(); const pt = guion(e, { a: { MED: crear('MED', 'PA'), DEF: crear('DEF', 'PB') }, ronda: 1 });
+    assert(dado(e, 'a', 2, 3).ok); assert.strictEqual(pt.jug.linea, 'DEF', 'pase atrás va a la defensa'); assert.strictEqual(pt.jug.paso, 'jugador');
+    assert(dado(e, 'a', 1, 6).ok); assert.strictEqual(pt.jug.eq, 'b', 'pérdida de balón: pasa el turno'); assert.strictEqual(pt.jug.linea, 'MED'); assert.strictEqual(pt.ronda, 1);
+  }
+  { // penalti a favor: 3-6 gol, 2-6 con lanzador; libre directo 5-6 / 4-6; córner 6 / 5-6 con remata-córners
+    const caso = (cara, skill, d, gol) => {
+      const e = montar(); const pt = guion(e, { a: { DEL: crear('DEL', cara, skill) }, ronda: 2 });
+      assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'extra'); assert(dado(e, 'a', d).ok);
+      assert.strictEqual(pt.marcador.a, gol ? 1 : 0, cara + ' skill=' + skill + ' d=' + d);
+    };
+    caso('PF', '', 2, false); caso('PF', '', 3, true); caso('PF', 'Lanzador de penaltis', 2, true);
+    caso('LD', '', 4, false); caso('LD', '', 5, true); caso('LD', 'Especialista en libres directos', 4, true);
+    caso('CO', '', 5, false); caso('CO', '', 6, true);
+    const e = montar(); const pt = guion(e, { a: { DEL: crear('DEL', 'CO'), MED: crear('MED', 'PB', 'Remata-córners') }, ronda: 2 });
+    assert(dado(e, 'a', 1, 1, 5).ok); assert.strictEqual(pt.marcador.a, 1, 'un remata-córners del equipo basta para marcar con 5');
+  }
+  { // penalti en contra: lo para el portero propio con 1-2 (1-3 si es experto); sin parar es gol rival
+    const caso = (skill, d, golRival) => {
+      const e = montar(); const pt = guion(e, { a: { DEF: crear('DEF', 'PC'), POR: crear('POR', 'PAR', skill) } });
+      assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'portero'); assert.strictEqual(pt.jug.quien, 'a', 'el portero propio tira'); assert(dado(e, 'a', d).ok);
+      assert.strictEqual(pt.marcador.b, golRival ? 1 : 0, 'PC skill=' + skill + ' d=' + d);
+    };
+    caso('', 2, false); caso('', 3, true); caso('Experto en penaltis', 3, false); caso('Experto en penaltis', 4, true);
+  }
+  { // tiro a puerta: el portero rival para con su cara PAR
+    const e = montar(); const pt = guion(e, { a: { DEF: crear('DEF', 'TP') }, b: { POR: crear('POR', 'PAR') } });
+    assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 4).ok); assert.strictEqual(pt.marcador.a, 0); assert.strictEqual(pt.jug.eq, 'b');
+  }
+  { // tarjeta roja en jugada: sale del partido, se sanciona el siguiente y un expulsado no se sustituye
+    const roja = crear('DEF', 'TR'); const e = montar(); const pt = guion(e, {}); pt.al.a.find((s) => s.pos === 'DEF' && s.nums.includes(1)).carta = roja;
+    assert(dado(e, 'a', 1, 1).ok); assert(pt.al.a.every((s) => s.carta !== roja), 'su carta sale del sistema'); assert.deepStrictEqual(pt.exp.a, [roja]);
+    // al terminar el partido, la sanción se guarda y en el siguiente partido no está alineado
+    const pa = Mo.jug(e, 'a'); pa.slots.find((s) => s.pos === 'DEF').carta = roja; const sup = crear('DEF', 'PB'); pa.suplentes = [sup];
+    pt.ronda = 2; pt.k = 1; pt.jug = nueva('b', 'DEL'); pt.al.b.filter((s) => s.pos === 'DEL').forEach((s) => { s.carta = crear('DEL', 'PB'); });
+    assert(dado(e, 'b', 1, 1).ok); assert(!e.partido, 'sin cartas +90 el partido se cierra solo'); assert.deepStrictEqual(e.liga.sanc.a, [roja]);
+    assert.strictEqual(e.fase, 'extra', 'con 2 equipos y sin relleno la jornada es un solo partido: toca fichajes extra');
+    saltarExtra(e); const pt2 = e.partido; assert(pt2, 'empieza el segundo partido (vuelta)');
+    assert(pt2.al.a.every((s) => s.carta !== roja), 'el sancionado no se alinea'); assert(pt2.al.a.some((s) => s.carta === sup), 'lo sustituye un suplente de su demarcación');
+  }
+  { // VAR: anula goles normales, no de penalti
+    const e = montar(); const pt = guion(e, { a: { DEF: crear('DEF', 'TP') }, b: { POR: crear('POR', 'GOL') } }); const v = accionId('var'); Mo.jug(e, 'b').mano.push(v);
+    assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 1).ok); assert.strictEqual(pt.jug.paso, 'var'); assert.strictEqual(pt.jug.quien, 'b'); assert.strictEqual(pt.marcador.a, 1);
+    assert(!dado(e, 'b', 1).ok, 'hay que decidir el VAR primero');
+    assert(Mo.aplicar(e, { t: 'var', j: 'b', usar: true }).ok); assert.strictEqual(pt.marcador.a, 0, 'gol anulado'); assert(!Mo.jug(e, 'b').mano.includes(v)); assert(e.accionDescartes.includes(v));
+    const e2 = montar(); const pt2 = guion(e2, { a: { DEL: crear('DEL', 'PF') }, ronda: 2 }); Mo.jug(e2, 'b').mano.push(accionId('var'));
+    assert(dado(e2, 'a', 1, 1, 6).ok); assert.strictEqual(pt2.marcador.a, 1); assert.notStrictEqual(pt2.jug && pt2.jug.paso, 'var', 'un gol de penalti no se puede anular');
+    const e3 = montar(); const pt3 = guion(e3, { a: { DEF: crear('DEF', 'TP') }, b: { POR: crear('POR', 'GOL') } }); Mo.jug(e3, 'b').mano.push(accionId('var'));
+    assert(dado(e3, 'a', 1, 1).ok && dado(e3, 'b', 1).ok && Mo.aplicar(e3, { t: 'var', j: 'b', usar: false }).ok); assert.strictEqual(pt3.marcador.a, 1, 'si no lo usa, el gol vale');
+  }
+  { // Salvador (regla propia): anula el gol con los números indicados
+    const caso = (d, anula, reglas) => {
+      const e = montar({ reglasPropias: reglas !== false }); const pt = guion(e, { a: { DEF: crear('DEF', 'TP') }, b: { POR: crear('POR', 'GOL', 'Salvador 1-2-3') } });
+      assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 1).ok);
+      if (reglas === false) { assert.strictEqual(pt.marcador.a, 1); return; }
+      assert.strictEqual(pt.jug.paso, 'salvador'); assert(dado(e, 'b', d).ok); assert.strictEqual(pt.marcador.a, anula ? 0 : 1, 'Salvador d=' + d);
+    };
+    caso(3, true); caso(4, false); caso(1, true); caso(1, true, false);
+  }
+  { // Killer: una mala primera tirada se repite una vez (con las reglas propias activadas)
+    const caso = (reglas) => {
+      const e = montar({ reglasPropias: reglas }); guion(e, { a: { DEL: crear('DEL', 'PB', 'Killer') }, ronda: 2 });
+      assert(dado(e, 'a', 1).ok); assert(Mo.aplicar(e, { t: 'dado', j: 'a' }, dados(1, 2)).ok);
+      return e.log.some((l) => /repite/.test(l.tx));
+    };
+    assert(caso(true), 'repite la tirada'); assert(!caso(false), 'sin reglas propias no repite');
+  }
+  { // GOL +90': se juega al acabar el partido, antes del recuento
+    const e = montar(); const g = accionId('gol90'); Mo.jug(e, 'a').mano.push(g); const pt = guion(e, { b: { DEL: crear('DEL', 'PB') }, ronda: 2 });
+    pt.k = 1; pt.jug = nueva('b', 'DEL');
+    assert(dado(e, 'b', 1, 1).ok); assert.strictEqual(pt.paso, 'mas90'); assert.strictEqual(e.partido, pt, 'espera a quien tiene la carta');
+    assert(!Mo.aplicar(e, { t: 'jugar_gol90', j: 'b', carta: g }).ok, 'la carta no es de b');
+    assert(Mo.aplicar(e, { t: 'jugar_gol90', j: 'a', carta: g }).ok); assert(!e.partido, 'se cierra al quedarse sin cartas');
+    assert.deepStrictEqual(e.liga.res[0], { j: 0, l: pt.l, v: pt.v, gl: pt.l === 'a' ? 1 : 0, gv: pt.v === 'a' ? 1 : 0 });
+    assert.strictEqual(e.liga.tabla.a.pts, 3); assert.strictEqual(e.liga.tabla.b.pts, 0);
+  }
+  { // cartas de acción pendientes: Baja forma (gol en contra al inicio) y Tarjeta roja (el mejor fuera, sustituido por suplente)
+    const e = montar({}, { a: ['baja_forma', 'tarjeta_roja'] }); const pt = e.partido; const pa = Mo.jug(e, 'a');
+    assert.strictEqual(pt.marcador.b, 1, 'baja forma: a encaja un gol al inicio'); assert.strictEqual(pt.marcador.a, 0); assert.strictEqual(pa.pendientes.length, 0);
+    const mejor = pa.slots.map((s) => s.carta).sort((x, y) => LJ.mazo.jug[y].price - LJ.mazo.jug[x].price)[0];
+    assert(pt.al.a.every((s) => s.carta !== mejor), 'el futbolista de mayor valor no juega'); assert(pa.slots.some((s) => s.carta === mejor), 'su plantilla real no cambia');
+  }
+  { // equipos sin entrenador: relleno hasta 4, juegan con acciones genéricas, sin tirada de futbolista, los mueve la mesa
+    const e = montar({ relleno: 'auto' }); assert.strictEqual(e.liga.equipos.length, 4); assert.strictEqual(e.liga.cal.length, 6);
+    assert.strictEqual(e.liga.equipos.filter((q) => q.relleno).length, 2);
+    let guard = 0, vioSistema = false; const r = mulberry(3);
+    while (e.partido && e.fase === 'jornadas' && guard++ < 4000) {
+      const pend = Mo.pendientesPartido(e)[0]; if (!pend) break;
+      if (pend.tipo === 'dado' && !Mo.jug(e, pend.eq)) { vioSistema = true; assert(!Mo.aplicar(e, { t: 'dado', j: 'a' }, r).ok, 'las personas no mueven a los rivales sin entrenador'); assert.strictEqual(e.partido.jug.paso === 'jugador', false, 'sin tirada de futbolista'); assert(Mo.aplicar(e, { t: 'dado', j: 'sistema' }, r).ok); continue; }
+      assert(Mo.aplicar(e, pend.tipo === 'dado' ? { t: 'dado', j: pend.eq } : pend.tipo === 'var' ? { t: 'var', j: pend.eq, usar: true } : { t: 'listo', j: pend.eq }, r).ok);
+    }
+    assert(e.liga.res.length >= 2, 'se jugaron los dos partidos de la jornada (uno puede ser entre rivales sin entrenador)');
+    assert(e.liga.res.some((x) => /^rival/.test(x.l) || /^rival/.test(x.v)), 'hay partidos con rivales sin entrenador'); assert(vioSistema || e.liga.res.every((x) => !/^rival/.test(x.l) || !/^[ab]$/.test(x.v)));
+  }
+  console.log('OK: reglas de la fase 2 (cadena de balón, penaltis, libres, córners, tarjetas, VAR, Salvador, Killer, GOL +90, rivales sin entrenador)');
+
+  /* ---- ligas completas: entrenadores de la IA, 2 a 8 equipos, con y sin relleno, ambos mazos; en las impares h0 es «persona» (partidos paso a paso) ---- */
+  const LIGAS = Math.max(8, Math.min(N, 24)); let nPart = 0, nExtra = 0, nPaso = 0;
+  for (let s = 1; s <= LIGAS; s++) {
+    const rng = mulberry(s * 15485863); const n = 2 + (s % 7); const relleno = s % 3 === 0 ? 'no' : 'auto';
+    const e = Mo.nuevaPartida('LIG' + s, 'host', { dados: 1 + (s % 2), mazo: MAZOS[s % 2], relleno, vueltas: 1 + (s % 2), reglasPropias: s % 4 !== 0, finVueltas: s % 3 ? 'detener' : 'seguir' });
+    for (let i = 0; i < n; i++) assert(Mo.aplicar(e, { t: 'unirse', j: 'h' + i, nombre: 'H' + i }, rng).ok);
+    assert(Mo.aplicar(e, { t: 'iniciar', j: 'host' }, rng).ok);
+    e.jugadores.forEach((p) => { p.bot = !(s % 2 && p.id === 'h0'); });
+    const accionPara = () => { // la IA mueve también a la «persona» h0 cuando le toca
+      let a = LJ.bots.decidir(e, rng); if (a) return a;
+      const quien = e.fase === 'jornadas' ? (Mo.pendientesPartido(e)[0] || {}).eq : e.turno && e.turno.j; const p = quien && Mo.jug(e, quien);
+      assert(p && !p.bot, 'alguien tiene que poder actuar en la fase ' + e.fase + ' (seed ' + s + ')');
+      p.bot = true; try { a = LJ.bots.decidir(e, rng); } finally { p.bot = false; } return a;
+    };
+    let pasos = 0, extraN = 0; const fases = new Set();
+    while (e.fase !== 'final') {
+      if (++pasos > 300000) throw new Error('liga sin terminar (seed ' + s + ', fase ' + e.fase + ')');
+      fases.add(e.fase); if (e.fase === 'extra') extraN++; if (e.fase === 'jornadas' && e.partido) nPaso++;
+      const a = accionPara(); assert(a, 'sin acción (fase ' + e.fase + ')');
+      const r = Mo.aplicar(e, a, rng); assert(r.ok, 'acción rechazada ' + JSON.stringify(a) + ' → ' + r.error + ' (fase ' + e.fase + ', seed ' + s + ')');
+      if (pasos % 9 === 0) invariantes(e);
+    }
+    invariantes(e);
+    const L = e.liga; const ids = L.equipos.map((q) => q.id); const T = L.tabla;
+    assert.strictEqual(L.equipos.length, LJ.liga.tamano(n, relleno)); assert(fases.has('extra'), 'hay fichajes extra entre jornadas');
+    ids.forEach((id) => assert.strictEqual(T[id].pj, 2 * (ids.length - 1), id + ' juega 2·(N−1) partidos'));
+    assert.strictEqual(L.res.length, ids.length * (ids.length - 1), 'todos los partidos de ida y vuelta');
+    const gf = ids.reduce((a, id) => a + T[id].gf, 0), gc = ids.reduce((a, id) => a + T[id].gc, 0); assert.strictEqual(gf, gc, 'goles a favor = en contra');
+    ids.forEach((id) => { assert.strictEqual(T[id].g + T[id].e + T[id].p, T[id].pj); assert.strictEqual(T[id].pts, 3 * T[id].g + T[id].e); });
+    assert.strictEqual(e.partido, null); assert.strictEqual(e.fase, 'final'); assert(e.log.some((l) => /gana LALIGA/.test(l.tx)));
+    nPart += L.res.length; nExtra += extraN;
+    e.jugadores.forEach((p) => { assert(p.mano.every((id) => ['elim_fila', 'elim_mercado', 'ficha_descartes', 'gol90', 'var'].includes(Mo.accion(id).k)), 'manos coherentes'); assert.strictEqual(p.pendientes.length, 0, 'pendientes consumidos al jugar'); });
+  }
+  console.log('OK: ' + LIGAS + ' ligas completas (2–8 equipos, con y sin relleno) · ' + nPart + ' partidos · ' + nPaso + ' pasos de partidos jugados uno a uno · ' + nExtra + ' pasos de fichajes extra');
 }

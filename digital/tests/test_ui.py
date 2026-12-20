@@ -50,7 +50,7 @@ with sync_playwright() as p:
             if n in (6, 40) and n not in capt:
                 capt[n] = 1
                 for k, q in zip('abc', jug): pass
-        if 'Fichajes terminados' in host.inner_text('body'): fin = True
+        if host.evaluate("LJ.ui.A.E.fase") != 'fichajes': fin = True
         if fin: break
         if n == 14 and 'a' not in capt:
             capt['a'] = 1; host.wait_for_timeout(3000)
@@ -59,7 +59,7 @@ with sync_playwright() as p:
             jug[2].evaluate("()=>{LJ.ui.A.tab='equipo';LJ.ui.render()}"); jug[2].screenshot(path=f'{out}/4_equipo_movil.png')
             host.screenshot(path=f'{out}/5_mesa.png')
     print('acciones ejecutadas:', n, '· tipos:', sorted(vistos))
-    host.wait_for_selector('text=Fichajes terminados', timeout=20000); host.wait_for_timeout(2800)
+    host.wait_for_function("LJ.ui.A.E.fase!=='fichajes'", timeout=20000); host.wait_for_timeout(2800)
     host.screenshot(path=f'{out}/6_fin_mesa.png'); jug[0].screenshot(path=f'{out}/6_fin_movil.png')
     # coherencia: todos ven la misma versión del estado
     vs = [pg.evaluate('LJ.ui.A.E.v') for pg in jug] + [host.evaluate('LJ.ui.A.E.v')]

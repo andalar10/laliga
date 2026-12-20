@@ -2,6 +2,33 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.10 — Repaso visual (UX) · 2026-12-20
+
+- **Cartas nuevas**: marco por rareza, camiseta y escudo dibujados con los colores del club, precio, posición, 6 caras de dado y habilidades con iconos. Tres tamaños (completa, media en el campo/suplentes, tira en el centro de la mesa).
+- **Dorso por mazo** para saber siempre con qué cartas se juega: LaLiga (rojo con ⚽) y Champions (azul con estrellas y 🏆), más un dorso dorado para las cartas de acción. Se ve en la sala (selector de mazo con los dorsos), en la cabecera y en las pilas del tablero.
+- **Tablero con tema**: el centro cambia según el mazo (campo de césped con el logo del juego en LaLiga; noche azul con estrellas y copa en Champions). Casillas con color por tipo, número, icono y fichas con la inicial de cada entrenador.
+- **Casilla en grande**: al caer en una casilla, el centro del tablero muestra su icono, nombre y qué significa, y la casilla queda resaltada.
+- **Pilas en el centro** (pila 1, pila 2, acciones, descartes), bote y turno visibles; **dado con puntos** y animación de tirada; logo en la cabecera y en la pantalla de inicio.
+- La caché de la app pasa a `lj-v4`.
+
+### Comprobaciones anti-regresión (añadidas)
+23. `tests/shots_ux.py` genera capturas (móvil y mesa, LaLiga y Champions) para revisar el aspecto a ojo.
+24. `grep`: `LJ.vis` (`camiseta`, `escudo`, `dorso`, `emblema`) en `visual.js`; `cartaHTML`, `accionHTML`, `dorsoHTML`, `dadoHTML`, `panelCasilla`, `aterrizaje`, `centroTablero`, `optMazoBtn` en `ui.js`; `desc` por casilla en `board.js`. Siguen todas las de la v0.9 y pasan `test_engine.js` (30 y 150), `test_ui.py` y `test_ui_solo.py`.
+
+## v0.9 — Fase 2: liga de jornadas · 2026-12-20
+
+- **Al acabar los fichajes empieza la liga**: calendario de ida y vuelta (2 partidos contra cada rival), con rivales sin entrenador hasta 4, 6 u 8 equipos (opción en la sala).
+- **Partidos jugados desde cada móvil**: 3 jugadas por equipo (defensas, medios, delanteros), con tirada de futbolista y de acción, pases, penaltis, libres, córners, tiros a puerta, tarjetas rojas y goles en propia.
+- **Cartas de acción en partido**: VAR (te lo ofrece al encajar), GOL +90' (al acabar), Baja forma y Tarjeta roja (en el siguiente partido). Habilidades Salvador, Killer, Visión de juego, lanzador de penaltis, experto, libres y remata-córners.
+- **Pestañas Partido y Liga**: marcador, paso actual, alineaciones, clasificación y calendario con resultados; campeón al final.
+- **Fichajes extra** de 2 turnos por entrenador tras cada jornada. Los partidos entre máquinas se simulan al instante.
+- La mesa muestra el partido y la clasificación; el móvil avisa (vibración) cuando te toca tirar.
+
+### Comprobaciones anti-regresión (añadidas)
+20. `tests/test_engine.js`: calendarios 2-8 equipos, reglas con dados guionizados (cadena de balón, penaltis, libres, córners, PC, TR+sanción, VAR, Salvador, Killer, GOL+90, Baja forma, rivales sin entrenador) y ligas completas con tabla coherente.
+21. `tests/test_ui_solo.py`: la persona juega la liga completa desde la barra hasta el campeón.
+22. `grep`: `iniciarLiga`, `ejecutarPartido`, `autoAccion`, `pendientesPartido` en `engine.js`; `LJ.liga` en `liga.js`; `panelPartido`, `vLiga`, `barraPartido` en `ui.js`; y siguen `nuevaPartida`, `aplicar`, `vistaPublica`, `vistaPrivada`, `fichajesPosibles`, `candidatosClausulazo`, `Host`, `Cliente`, `render`, `ACC`.
+
 ## v0.8 — Mover futbolistas dentro de mi sistema · 2026-12-20
 
 - **Un futbolista puede ir a cualquier casilla de su demarcación en tu sistema** (un medio a cualquiera de las casillas de medios, incluida la del capitán; igual con defensas y delanteros) y también a/desde suplentes. Si la casilla está ocupada, se intercambian; si está libre, simplemente se mueve.
@@ -105,5 +132,5 @@ Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su
 ### Pendiente / por confirmar
 - Sentido de giro del tablero (la flecha de SALIDA apunta hacia CAMBIO FILA): confirmado por la foto, pendiente solo de jugar una partida real.
 - Supabase (andalar-projects) configurado en `src/config.js`; no se ha podido probar la red real desde el entorno de desarrollo (sin acceso a websockets): probar con 2 dispositivos.
-- Fase 2 (liga de jornadas): no implementada.
+- Fase 2: implementada en v0.9; sus decisiones provisionales están en REGLAS.md §4b.
 - Mazo LaLiga: falta el `index.html` original de las cartas.

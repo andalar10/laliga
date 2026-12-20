@@ -1,7 +1,7 @@
 # Diseño técnico — Juego La Liga digital
 
 ## Estructura
-- `src/js/board.js` tablero (44 casillas, campo `conf` por casilla), `formations.js` tácticas (datos), `engine.js` motor de reglas puro, `net.js` red, `ui.js` interfaz.
+- `src/js/board.js` tablero (44 casillas, campo `conf` por casilla), `formations.js` tácticas (datos), `engine.js` motor de reglas puro, `net.js` red, `visual.js` dibujo SVG (camisetas, escudos, dorsos, emblema del centro), `ui.js` interfaz.
 - `src/data/*.json` mazos (se extraen con `tools/extraer_mazo.py` desde el `index.html` de cada baraja).
 - `build.py` mete todo en un único `dist/index.html` (+ `sw.js`, manifest, icono). Sin framework.
 
@@ -33,3 +33,9 @@ Ninguna: la 15 y la 26 son «Ficha defensas». Corregir cualquier casilla es cam
 
 ## Red
 `?red=local` fuerza BroadcastChannel; `&cid=nombre` fija el id del dispositivo para probar varias pestañas en un mismo navegador. Con Supabase hay que rellenar `src/config.js` (URL + clave publicable); no se usan tablas.
+
+## Fase 2: liga (v0.9)
+- `src/js/liga.js` (`LJ.liga`): calendario por círculo, tamaño con relleno, orden de la tabla y caras genéricas.
+- Estado: `e.liga` {equipos, cal, j, m, tabla, res, sanc} y `e.partido` {l, v, al, marcador, ronda, k, paso, jug}. Fases: `fichajes → jornadas ⇄ extra → final`.
+- Acciones nuevas: `dado`, `var`, `jugar_gol90`, `listo`. El actor `'sistema'` mueve a los rivales sin entrenador (solo la mesa; se rechaza de clientes remotos).
+- `pendientesPartido(e)` dice quién debe actuar; `autoAccion(e)` lo resuelve para máquinas; si los dos equipos son automáticos, `simular` juega el partido sin registro (`e.mudo`).

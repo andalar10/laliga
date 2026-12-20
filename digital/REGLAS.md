@@ -76,6 +76,17 @@ Pase atrás · Asistencia medio · Asistencia delantero · Tarjeta roja (sale de
 | Libre directo | Gol con 5-6 (con 4-6 si es especialista). El portero no interviene |
 | Córner a favor | Gol con 6 (con 5-6 si es rematador de córners) |
 
+### 4b. Cómo lo implementa el juego digital (decisiones provisionales ❓)
+- Termina la fase 1 cuando todos han pasado 3 veces por SALIDA; empieza la liga. Se completa con «rival sin entrenador 1, 2…» hasta 4, 6 u 8 equipos (opción de sala; también se puede jugar solo con entrenadores, y con un número impar uno descansa cada jornada).
+- Calendario por el método del círculo; la vuelta repite la ida con la localía invertida.
+- Cada entrenador tira desde su móvil: quien tiene la jugada tira el futbolista y luego la acción; contra un portero rival tira ese portero. Si ambos equipos son automáticos (máquina o rival sin entrenador) el partido se simula entero.
+- El sorteo de quién empieza es automático (se repite en caso de empate).
+- Casillas sin carta y rivales sin entrenador usan caras genéricas: portero GOL/PAR alternos; defensa PA,PA,AM,AM,PB,PB; medio PA,AM,AD,AM,PB,TP; delantero TP,TP,AM,PA,PB,CO.
+- Tras un gol, una parada o un fallo, la jugada acaba y pasa el turno (como la pérdida de balón).
+- Salvador salva cualquier gol salvo en propia. VAR no se usa contra goles +90'. Baja forma y Tarjeta roja se aplican en el siguiente partido del entrenador. Killer y Visión de juego repiten solo una primera tirada mala (PB, PC, GP o TR).
+- No se puede recolocar la plantilla mientras juegas tu partido.
+- Entre jornadas hay 2 turnos de fichajes extra por entrenador. Campeón: más puntos, desempate por diferencia de goles y luego goles a favor.
+
 ## 5. Módulo opcional: reglas propias de Andrés
 - **Salvador** (porteros): tras encajar un gol, tira el dado; si sale uno de los números indicados el gol se anula. Salvador 1-2-3 salva con 1, 2 o 3; Salvador 1-2 con 1 o 2; Salvador 1 solo con 1.
 - **Killer** (delanteros cracks) y **Visión de juego** (medios cracks): si la primera tirada con ese futbolista sale mala, se puede repetir una vez y vale la segunda.
@@ -87,6 +98,6 @@ Pase atrás · Asistencia medio · Asistencia delantero · Tarjeta roja (sale de
 3. Cómo se dividen las 2 pilas del mercado. ❓ ¿Por posición, por rareza o al azar?
 4. Para qué sirven los 2 dados. El manual casi siempre dice "el dado". ❓ ¿Se tira uno o los dos, y se suman al mover?
 5. Valores fijos de los equipos sin entrenador.
-6. Calendarios de 4 y 6 equipos (se necesitan en la fase 2, no ahora).
+6. ✅ Fase 2 implementada (v0.9) con las decisiones provisionales de la sección 4b; falta confirmarlas.
 7. Billetes: el digital puede llevar el saldo como un número.
 8. "Turno sin fichar": el manual dice que afecta a este turno y al siguiente, caigas donde caigas. Lo implementaré tal cual.

@@ -1,5 +1,5 @@
 /* Rivales de la máquina. Función pura: decidir(e, rng) devuelve la acción que jugaría el bot al que le toca
- * (o null si no le toca a un bot). La mesa (anfitrión) la ejecuta con retardo para que se vea el juego.
+ * (o null si no le toca a un bot). También mueve los partidos de la fase 2. La mesa (anfitrión) la ejecuta con retardo para que se vea el juego.
  * Estrategia: llenar los 11 huecos titulares gastando el dinero con cabeza (un poco más agresiva o prudente según
  * el "carácter" de cada bot), dar clausulazos solo si compensa y vender lo más barato cuando hay deudas. */
 (function (G) {
@@ -30,7 +30,8 @@
 
   function decidir(e, rng) {
     rng = rng || Math.random;
-    if (e.fase !== 'fichajes' || !e.turno) return null;
+    if (e.fase === 'jornadas') return Mo().autoAccion(e); // partidos: tirar el dado por máquinas y rivales sin entrenador
+    if ((e.fase !== 'fichajes' && e.fase !== 'extra') || !e.turno) return null;
     const p = Mo().jug(e, e.turno.j); if (!p || !p.bot) return null;
     const t = e.turno;
     if (t.pendiente) {

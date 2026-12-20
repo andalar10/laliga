@@ -57,6 +57,21 @@
   ];
   const POSN = { POR: 'portero', DEF: 'defensa', MED: 'medio', DEL: 'delantero' };
   const POSNP = { POR: 'porteros', DEF: 'defensas', MED: 'medios', DEL: 'delanteros' };
+  /* Qué hace cada casilla (se usa en la ficha de la casilla y en el panel grande del centro del tablero). */
+  const DESC = {
+    salida: () => 'Cada vez que pasas por aquí cobras 6M; si caes justo, 9M.',
+    accion: () => 'Robas una carta de acción.',
+    sancion: (o) => 'Pagas ' + o.importe + 'M al bote.',
+    ingresos: (o) => 'Cobras ' + o.importe + 'M de la banca.',
+    ficha: (o) => (o.max === 1 ? 'Puedes fichar 1 ' + POSN[o.pos] + ' del mercado.' : 'Puedes fichar todos los ' + POSNP[o.pos] + ' que quieras del mercado.'),
+    ficha_libre: () => 'Puedes fichar 1 futbolista de cualquier demarcación.',
+    ficha_mitad: () => 'Puedes fichar 1 futbolista de cualquier demarcación a mitad de precio.',
+    turno_sin_fichar: () => 'No puedes fichar este turno ni el siguiente.',
+    clausulazo: () => 'Puedes comprar un futbolista de un rival (no capitán) por el doble de lo que pagó.',
+    bote: () => 'Te llevas todo el dinero acumulado por las sanciones.',
+    cambio_fila: () => 'Se renuevan los 4 futbolistas de una fila del mercado. Ese turno no se ficha.',
+    actualizacion_mercado: () => 'Se renuevan los 8 futbolistas del mercado. Ese turno no se ficha.',
+  };
   const CASILLAS = RAW.map((c, i) => {
     const o = Object.assign({ i, conf: 'alta' }, c);
     switch (o.tipo) {
@@ -77,6 +92,8 @@
       case 'actualizacion_mercado': o.nombre = 'Actualización de mercado'; o.icono = '🔁'; o.corto = 'Actualiz.'; break;
       default: throw new Error('casilla desconocida ' + o.tipo);
     }
+    o.desc = DESC[o.tipo](o);
+    o.tono = { salida: 'dorado', accion: 'oscuro', sancion: 'rojo', ingresos: 'verde', ficha: 'pos', ficha_libre: 'verde', ficha_mitad: 'verde', turno_sin_fichar: 'rojo', clausulazo: 'verde', bote: 'dorado', cambio_fila: 'azul', actualizacion_mercado: 'azul' }[o.tipo];
     return o;
   });
   /* Posición en la rejilla 13 columnas × 11 filas (SALIDA abajo a la derecha, avance en sentido horario). */

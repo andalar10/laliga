@@ -67,16 +67,15 @@
     /* Las máquinas juegan desde el anfitrión, con retardo para que los demás vean qué hacen. */
     programarBots() {
       if (this.timerBot || this.cerrado) return;
-      const e = this.e; if (e.fase !== 'fichajes' || !e.turno) return;
-      const p = Mo().jug(e, e.turno.j); if (!p || !p.bot) return;
+      const e = this.e; if (!LJ.bots.decidir(e)) return; // ¿le toca a una máquina o a un rival sin entrenador?
       const esc = /[?&]rapido=1/.test(location.search) ? 0.02 : 1;
-      const espera = (this.ultAcc === 'tirar' ? 2800 : this.ultAcc === 'terminar' ? 1400 : 1000) * esc;
+      const espera = (this.ultAcc === 'tirar' || this.ultAcc === 'dado' ? 2800 : this.ultAcc === 'terminar' ? 1400 : 1000) * esc;
       this.timerBot = setTimeout(() => {
         this.timerBot = null;
         const a = LJ.bots.decidir(this.e); if (!a) return;
         this.ultAcc = a.t; let r = this.aplicar(a);
         if (!r.ok) { // red de seguridad: nunca debe bloquear la partida
-          const t = this.e.turno; const b = t && t.paso === 'tirar' && !t.pendiente ? { t: 'tirar', j: a.j } : { t: 'terminar', j: a.j };
+          const t = this.e.turno; const b = this.e.fase === 'jornadas' ? (a.t === 'var' ? { t: 'var', j: a.j, usar: false } : a.t === 'dado' ? { t: 'dado', j: a.j } : { t: 'listo', j: a.j }) : t && t.paso === 'tirar' && !t.pendiente ? { t: 'tirar', j: a.j } : { t: 'terminar', j: a.j };
           this.ultAcc = b.t; r = this.aplicar(b); if (!r.ok) this.programarBots(); return;
         }
       }, espera);
@@ -97,7 +96,7 @@
         this.tokens[m.cid] = m.token; this.publicar(true); return;
       }
       if (m.k === 'accion') {
-        if (!m.cid || this.tokens[m.cid] !== m.token) { this.t.enviar({ k: 'err', para: m.cid, msg: 'Sesión no válida: vuelve a unirte' }); return; }
+        if (!m.cid || m.cid === 'sistema' || this.tokens[m.cid] !== m.token) { this.t.enviar({ k: 'err', para: m.cid, msg: 'Sesión no válida: vuelve a unirte' }); return; }
         const a = Object.assign({}, m.a, { j: m.cid });
         if (a.t === 'opciones' || a.t === 'iniciar') { this.t.enviar({ k: 'err', para: m.cid, msg: 'Solo la mesa puede hacer eso' }); return; }
         this.ultAcc = a.t; const r = Mo().aplicar(this.e, a);
