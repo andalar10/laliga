@@ -2,6 +2,17 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.6 — Mazo LaLiga 26-27 como primera opción · 2026-12-20
+
+- **Nuevo mazo «LALIGA 26-27»**: 170 futbolistas de 20 clubes (incluye Deportivo, Racing y Málaga) con sus 6 caras, rarezas, precios y habilidades, extraídos del PDF imprimible de cartas. Las 56 cartas de acción son las mismas que las de Champions.
+- **Es la primera opción del selector de mazo y el mazo por defecto** al crear partida (también en «Jugar solo contra la máquina»). Champions sigue disponible.
+- Los dorsales y nombres salen tal cual de las cartas (nombre de camiseta en capitalizado). El nombre completo de cada futbolista no está en el PDF.
+
+### Comprobaciones anti-regresión (añadidas)
+14. El selector de mazo lista LaLiga primero y Champions después; el motor se prueba con los dos (las simulaciones alternan mazo).
+15. Integridad de mazos: ≥160 futbolistas, 56 acciones, todos los clubes y caras definidos, ≥20 por posición.
+16. `tools/extraer_laliga_pdf.py` regenera `src/data/laliga.json` desde el PDF.
+
 ## v0.5 — Jugar contra la máquina · 2026-12-20
 
 - **Botón «Jugar solo contra la máquina»** en la pantalla de inicio: crea la partida, te mete como entrenador y añade 3 rivales simulados (se pueden cambiar).

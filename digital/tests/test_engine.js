@@ -6,7 +6,8 @@ const src = path.join(__dirname, '..', 'src');
 require(path.join(src, 'js/board.js')); require(path.join(src, 'js/formations.js'));
 const Mo = require(path.join(src, 'js/engine.js'));
 const LJ = globalThis.LJ;
-Mo.cargarMazo(JSON.parse(fs.readFileSync(path.join(src, 'data/champions.json'), 'utf8')));
+['laliga', 'champions'].forEach((id) => Mo.cargarMazo(JSON.parse(fs.readFileSync(path.join(src, 'data/' + id + '.json'), 'utf8'))));
+const MAZOS = ['laliga', 'champions']; // las simulaciones alternan los dos mazos
 
 function mulberry(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -30,7 +31,7 @@ function invariantes(e) {
   const ver = (id, donde) => { assert(!vistos.has(id), 'carta duplicada ' + id + ' en ' + donde + ' y ' + vistos.get(id)); vistos.set(id, donde); };
   e.pilas.flat().forEach((i) => ver(i, 'pila')); e.mercado.flat().forEach((i) => ver(i, 'mercado')); e.descartes.forEach((i) => ver(i, 'descartes'));
   e.jugadores.forEach((p) => { Mo.cartasDe(p).forEach((i) => ver(i, 'equipo ' + p.nombre)); });
-  assert.strictEqual(vistos.size, 160, 'deben existir las 160 cartas de futbolista, hay ' + vistos.size);
+  assert.strictEqual(vistos.size, LJ.mazo.idsJ.length, 'deben existir todas las cartas de futbolista del mazo, hay ' + vistos.size);
   const va = new Map();
   const vera = (id, d) => { assert(!va.has(id), 'carta de acción duplicada ' + id + ' ' + d); va.set(id, d); };
   e.accionMazo.forEach((i) => vera(i, 'mazo')); e.accionDescartes.forEach((i) => vera(i, 'desc'));
@@ -97,11 +98,20 @@ const stats = { acciones: {}, clausulazos: 0, deudas: 0, rechazos: 0, turnos: 0 
 let k = 0;
 for (let s = 1; s <= N; s++) {
   const nJug = 2 + (s % 5); const dados = s % 2 ? 1 : 2; const finVueltas = s % 3 ? 'detener' : 'seguir';
-  partida(s * 7919, nJug, { dados, finVueltas }, stats); k++;
+  partida(s * 7919, nJug, { dados, finVueltas, mazo: MAZOS[s % 2] }, stats); k++;
 }
 console.log('OK:', k, 'partidas completas de la fase 1 sin violar ningún invariante');
 console.log('Acciones:', JSON.stringify(stats.acciones));
 console.log('Clausulazos:', stats.clausulazos, '· Ventas forzadas por deuda:', stats.deudas, '· Intentos inválidos rechazados:', stats.rechazos);
+
+/* ---- integridad de los mazos ---- */
+MAZOS.forEach((id) => {
+  const m = LJ.mazos[id]; const js = Object.values(m.jug);
+  assert(js.length >= 160, id + ': al menos 160 futbolistas'); assert.strictEqual(m.idsA.length, 56, id + ': 56 cartas de acción');
+  js.forEach((c) => { assert(m.clubs[c.club], id + ': club desconocido ' + c.club); assert.strictEqual(c.acts.length, 6); c.acts.forEach((a) => assert(m.acts[a], id + ': cara desconocida ' + a)); });
+  ['POR', 'DEF', 'MED', 'DEL'].forEach((p) => assert(js.filter((c) => c.pos === p).length >= 20, id + ': pocos ' + p));
+});
+assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
 
 /* ---- reglas concretas ---- */
 {
@@ -154,7 +164,7 @@ console.log('Clausulazos:', stats.clausulazos, '· Ventas forzadas por deuda:', 
   let jugadas = 0, medias = [];
   for (let s = 1; s <= Math.max(10, Math.min(N, 40)); s++) {
     const rng = mulberry(s * 104729); const nb = 1 + (s % 7);
-    const e = Mo.nuevaPartida('BOT' + s, 'host', { dados: s % 2 ? 1 : 2 });
+    const e = Mo.nuevaPartida('BOT' + s, 'host', { dados: s % 2 ? 1 : 2, mazo: MAZOS[(s >> 1) % 2] });
     assert(Mo.aplicar(e, { t: 'unirse', j: 'h1', nombre: 'Humano' }, rng).ok);
     assert(Mo.aplicar(e, { t: 'bots', j: 'host', n: nb }, rng).ok, 'configurar ' + nb + ' bots');
     assert.strictEqual(e.jugadores.length, 1 + nb);

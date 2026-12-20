@@ -8,7 +8,8 @@ R = os.path.dirname(os.path.abspath(__file__))
 S = lambda *p: os.path.join(R, 'src', *p)
 rd = lambda p: open(p, encoding='utf-8').read()
 safe = lambda t: t.replace('</script', '<\\/script')
-mazos = [json.load(open(f, encoding='utf-8')) for f in sorted(glob.glob(S('data', '*.json')))]
+mazos = [json.load(open(f, encoding='utf-8')) for f in glob.glob(S('data', '*.json'))]
+mazos.sort(key=lambda m: (m['id'] != 'laliga', m['id']))  # LaLiga siempre la primera opción
 orden = ['board', 'formations', 'engine', 'bots', 'net', 'ui']
 html = rd(S('index.template.html'))
 html = html.replace('/*@CSS@*/', rd(S('app.css')))
