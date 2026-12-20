@@ -28,6 +28,9 @@
   const accion = (id) => LJ.mazo.acc[id];
   function barajar(a, rng) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   const dado = (rng) => 1 + Math.floor(rng() * 6);
+  /* Narración de «radio»: frases con los nombres de los futbolistas (la UI las muestra y puede leerlas en voz alta). */
+  function radio(e, tx, t) { if (e.mudo) return; if (!e.radio) { e.radio = []; e.radioN = 0; } tx = tx.replace(/🤖\s?/g, '').replace(/^(\W*)([a-záéíóúñ])/, (m, x, c) => x + c.toUpperCase()); e.radio.push({ n: ++e.radioN, tx, t: t || 'n' }); if (e.radio.length > 40) e.radio.splice(0, e.radio.length - 40); }
+  function var3(e, arr) { return arr[(e.logN + (e.radioN || 0)) % arr.length]; }
   function log(e, tx, j) { if (e.mudo) return; e.log.push({ n: ++e.logN, j: j || null, tx }); if (e.log.length > 150) e.log.splice(0, e.log.length - 150); }
 
   /* ---------- mazos ---------- */
@@ -69,7 +72,7 @@
     return {
       v: 0, codigo, hostId, fase: 'lobby', opciones: Object.assign({}, OPCIONES, opciones || {}),
       jugadores: [], orden: [], mercado: [[], []], pilas: [[], []], descartes: [], accionMazo: [], accionDescartes: [],
-      pagado: {}, bote: 0, turno: null, dados: { seq: 0, valores: [], quien: null, motivo: '' }, log: [], logN: 0,
+      pagado: {}, bote: 0, radio: [], radioN: 0, turno: null, dados: { seq: 0, valores: [], quien: null, motivo: '' }, log: [], logN: 0,
     };
   }
   function quitarBot(e) {
@@ -327,6 +330,7 @@
     const pt = { l, v, orden: [l, v], marcador: {}, al: {}, exp: {}, ronda: 0, k: 0, jug: null, listos: [], paso: 'jugada' };
     pt.marcador[l] = 0; pt.marcador[v] = 0; pt.exp[l] = []; pt.exp[v] = [];
     log(e, '🏟️ ' + nomEq(e, l) + ' – ' + nomEq(e, v) + ' (jornada ' + (e.liga.j + 1) + ')');
+    radio(e, '📻 ¡Muy buenas, amigos del fútbol! Arranca la jornada ' + (e.liga.j + 1) + ': ' + nomEq(e, l) + ' contra ' + nomEq(e, v) + '. Rueda el balón.', 'ini');
     [l, v].forEach((id) => {
       const p = jug(e, id);
       if (!p) { pt.al[id] = null; return; }
@@ -388,10 +392,13 @@
     L.res.push({ j: L.j, l: pt.l, v: pt.v, gl, gv });
     L.sanc[pt.l] = pt.exp[pt.l]; L.sanc[pt.v] = pt.exp[pt.v]; // los expulsados no juegan el siguiente partido
     log(e, '⏱️ Final: ' + nomEq(e, pt.l) + ' ' + gl + ' – ' + gv + ' ' + nomEq(e, pt.v) + (gl === gv ? ' (empate)' : ' · gana ' + nomEq(e, gl > gv ? pt.l : pt.v)));
+    radio(e, '🏁 ¡Final del partido! ' + nomEq(e, pt.l) + ' ' + gl + ', ' + nomEq(e, pt.v) + ' ' + gv + (gl === gv ? '. Reparto de puntos.' : '. Victoria de ' + nomEq(e, gl > gv ? pt.l : pt.v) + '.'), 'fin');
     e.partido = null; L.m++;
   }
   function marcar(e, pt, j, anotador, contra, tipo) {
     pt.marcador[anotador]++; j.gol = { anotador, contra, tipo };
+    { const gp = tipo === 'gp'; const tir = gp ? 'En propia puerta' : j.nm || 'El equipo'; const gk = portero(pt, contra); const asis = !gp && tipo === 'tp' && j.prev && j.prev.cara !== 'PA' ? ' tras el pase de ' + j.prev.nm : '';
+      radio(e, '⚽ ¡¡¡GOOOOOOOL de ' + nomEq(e, anotador) + '!!! ' + (gp ? 'Gol en propia meta de ' + (j.nm || '') + '.' : tir + (gk ? ' bate a ' + gk.name : ' marca') + asis + '.') + ' ' + nomEq(e, pt.l) + ' ' + pt.marcador[pt.l] + ', ' + nomEq(e, pt.v) + ' ' + pt.marcador[pt.v] + '.', 'gol'); }
     log(e, '⚽ ¡GOL de ' + nomEq(e, anotador) + '! (' + NOMTIPO[tipo] + ') ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v]);
     if (e.opciones.reglasPropias && tipo !== 'gp') {
       const g = portero(pt, contra); const m = g && /Salvador ([\d-]+)/.exec(g.skill || '');
@@ -410,6 +417,21 @@
     log(e, texto);
     if (++j.pasos > 40) { log(e, 'La jugada se diluye'); terminarJugada(e, pt); return; }
     j.linea = linea; j.slot = null; j.carta = null; j.paso = pt.al[j.eq] ? 'jugador' : 'accion';
+  }
+  function radioCara(e, pt, j, cara) {
+    const nm = j.nm; const eq = nomEq(e, j.eq); const rv = nomEq(e, rivalDe(pt, j.eq)); const g = portero(pt, rivalDe(pt, j.eq));
+    switch (cara) {
+      case 'PA': case 'AM': case 'AD': j.prev = { nm, cara }; break;
+      case 'PB': radio(e, var3(e, ['¡Pérdida! ' + nm + ' pierde el balón y ' + rv + ' lo recupera.', nm + ' se complica, pierde la pelota y se corta la jugada.']), 'n'); break;
+      case 'TP': radio(e, var3(e, ['¡' + nm + ' arma la pierna y dispara a puerta!' + (g ? ' Bajo palos, ' + g.name + '…' : ''), 'Remate de ' + nm + ' ¡directo a portería!' + (g ? ' Responde ' + g.name + '…' : '')]), 'tiro'); break;
+      case 'PC': radio(e, '¡Penalti en contra de ' + eq + '! ' + nm + ' derriba dentro del área. Silencio en la grada…', 'tiro'); break;
+      case 'PF': radio(e, '¡Penalti a favor de ' + eq + '! ' + nm + ' cae en el área. ¡El árbitro señala los once metros!', 'tiro'); break;
+      case 'LD': radio(e, 'Falta peligrosa para ' + eq + ' al borde del área. ' + nm + ' coloca el balón…', 'tiro'); break;
+      case 'CO': radio(e, 'Córner a favor de ' + eq + '. ' + nm + ' va a sacar, todos al área…', 'tiro'); break;
+      case 'TR': radio(e, '🟥 ¡Roja directa para ' + nm + '! ' + eq + ' se queda con uno menos y ese jugador se pierde el siguiente partido.', 'roja'); break;
+      case 'GP': radio(e, '¡Ay, qué desgracia! ' + nm + ' desvía el balón a su propia portería…', 'tiro'); break;
+      default: break;
+    }
   }
   function resolverCara(e, pt, j, cara) {
     const rv = rivalDe(pt, j.eq);
@@ -437,7 +459,10 @@
       case 'jugador': {
         const s = al.find((x) => x.pos === j.linea && x.nums.includes(d));
         j.slot = s ? s.id : null; j.carta = s ? s.carta : null;
-        log(e, nom + ' saca ' + d + ' → ' + (j.carta ? carta(j.carta).name + ' (' + j.linea + ')' : 'casilla sin futbolista: valen las acciones del sistema')); j.paso = 'accion'; break;
+        log(e, nom + ' saca ' + d + ' → ' + (j.carta ? carta(j.carta).name + ' (' + j.linea + ')' : 'casilla sin futbolista: valen las acciones del sistema')); j.paso = 'accion';
+        j.nm = j.carta ? carta(j.carta).name : ({ DEF: 'un defensa', MED: 'un centrocampista', DEL: 'un delantero' })[j.linea] || 'un jugador'; const pv = j.prev;
+        radio(e, pv && pv.nm === j.nm ? j.nm + ' sigue con el balón, lo protege y mira a ver qué hace.' : pv ? (pv.cara === 'PA' ? var3(e, [pv.nm + ' retrasa el balón y lo recibe ' + j.nm + '.', pv.nm + ' se la devuelve atrás a ' + j.nm + '.']) : pv.cara === 'AM' ? var3(e, [pv.nm + ' abre el juego y el balón llega a ' + j.nm + ' en el medio campo.', pv.nm + ' toca en corto para ' + j.nm + '.']) : var3(e, [pv.nm + ' filtra un pase al ataque y lo recibe ' + j.nm + '.', 'Gran pase de ' + pv.nm + ' que deja a ' + j.nm + ' con espacio.'])) : var3(e, ['Saca ' + nomEq(e, j.eq) + ': ' + j.nm + ' controla el balón.', 'Toca ' + nomEq(e, j.eq) + '. ' + j.nm + ' tiene el balón.']));
+        break;
       }
       case 'accion': {
         const c = j.carta ? carta(j.carta) : null; const caras = c ? c.acts : LI().GENERICAS[j.linea];
@@ -446,7 +471,7 @@
           const d2 = dado(rng); e.dados.valores = [d, d2]; cara = caras[d2 - 1];
           txt += ' (mala: repite por «' + (j.linea === 'DEL' ? 'Killer' : 'Visión de juego') + '» y saca ' + d2 + ' → ' + (LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara) + ')';
         }
-        j.cara = cara; log(e, txt); resolverCara(e, pt, j, cara); break;
+        j.cara = cara; log(e, txt); if (!j.nm) j.nm = c ? c.name : ({ DEF: 'un defensa', MED: 'un centrocampista', DEL: 'un delantero' })[j.linea] || 'un jugador'; radioCara(e, pt, j, cara); resolverCara(e, pt, j, cara); break;
       }
       case 'extra': {
         const c = j.carta ? carta(j.carta) : null; let lim;
@@ -454,24 +479,24 @@
         else if (j.tipo === 'ld') lim = c && /libres directos/.test(c.skill || '') ? 4 : 5;
         else lim = al && al.some((s) => s.carta && /Remata-córners/.test(skillDe(s.carta))) ? 5 : 6;
         if (d >= lim) { log(e, nom + ' saca ' + d + ': ¡' + NOMTIPO[j.tipo] + ' convertido!'); marcar(e, pt, j, j.eq, rivalDe(pt, j.eq), j.tipo); }
-        else { log(e, nom + ' saca ' + d + ': no entra (' + NOMTIPO[j.tipo] + ')'); terminarJugada(e, pt); }
+        else { radio(e, (j.nm || 'El lanzador') + ' ' + var3(e, ['la manda fuera, ¡no puede ser!', 'falla, el balón se marcha lejos de la portería.']) + ' (' + NOMTIPO[j.tipo] + ')', 'n'); log(e, nom + ' saca ' + d + ': no entra (' + NOMTIPO[j.tipo] + ')'); terminarJugada(e, pt); }
         break;
       }
       case 'portero': {
         const g = portero(pt, quien);
         if (j.tipo === 'tp') {
           const cara = (g ? g.acts : LI().GENERICAS.POR)[d - 1];
-          if (cara === 'PAR') { log(e, '🧤 ' + nom + ' saca ' + d + ': ¡parada' + (g ? ' de ' + g.name : '') + '!'); terminarJugada(e, pt); }
+          if (cara === 'PAR') { radio(e, '🧤 ¡Paradón de ' + (g ? g.name : 'el portero') + '! Le niega el gol a ' + (j.nm || 'su rival') + '.', 'parada'); log(e, '🧤 ' + nom + ' saca ' + d + ': ¡parada' + (g ? ' de ' + g.name : '') + '!'); terminarJugada(e, pt); }
           else { log(e, nom + ' saca ' + d + ': el portero no llega'); marcar(e, pt, j, j.eq, quien, 'tp'); }
         } else {
           const lim = g && /Experto en penaltis/.test(g.skill || '') ? 3 : 2;
-          if (d <= lim) { log(e, '🧤 ' + nom + ' saca ' + d + ': ¡penalti parado!'); terminarJugada(e, pt); }
+          if (d <= lim) { radio(e, '🧤 ¡Penalti parado! ' + (g ? g.name : 'El portero') + ' adivina el lado y salva a ' + nomEq(e, quien) + '.', 'parada'); log(e, '🧤 ' + nom + ' saca ' + d + ': ¡penalti parado!'); terminarJugada(e, pt); }
           else { log(e, nom + ' saca ' + d + ': penalti marcado'); marcar(e, pt, j, rivalDe(pt, j.eq), j.eq, 'pc'); }
         }
         break;
       }
       case 'salvador': {
-        if (j.salva.includes(d)) { pt.marcador[j.gol.anotador]--; log(e, '🧤 ' + nom + ' saca ' + d + ': ¡Salvador! El gol se anula ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v]); terminarJugada(e, pt); }
+        if (j.salva.includes(d)) { radio(e, '🧤 ¡Increíble! ' + (portero(pt, quien) || { name: 'El portero' }).name + ' lo saca bajo palos: el gol se anula.', 'parada'); pt.marcador[j.gol.anotador]--; log(e, '🧤 ' + nom + ' saca ' + d + ': ¡Salvador! El gol se anula ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v]); terminarJugada(e, pt); }
         else { log(e, nom + ' saca ' + d + ': el gol vale'); revisarVar(e, pt, j); }
         break;
       }
@@ -490,7 +515,7 @@
       case 'var': {
         const j = pt.jug; if (pt.paso !== 'jugada' || !j || j.paso !== 'var') fallo('No hay ningún gol que anular');
         const p = exigirEq(e, a, j.quien); const id = p.mano.find((c) => accion(c).k === 'var'); if (!id) fallo('No tienes la carta VAR');
-        if (a.usar) { p.mano.splice(p.mano.indexOf(id), 1); descartarAccion(e, id); pt.marcador[j.gol.anotador]--; log(e, '📺 VAR: ' + p.nombre + ' anula el gol ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v], p.id); }
+        if (a.usar) { p.mano.splice(p.mano.indexOf(id), 1); descartarAccion(e, id); pt.marcador[j.gol.anotador]--; radio(e, '📺 ¡El VAR interviene y anula el gol!', 'parada'); log(e, '📺 VAR: ' + p.nombre + ' anula el gol ' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v], p.id); }
         else log(e, p.nombre + ' no usa el VAR', p.id);
         terminarJugada(e, pt); break;
       }
