@@ -1,6 +1,6 @@
 /* Audio del juego: música de fondo, efectos y mezclador (todo se puede silenciar).
- * La música y los efectos se sintetizan aquí (composiciones originales, sin ficheros). Si existe un fichero
- * audio/<pista>.mp3 (o .ogg) en la carpeta de la app, se usa en su lugar: así se puede poner música propia.
+ * La música y los efectos se sintetizan aquí (composiciones originales, sin ficheros). Con audioFicheros: true en config.js y un fichero
+ * audio/<pista>.mp3 en la carpeta de la app, se usa en su lugar: así se puede poner música propia.
  * Pistas: lobby-laliga, lobby-champions, juego-laliga, juego-champions, liga-laliga, liga-champions. */
 (function (G) {
   'use strict';
@@ -67,6 +67,7 @@
     if (!cfg.musica || !iniciar()) return;
     actual = nombre;
     // 1º: fichero propio (audio/<pista>.mp3); si no existe, la versión sintetizada
+    if (!(LJ.config && LJ.config.audioFicheros)) { parar = sintetizar(SPEC[nombre]); return; } // ficheros propios: poner audioFicheros: true en config.js
     const a = new Audio('audio/' + nombre + '.mp3'); a.loop = true; a.volume = 0.5; let ok = false;
     a.addEventListener('error', () => { if (actual === nombre && !ok && !parar) parar = sintetizar(SPEC[nombre]); }, { once: true });
     a.addEventListener('playing', () => { ok = true; }, { once: true });
