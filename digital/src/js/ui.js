@@ -129,6 +129,7 @@
     return '<div class="wrap"><div class="c hero"><img class="hero-img" src="icon-512.png" alt="LALIGA DE DANI · Andalar Soft"><div class="mut">Versión digital multijugador · Red: ' + red + '</div></div>' +
       (ses ? '<div class="card-box"><b>Partida en curso: ' + esc(ses.codigo) + '</b><div class="row" style="margin-top:8px"><button class="pri grow" data-a="reanudar">Volver a la partida</button><button data-a="olvidar">Olvidar</button></div></div>' : '') +
       '<div class="card-box"><h3>🤖 Jugar solo contra la máquina</h3><div class="mut sm">Tú contra 1 a 7 entrenadores simulados. Eliges cuántos al crear la partida.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="solo">Jugar contra la máquina</button></div></div>' +
+      '<div class="card-box"><h3>🎬 Ver cómo es la fase 2 (demo)</h3><div class="mut sm">Los fichajes se hacen solos y llegas directo a la liga: juegas tus partidos tirando el dado, contra 3 máquinas.</div><div class="row" style="margin-top:10px"><button class="grow" data-a="demo">Ver demo de la fase 2</button></div></div>' +
       '<div class="card-box"><h3>🖥️ Crear partida (la mesa)</h3><div class="mut sm">Este dispositivo guarda el tablero y las reglas. Los demás se unen con el código.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="crear">Crear partida</button></div></div>' +
       '<div class="card-box"><h3>📱 Unirme como entrenador</h3><div class="row"><input id="i-nombre" class="grow" placeholder="Tu nombre" maxlength="16" value="' + esc(A.nombre) + '"><input id="i-codigo" style="width:7em;text-transform:uppercase;letter-spacing:.2em" placeholder="CÓDIGO" maxlength="4" value="' + esc(hash) + '"></div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="unirse">Unirme</button></div></div>' +
       '<div class="card-box"><h3>📺 Solo ver (pantalla de la mesa)</h3><div class="row"><input id="i-codigo2" style="width:7em;text-transform:uppercase;letter-spacing:.2em" placeholder="CÓDIGO" maxlength="4" value="' + esc(hash) + '"><button class="grow" data-a="vermesa">Ver partida</button></div></div></div>';
@@ -485,6 +486,16 @@
       conectarHost(R.nuevoCodigo(), null);
       const r = A.host.unirseComoJugador(n);
       if (r.ok) { A.yo = A.cid; A.P = Mo.vistaPrivada(A.host.e, A.cid); const r2 = A.host.aplicar({ t: 'bots', j: A.cid, n: 3 }); if (!r2.ok) toast(r2.error); }
+      render();
+    },
+    demo() {
+      conectarHost(R.nuevoCodigo(), null);
+      const r = A.host.unirseComoJugador(A.nombre || 'Tú');
+      if (r.ok) {
+        A.yo = A.cid; A.P = Mo.vistaPrivada(A.host.e, A.cid);
+        A.host.aplicar({ t: 'bots', j: A.cid, n: 3 }); A.host.e.demo = A.cid;
+        const r2 = A.host.aplicar({ t: 'iniciar', j: A.cid }); if (!r2.ok) toast(r2.error);
+      }
       render();
     },
     optBots(d) { const r = enviar({ t: 'bots', n: +d.n }); if (r && !r.ok) toast(r.error); },

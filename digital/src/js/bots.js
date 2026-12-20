@@ -32,7 +32,7 @@
     rng = rng || Math.random;
     if (e.fase === 'jornadas') return Mo().autoAccion(e); // partidos: tirar el dado por máquinas y rivales sin entrenador
     if ((e.fase !== 'fichajes' && e.fase !== 'extra') || !e.turno) return null;
-    const p = Mo().jug(e, e.turno.j); if (!p || !p.bot) return null;
+    const p = Mo().jug(e, e.turno.j); if (!p || !(p.bot || (e.demo && e.demo === p.id))) return null; // en la demo la máquina también juega por la persona hasta la liga
     const t = e.turno;
     if (t.pendiente) {
       if (t.pendiente.tipo === 'fila') return { t: 'elegir_fila', j: p.id, fila: valorFila(e, p, 0) <= valorFila(e, p, 1) ? 0 : 1 };
