@@ -10,6 +10,7 @@ Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su
 - **Casilla en grande**: al caer en una casilla, el centro del tablero muestra su icono, nombre y qué significa, y la casilla queda resaltada.
 - **Pilas en el centro** (pila 1, pila 2, acciones, descartes), bote y turno visibles; **dado con puntos** y animación de tirada; logo en la cabecera y en la pantalla de inicio.
 - La caché de la app pasa a `lj-v4`.
+- **Corrección**: en móviles con otra fuente el nombre del futbolista quedaba tapado en el mercado; las cartas ya reservan siempre su espacio (nombre, club y habilidades nunca se encogen) y se comprueba con una fuente más ancha.
 
 ### Comprobaciones anti-regresión (añadidas)
 23. `tests/shots_ux.py` genera capturas (móvil y mesa, LaLiga y Champions) para revisar el aspecto a ojo.

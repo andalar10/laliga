@@ -242,3 +242,12 @@ table.liga td,table.liga th{padding:4px 5px}
 .c-art{height:7.2em}.med .c-art{height:7.4em}
 .c-cl{margin-top:.3em}.af{height:1.78em}.c-sk{margin:.4em 0 .3em;min-height:1.6em}
 .cb-nm{margin-top:auto}.cb-ds{margin-bottom:auto}
+/* robustez: las partes de arriba nunca se encogen; las acciones ceden el espacio (fuentes más anchas en móviles) */
+.carta .c-top,.carta .c-art,.carta .c-nm,.carta .c-cl,.carta .c-sk{flex:none}
+.carta .c-acts{flex:0 1 auto;min-height:0;overflow:hidden;margin-top:auto}
+.carta .af{flex:1 1 0;min-height:0;height:auto;max-height:1.78em}
+.c-art{height:6.6em}.med .c-art{height:6.2em}
+.c-nm{line-height:1.15;padding-bottom:.12em}
+.c-top{height:2.6em}.crest{height:2.5em;width:2.1em}.c-art{height:5.6em}.carta .af{max-height:1.62em}.c-acts{gap:.15em}.c-sk{margin:.3em 0 .25em}
+.carta .af{flex:none;height:1.62em;max-height:none}
+.c-sk span{max-width:100%;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
