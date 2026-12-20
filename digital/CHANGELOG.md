@@ -2,6 +2,11 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.4 — Icono de la aplicación · 2026-12-20
+
+- Nuevo icono «LALIGA de Dani · Andalar Soft» como icono de la PWA (192, 512, maskable, Apple y favicon). Sustituye al icono provisional.
+- Anti-regresión: `python3 build.py` debe dejar en `dist/` los 4 PNG, `manifest.webmanifest` y `sw.js`; el manifiesto referencia los 3 iconos que existen.
+
 ## v0.3 — Sistema al azar u opcional, color de ficha y nombre · 2026-12-20
 
 ### Qué cambia

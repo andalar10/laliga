@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compila el juego en dist/: index.html autocontenido (CSS, JS, mazos y librería de Supabase en línea)
-+ sw.js, manifest.webmanifest e icon.svg.  Uso:  python3 build.py
++ sw.js, manifest.webmanifest e iconos PNG.  Uso:  python3 build.py
 Para añadir un mazo (LaLiga, Premier...): python3 -I tools/extraer_mazo.py <index.html> src/data/<id>.json <id> "<nombre>"
 y vuelve a ejecutar build.py: se incluyen todos los src/data/*.json."""
 import glob, json, os, shutil
@@ -18,6 +18,8 @@ html = html.replace('/*@DECKS@*/', safe('window.LJ_MAZOS=' + json.dumps(mazos, e
 html = html.replace('/*@JS@*/', safe('\n'.join(rd(S('js', n + '.js')) for n in orden)))
 os.makedirs(os.path.join(R, 'dist'), exist_ok=True)
 open(os.path.join(R, 'dist', 'index.html'), 'w', encoding='utf-8').write(html)
-for f in ('sw.js', 'manifest.webmanifest', 'icon.svg'):
+for f in ('sw.js', 'manifest.webmanifest'):
     shutil.copy(S(f), os.path.join(R, 'dist', f))
+for f in glob.glob(S('icons', '*.png')):
+    shutil.copy(f, os.path.join(R, 'dist', os.path.basename(f)))
 print('OK dist/index.html', round(len(html) / 1024), 'KB ·', len(mazos), 'mazo(s):', ', '.join(m['id'] for m in mazos))
