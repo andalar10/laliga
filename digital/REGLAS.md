@@ -82,6 +82,7 @@ Pase atrás · Asistencia medio · Asistencia delantero · Tarjeta roja (sale de
 - Cada entrenador tira desde su móvil: quien tiene la jugada tira el futbolista y luego la acción; contra un portero rival tira ese portero. Si ambos equipos son automáticos (máquina o rival sin entrenador) el partido se simula entero.
 - El sorteo de quién empieza es automático (se repite en caso de empate).
 - Casillas sin carta y rivales sin entrenador usan caras genéricas: portero GOL/PAR alternos; defensa PA,PA,AM,AM,PB,PB; medio PA,AM,AD,AM,PB,TP; delantero TP,TP,AM,PA,PB,CO.
+- Pase atrás: retrocede una línea (delantero → medio, medio → defensa). Si lo da un defensa, se cede al portero y la jugada acaba (pasa el turno). ❓ Decisión provisional para evitar jugadas interminables.
 - Tras un gol, una parada o un fallo, la jugada acaba y pasa el turno (como la pérdida de balón).
 - Salvador salva cualquier gol salvo en propia. VAR no se usa contra goles +90'. Baja forma y Tarjeta roja se aplican en el siguiente partido del entrenador. Killer y Visión de juego repiten solo una primera tirada mala (PB, PC, GP o TR).
 - No se puede recolocar la plantilla mientras juegas tu partido.

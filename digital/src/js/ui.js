@@ -293,6 +293,7 @@
   /* ---------- retransmisión de radio ---------- */
   const rapido = /[?&]rapido=1/.test(location.search);
   const limpiaVoz = (t) => t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/\s+/g, ' ').trim();
+  const DADO_MS = 3500; // lo que dura el dado rodando + el mensaje del número
   const pausaRadio = (x) => (rapido ? 0 : Math.max(2500, Math.min(7500, 1800 + x.tx.length * 32)));
   function hablar(x) {
     if (!A.voz || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
@@ -322,7 +323,22 @@
       return '<div class="mut sm c" style="margin:8px 0 4px">Número del dado → futbolista de ' + LJ.liga.NOM_LINEA[j.linea] + ' de ' + esc(nombreDe(j.eq)) + '</div><div class="lin-jug">' + ss.map((x) =>
         '<div class="fila-j' + (x.carta ? '' : ' vacio') + '"><span class="nums">' + x.nums.map((n) => '<i>' + n + '</i>').join('') + '</span>' + (x.carta ? cartaHTML(x.carta, { mini: true }) : '<span class="sin">Sin futbolista · valen las acciones del sistema</span>') + '</div>').join('') + '</div>';
     }
-    if (j.paso === 'accion' || j.paso === 'salvador') {
+    if (j.paso === 'portero' || j.paso === 'salvador') {
+      const al2 = pt.al[j.quien]; const sl = al2 && al2.find((x) => x.pos === 'POR'); const gk = sl && sl.carta ? Mo.carta(sl.carta) : null;
+      const hab = gk && gk.skill ? '<div class="mut sm c">Habilidad: <b>' + esc(gk.skill) + '</b></div>' : '';
+      const cab = '<div class="mut sm c" style="margin:8px 0 4px">🧤 Portero de ' + esc(nombreDe(j.quien)) + (gk ? ': ' + esc(gk.name) : ' (sin portero: acciones del sistema)') + '</div>' + (gk ? '<div class="act-mini">' + cartaHTML(sl.carta, { mini: true }) + '</div>' : '') + hab;
+      if (j.paso === 'salvador') return cab + '<div class="mut sm c" style="margin:6px 0">Con ' + (j.salva || []).join(', ') + ' el gol se anula; con cualquier otro número el gol vale.</div>';
+      if (j.tipo === 'pc') { const lim = gk && /Experto en penaltis/.test(gk.skill || '') ? 3 : 2; return cab + '<div class="mut sm c" style="margin:6px 0">Penalti: lo para con <b>1' + (lim > 1 ? '–' + lim : '') + '</b>; con ' + (lim + 1) + '–6 es gol.</div>'; }
+      return cab + '<div class="mut sm c" style="margin:6px 0 4px">Número del dado → acción del portero</div>' + carasHTML(gk ? gk.acts : LJ.liga.GENERICAS.POR);
+    }
+    if (j.paso === 'extra') {
+      const c0 = j.carta ? Mo.carta(j.carta) : null; const al3 = pt.al[j.eq]; let lim;
+      if (j.tipo === 'pf') lim = c0 && /Lanzador de penaltis/.test(c0.skill || '') ? 2 : 3;
+      else if (j.tipo === 'ld') lim = c0 && /libres directos/.test(c0.skill || '') ? 4 : 5;
+      else lim = al3 && al3.some((x) => x.carta && /Remata-córners/.test(Mo.carta(x.carta).skill || '')) ? 5 : 6;
+      return '<div class="mut sm c" style="margin:8px 0 4px">' + ({ pf: 'Penalti a favor', ld: 'Libre directo', co: 'Córner' })[j.tipo] + (c0 ? ' · ' + esc(c0.name) : '') + '</div>' + (c0 ? '<div class="act-mini">' + cartaHTML(j.carta, { mini: true }) + '</div>' : '') + '<div class="mut sm c" style="margin:6px 0">Es gol con <b>' + lim + (lim < 6 ? '–6' : '') + '</b>.</div>';
+    }
+    if (j.paso === 'accion') {
       const c = j.carta ? Mo.carta(j.carta) : null;
       return '<div class="mut sm c" style="margin:8px 0 4px">' + (c ? 'Número del dado → acción de ' + esc(c.name) : 'Acciones del sistema (casilla sin futbolista)') + '</div>' + (c ? '<div class="act-mini">' + cartaHTML(j.carta, { mini: true }) + '</div>' : '') + carasHTML(c ? c.acts : LJ.liga.GENERICAS[j.linea]);
     }
@@ -442,6 +458,7 @@
 
   /* ---------- render ---------- */
   function render() {
+    if (A.congela > Date.now() && A.enSala && A.E && A.E.fase === 'jornadas') { clearTimeout(A.congT); A.congT = setTimeout(render, A.congela - Date.now() + 30); return; } // se acaba de ver el dado antes de mostrar el resultado
     const app = $('#app');
     if (!A.enSala) { try { LJ.audio.pista(null); } catch (_) { /* nada */ } app.innerHTML = vInicio(); document.body.className = document.body.className.replace(/\bth-\S+/g, '').trim(); document.body.classList.remove('mesa-on'); return; }
     if (!A.E) { app.innerHTML = '<div class="wrap c" style="padding-top:20vh"><img class="hero-img sm" src="icon-512.png" alt="LALIGA DE DANI"><div class="mut">Conectando con la sala ' + esc(A.codigo) + '…</div><div class="mut sm" style="margin-top:8px">' + (A.rol === 'host' ? 'Recuperando la partida guardada…' : A.red === 'error' || A.red === 'cerrado' ? '⚠️ Sin conexión con el servidor de salas; reintentando…' : A.red === 'listo' ? 'Servidor conectado. Esperando a que responda la mesa que creó la partida (debe tener la partida abierta).' : 'Conectando con el servidor…') + '</div><div style="margin-top:20px"><button data-a="salir">Cancelar</button></div></div>'; return; }
@@ -462,7 +479,8 @@
   function alEstado() {
     const E = A.E; if (!E) return;
     if (A.dadoVisto < 0) A.dadoVisto = E.dados.seq;
-    if (E.dados.seq > A.dadoVisto) { A.dadoVisto = E.dados.seq; mostrarDado(E.dados); }
+    A.frz = 0;
+    if (E.dados.seq > A.dadoVisto) { A.dadoVisto = E.dados.seq; mostrarDado(E.dados); if (E.dados.motivo === 'partido' && E.fase === 'jornadas' && !rapido) { A.frz = DADO_MS; A.congela = Date.now() + DADO_MS; } }
     const pos = {}; E.jugadores.forEach((p) => { pos[p.id] = p.casilla; });
     if (A.posAnt && E.fase !== 'lobby') {
       const mov = E.jugadores.filter((p) => A.posAnt[p.id] != null && A.posAnt[p.id] !== p.casilla).pop();
@@ -476,7 +494,7 @@
     if (tj !== A.turnoAnt) { A.turnoAnt = tj; if (tj && tj === A.yo) { toast('🎲 ¡Es tu turno!'); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } }
     if (A.fase0 !== E.fase) { if (A.fase0 === 'lobby' || ['jornadas', 'extra', 'final'].includes(E.fase)) A.tab = null; A.fase0 = E.fase; }
     const rd = E.radio || []; if (A.radioHablado == null) A.radioHablado = rd.length ? rd[rd.length - 1].n : 0;
-    rd.filter((x) => x.n > A.radioHablado).forEach((x) => { A.radioHablado = x.n; hablar(x); try { LJ.audio.sfx({ ini: 'silbato', fin: 'silbato', gol: 'gol', parada: 'parada', roja: 'roja', tiro: 'tiro' }[x.t]); } catch (_) { /* sin audio */ } A.radioHasta = Math.max(A.radioHasta || 0, Date.now() + pausaRadio(x)); });
+    rd.filter((x) => x.n > A.radioHablado).forEach((x) => { A.radioHablado = x.n; setTimeout(() => { hablar(x); try { LJ.audio.sfx({ ini: 'silbato', fin: 'silbato', gol: 'gol', parada: 'parada', roja: 'roja', tiro: 'tiro' }[x.t]); } catch (_) { /* sin audio */ } }, A.frz || 0); A.radioHasta = Math.max(A.radioHasta || 0, Date.now() + (A.frz || 0) + pausaRadio(x)); });
     const mi = !!A.yo && Mo.pendientesPartido(E).some((x) => x.eq === A.yo);
     if (mi && !A.miTirada) { toast('🎲 ¡Te toca en el partido!'); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); }
     A.miTirada = mi;
@@ -569,7 +587,7 @@
     iniciar() { enviar({ t: 'iniciar' }); },
     tab(d) { A.tab = d.t; render(); window.scrollTo(0, 0); },
     tirar() { enviar({ t: 'tirar' }); },
-    dado() { enviar({ t: 'dado' }); },
+    dado() { if (A.congela > Date.now()) return; enviar({ t: 'dado' }); },
     var(d) { enviar({ t: 'var', usar: d.u === '1' }); },
     gol90(d) { enviar({ t: 'jugar_gol90', carta: d.id }); },
     listo() { enviar({ t: 'listo' }); },

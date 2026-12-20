@@ -421,7 +421,8 @@
   function radioCara(e, pt, j, cara) {
     const nm = j.nm; const eq = nomEq(e, j.eq); const rv = nomEq(e, rivalDe(pt, j.eq)); const g = portero(pt, rivalDe(pt, j.eq));
     switch (cara) {
-      case 'PA': case 'AM': case 'AD': j.prev = { nm, cara }; break;
+      case 'PA': if (j.linea === 'DEF') { radio(e, nm + ' se la cede al portero' + (portero(pt, j.eq) ? ' ' + portero(pt, j.eq).name : '') + ' y el equipo se reorganiza atrás.', 'n'); break; } j.prev = { nm, cara }; break;
+      case 'AM': case 'AD': j.prev = { nm, cara }; break;
       case 'PB': radio(e, var3(e, ['¡Pérdida! ' + nm + ' pierde el balón y ' + rv + ' lo recupera.', nm + ' se complica, pierde la pelota y se corta la jugada.']), 'n'); break;
       case 'TP': radio(e, var3(e, ['¡' + nm + ' arma la pierna y dispara a puerta!' + (g ? ' Bajo palos, ' + g.name + '…' : ''), 'Remate de ' + nm + ' ¡directo a portería!' + (g ? ' Responde ' + g.name + '…' : '')]), 'tiro'); break;
       case 'PC': radio(e, '¡Penalti en contra de ' + eq + '! ' + nm + ' derriba dentro del área. Silencio en la grada…', 'tiro'); break;
@@ -436,7 +437,10 @@
   function resolverCara(e, pt, j, cara) {
     const rv = rivalDe(pt, j.eq);
     switch (cara) {
-      case 'PA': redirigir(e, pt, j, 'DEF', 'Pase atrás: la pelota vuelve a la defensa'); break;
+      case 'PA': // un pase atrás retrocede una línea; desde la defensa se cede al portero y la jugada se acaba
+        if (j.linea === 'DEF') { log(e, '↩️ Pase atrás al portero: el equipo se reorganiza y pasa el turno'); terminarJugada(e, pt); }
+        else redirigir(e, pt, j, j.linea === 'DEL' ? 'MED' : 'DEF', j.linea === 'DEL' ? 'Pase atrás: la pelota vuelve al medio' : 'Pase atrás: la pelota vuelve a la defensa');
+        break;
       case 'AM': redirigir(e, pt, j, 'MED', 'Asistencia: pase al medio'); break;
       case 'AD': redirigir(e, pt, j, 'DEL', 'Asistencia: pase al delantero'); break;
       case 'PB': log(e, '❌ Pérdida de balón: pasa el turno'); terminarJugada(e, pt); break;
