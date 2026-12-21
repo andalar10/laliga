@@ -290,3 +290,18 @@ body.mesa-on .radio-now{font-size:1.9em}
 .mz.on{border-color:#ffd966}.mz.on b{color:#ffd966}
 .mz{gap:14px}.mz span{text-align:left}
 .dado-ov .sig{min-height:1.6em;font-size:1.25em;font-weight:800;color:#ffd24a;text-align:center;padding:6px 14px;opacity:0;transition:opacity .2s;max-width:92vw;overflow-wrap:anywhere}.dado-ov .sig.on{opacity:1}
+
+/* ---------- Editor de jugadores ---------- */
+.ed label{display:flex;flex-direction:column;gap:3px;font-size:.8em;color:var(--mut)}
+.ed-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;--cw:160px}
+.ed-it{cursor:pointer;min-width:0;transition:transform .12s}.ed-it:hover{transform:translateY(-3px)}
+.ed-it .carta,.ed-prev .carta{pointer-events:none;width:100%}
+.ed-ses{font-size:.95em}.ed-ses input{width:auto;min-width:9em}
+.ed-sheet>div{max-width:820px}
+.ed-hoja{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:14px;align-items:start}
+.ed-prev{--cw:230px;position:sticky;top:0}
+.ed-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.ed-caras{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}
+.ed-f{display:flex;flex-direction:column;gap:2px;font-size:.8em;color:var(--mut)}
+.ed-hab{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:560px){.ed-hoja{grid-template-columns:1fr}.ed-prev{position:static;--cw:200px;max-width:200px;margin:0 auto}}

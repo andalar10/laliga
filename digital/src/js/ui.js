@@ -129,6 +129,7 @@
     return '<div class="wrap"><div class="c hero"><img class="hero-img" src="icon-512.png" alt="LALIGA DE DANI · Andalar Soft"><div class="mut">Versión digital multijugador · Red: ' + red + '</div></div>' +
       (ses ? '<div class="card-box"><b>Partida en curso: ' + esc(ses.codigo) + '</b><div class="row" style="margin-top:8px"><button class="pri grow" data-a="reanudar">Volver a la partida</button><button data-a="olvidar">Olvidar</button></div></div>' : '') +
       '<div class="card-box"><h3>🤖 Jugar solo contra la máquina</h3><div class="mut sm">Tú contra 1 a 7 entrenadores simulados. Eliges cuántos al crear la partida.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="solo">Jugar contra la máquina</button></div></div>' +
+      '<div class="card-box"><h3>🃏 Editor de jugadores</h3><div class="mut sm">Mira todas las cartas de una baraja, ordénalas por precio o valoración y edita sus habilidades y caras del dado.</div><div class="row" style="margin-top:10px"><button class="grow" data-a="abrirEditor">Abrir el editor</button></div></div>' +
       '<div class="card-box"><h3>🎬 Ver cómo es la fase 2 (demo)</h3><div class="mut sm">Los fichajes se hacen solos y llegas directo a la liga: juegas tus partidos tirando el dado, contra 3 máquinas.</div><div class="row" style="margin-top:10px"><button class="grow" data-a="demo">Ver demo de la fase 2</button></div></div>' +
       '<div class="card-box"><h3>🖥️ Crear partida (la mesa)</h3><div class="mut sm">Este dispositivo guarda el tablero y las reglas. Los demás se unen con el código.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="crear">Crear partida</button></div></div>' +
       '<div class="card-box"><h3>📱 Unirme como entrenador</h3><div class="row"><input id="i-nombre" class="grow" placeholder="Tu nombre" maxlength="16" value="' + esc(A.nombre) + '"><input id="i-codigo" style="width:7em;text-transform:uppercase;letter-spacing:.2em" placeholder="CÓDIGO" maxlength="4" value="' + esc(hash) + '"></div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="unirse">Unirme</button></div></div>' +
@@ -460,7 +461,7 @@
   function render() {
     if (A.congela > Date.now() && A.enSala && A.E && A.E.fase === 'jornadas') { clearTimeout(A.congT); A.congT = setTimeout(render, A.congela - Date.now() + 30); return; } // se acaba de ver el dado antes de mostrar el resultado
     const app = $('#app');
-    if (!A.enSala) { try { LJ.audio.pista(null); } catch (_) { /* nada */ } app.innerHTML = vInicio(); document.body.className = document.body.className.replace(/\bth-\S+/g, '').trim(); document.body.classList.remove('mesa-on'); return; }
+    if (!A.enSala) { try { LJ.audio.pista(null); } catch (_) { /* nada */ } app.innerHTML = A.vista && LJ.ui.vistas[A.vista] ? LJ.ui.vistas[A.vista]() : vInicio(); document.body.className = document.body.className.replace(/\bth-\S+/g, '').trim(); document.body.classList.remove('mesa-on'); return; }
     if (!A.E) { app.innerHTML = '<div class="wrap c" style="padding-top:20vh"><img class="hero-img sm" src="icon-512.png" alt="LALIGA DE DANI"><div class="mut">Conectando con la sala ' + esc(A.codigo) + '…</div><div class="mut sm" style="margin-top:8px">' + (A.rol === 'host' ? 'Recuperando la partida guardada…' : A.red === 'error' || A.red === 'cerrado' ? '⚠️ Sin conexión con el servidor de salas; reintentando…' : A.red === 'listo' ? 'Servidor conectado. Esperando a que responda la mesa que creó la partida (debe tener la partida abierta).' : 'Conectando con el servidor…') + '</div><div style="margin-top:20px"><button data-a="salir">Cancelar</button></div></div>'; return; }
     try { Mo.activarMazo(A.E.opciones.mazo); } catch (_) { /* mazo no cargado */ }
     document.body.className = document.body.className.replace(/\bth-\S+/g, '').trim() + ' th-' + A.E.opciones.mazo;
@@ -532,6 +533,7 @@
 
   /* ---------- eventos ---------- */
   const ACC = {
+    abrirEditor() { A.vista = 'editor'; render(); window.scrollTo(0, 0); },
     crear() { const c = R.nuevoCodigo(); conectarHost(c, null); },
     unirse() {
       const n = ($('#i-nombre').value || '').trim(); const c = ($('#i-codigo').value || '').trim().toUpperCase();
@@ -617,6 +619,8 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A.cli) A.cli.hola(); });
   window.addEventListener('hashchange', () => { if (!A.enSala) render(); });
 
-  LJ.ui = { A, render, ACC };
+  LJ.ui = { A, render, ACC, cartaHTML, esc, toast, vistas: {} };
   render();
+  /* Cartas al día desde la BBDD: si algo ha cambiado y no hay partida en pantalla, se recargan los mazos. */
+  if (LJ.mazodb) LJ.mazodb.refrescar().then((r) => { if (r.ok && r.cambios && !A.enSala) { (G.LJ_MAZOS || []).forEach(Mo.cargarMazo); render(); } });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

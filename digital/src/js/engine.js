@@ -437,8 +437,8 @@
   function resolverCara(e, pt, j, cara) {
     const rv = rivalDe(pt, j.eq);
     switch (cara) {
-      case 'PA': // un pase atrás retrocede una línea; desde la defensa se cede al portero y la jugada se acaba
-        if (j.linea === 'DEF') { log(e, '↩️ Pase atrás al portero: el equipo se reorganiza y pasa el turno'); terminarJugada(e, pt); }
+      case 'PA': // un pase atrás retrocede una línea (delantero → medio → defensa). Los defensas no tienen esta cara
+        if (j.linea === 'DEF') { log(e, 'Sin efecto'); terminarJugada(e, pt); }
         else redirigir(e, pt, j, j.linea === 'DEL' ? 'MED' : 'DEF', j.linea === 'DEL' ? 'Pase atrás: la pelota vuelve al medio' : 'Pase atrás: la pelota vuelve a la defensa');
         break;
       case 'AM': redirigir(e, pt, j, 'MED', 'Asistencia: pase al medio'); break;

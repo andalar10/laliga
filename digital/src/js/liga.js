@@ -10,7 +10,7 @@
   /* Caras 1-6 que se usan cuando no hay carta de futbolista (casilla vacía o rival sin entrenador). */
   const GENERICAS = {
     POR: ['GOL', 'PAR', 'GOL', 'PAR', 'GOL', 'PAR'],
-    DEF: ['PA', 'PA', 'AM', 'AM', 'PB', 'PB'],
+    DEF: ['AM', 'AD', 'AM', 'AM', 'PB', 'PB'],
     MED: ['PA', 'AM', 'AD', 'AM', 'PB', 'TP'],
     DEL: ['TP', 'TP', 'AM', 'PA', 'PB', 'CO'],
   };
