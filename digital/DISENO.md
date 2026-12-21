@@ -44,5 +44,6 @@ Ninguna: la 15 y la 26 son «Ficha defensas». Corregir cualquier casilla es cam
 - `db/001_esquema.sql` (tablas `lj_jugadores` y `lj_editores`, RLS, trigger de `updated_at`), `db/002_carga_laliga.sql` y `db/003_carga_champions.sql` (carga inicial desde los JSON). Los `src/data/*.json` siguen siendo el respaldo sin conexión y la fuente de la carga inicial.
 - `mazodb.js`: `refrescar()` baja las filas por REST con la clave publicable, las guarda en `localStorage` (`lj_mazodb_v1`) y las aplica sobre `LJ_MAZOS` antes de `cargarMazo`; solo actualiza cartas existentes y descarta filas inválidas. `guardar()` usa el cliente de Supabase con sesión (`storageKey lj-editor-auth`).
 - `editor.js`: vista `LJ.ui.vistas.editor`; lista, filtros, hoja de edición con vista previa (carta temporal `__ed` en el mazo activo).
+- Acceso: Google (OAuth con PKCE, vuelve a la misma página con `?code=`, sin tocar el hash de las salas) o invitado (`lj_invitado` en localStorage). Requiere el proveedor Google activado en Supabase Auth y la URL de la app en las URLs de redirección permitidas.
 - Permisos: lectura `anon`; `update` solo a usuarios en `lj_editores` y solo sobre las columnas de la carta.
 - Para añadir otra cuenta editora: `insert into lj_editores values ('<uuid de auth.users>')`.

@@ -43,7 +43,7 @@
   /* ---------- sesión ---------- */
   function sesionHTML() {
     const S = LJ.mazodb.estado;
-    if (!S.usuario) return '<div class="ed-ses"><b>🔒 Para guardar cambios inicia sesión</b> con tu cuenta Andalar<div class="row" style="margin-top:8px"><input id="ed-mail" type="email" autocomplete="username" placeholder="Correo" class="grow"><input id="ed-clave" type="password" autocomplete="current-password" placeholder="Contraseña" class="grow"><button class="pri" data-a="edEntrar">Entrar</button></div></div>';
+    if (!S.usuario) return '<div class="ed-ses"><b>🔒 Para guardar cambios inicia sesión</b> con tu cuenta Andalar<div class="row" style="margin-top:8px"><input id="ed-mail" type="email" autocomplete="username" placeholder="Correo" class="grow"><input id="ed-clave" type="password" autocomplete="current-password" placeholder="Contraseña" class="grow"><button class="pri" data-a="edEntrar">Entrar</button></div><div class="row" style="margin-top:8px"><button class="grow" data-a="entrarGoogle">Entrar con Google</button></div></div>';
     return '<div class="ed-ses row"><span class="grow">' + (S.editor ? '✅ Sesión de ' + esc(S.usuario.email || 'editor') + ' · puedes editar' : '⚠️ ' + esc(S.usuario.email || 'Este usuario') + ' no tiene permiso para editar cartas') + '</span><button class="sm" data-a="edSalir">Cerrar sesión</button></div>';
   }
   function pintarSesion() { const el = $('#ed-ses'); if (el) el.innerHTML = sesionHTML(); }

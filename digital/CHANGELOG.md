@@ -7,15 +7,16 @@ Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su
 - **🃏 Editor de jugadores** (botón en la pantalla de inicio): se ve la carta completa de todos los futbolistas de la baraja elegida (LaLiga o Champions), con orden por **precio**, **valoración** (Gold > Silver > Estándar y, a igualdad, por precio), nombre, club o posición, en ambos sentidos; filtros por posición, club y búsqueda por nombre/habilidad.
 - **Editar una carta**: al tocarla se abre una hoja con vista previa en vivo y campos para nombre, camiseta, dorsal, precio, posición, valoración, club, las 6 caras del dado y las habilidades. Las caras ofrecidas dependen de la posición (el portero solo PARADA/GOL ENCAJADO; el defensa nunca PASE ATRÁS).
 - **Jugadores en la BBDD**: tabla `lj_jugadores` (una fila por carta y baraja, con las caras y habilidades) en Supabase `andalar-projects`; lectura pública y edición solo para las cuentas Andalar de `lj_editores` (inicio de sesión dentro del editor). La BBDD rechaza además un defensa con pase atrás. Scripts SQL en `db/`.
+- **Acceso al abrir la app**: tarjeta inicial «¿Quién eres?» con *Entrar con Google* o *Continuar como invitado* (se recuerda). Con sesión se ve el correo y si tiene permiso de edición; el invitado puede jugar y ver las cartas, pero no guardar cambios. Solo las cuentas de `lj_editores` (Andres Alarcon y andalar.soft, por ahora) pueden editar. El editor también admite correo y contraseña.
 - **El juego usa la BBDD**: al abrir, descarga las cartas, las guarda en el dispositivo y las usa en lugar de las de serie; sin conexión o sin datos se usan los mazos incluidos en la app. Una partida en curso no cambia de cartas.
 - **Los defensas no tienen «pase atrás»**: se quitó de las cartas de defensa (66 en LaLiga y 33 en Champions; cada cara PA pasó a otra de las acciones que esa carta ya tenía, con `tools/quitar_pa_defensas.py`) y de las caras genéricas de defensa (ahora AM, AD, AM, AM, PB, PB). Los medios y delanteros lo conservan. Efecto: los defensas pierden algo más el balón (más PB); se puede afinar desde el editor.
 - Nombres corregidos desde el artefacto de revisión: Raţiu, Raúl de Tomás, Ruiz de Galarreta.
 - La caché de la app pasa a `lj-v9`.
 
 ### Comprobaciones anti-regresión (añadidas)
-25. `tests/test_editor.py` (BBDD simulada): 170/160 cartas, orden por precio y por valoración en ambos sentidos, filtros, ningún defensa con pase atrás, inicio de sesión, vista previa, guardado (PATCH con precio y nombre) y bloqueo para un usuario sin permiso.
+25. `tests/test_editor.py` (BBDD simulada): acceso inicial (Google con PKCE e invitado recordado), 170/160 cartas, orden por precio y por valoración en ambos sentidos, filtros, ningún defensa con pase atrás, inicio de sesión, vista previa, guardado (PATCH con precio y nombre) y bloqueo para un usuario sin permiso.
 26. `tests/test_engine.js`: ninguna carta de defensa (ni caras genéricas) contiene `PA`.
-27. `grep`: `LJ.mazodb` (`refrescar`, `guardar`, `validar`, `entrar`) en `mazodb.js`; `LJ.editor` y `UI.vistas.editor` en `editor.js`; `abrirEditor` en `ui.js`. Siguen las anteriores y pasan `test_engine.js` (30 y 150), `test_ui.py`, `test_ui_solo.py`.
+27. `grep`: `LJ.mazodb` (`refrescar`, `guardar`, `validar`, `entrar`, `entrarGoogle`, `invitado`, `iniciar`) y `sesionCard` en `ui.js` en `mazodb.js`; `LJ.editor` y `UI.vistas.editor` en `editor.js`; `abrirEditor` en `ui.js`. Siguen las anteriores y pasan `test_engine.js` (30 y 150), `test_ui.py`, `test_ui_solo.py`.
 
 ## v0.10 — Repaso visual (UX) · 2026-12-20
 

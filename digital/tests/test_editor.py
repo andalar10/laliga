@@ -1,12 +1,12 @@
 """Editor de jugadores con navegador real y la BBDD simulada (sin tocar Supabase).
 Comprueba: lista de la baraja elegida, orden por precio y por valoración, filtros, defensas sin «pase atrás»,
-inicio de sesión, edición con vista previa, guardado (PATCH) y rechazo si el usuario no es editor.
+acceso inicial (Google o invitado), inicio de sesión, edición con vista previa, guardado (PATCH) y rechazo si el usuario no es editor.
 Uso: python3 tests/test_editor.py http://localhost:8765 [carpeta_capturas]"""
 import sys, json, os, base64, time
 from playwright.sync_api import sync_playwright
 base = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765'
 out = sys.argv[2] if len(sys.argv) > 2 else '/tmp/shots'; os.makedirs(out, exist_ok=True)
-errores = []; parches = []
+errores = []; parches = []; oauth = []
 b64 = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip('=')
 JWT = b64({'alg': 'HS256'}) + '.' + b64({'sub': 'u1', 'role': 'authenticated', 'exp': int(time.time()) + 3600}) + '.firma'
 USUARIO = {'id': '00000000-0000-0000-0000-000000000001', 'aud': 'authenticated', 'role': 'authenticated', 'email': 'andres@example.com', 'app_metadata': {}, 'user_metadata': {}, 'created_at': '2026-01-01T00:00:00Z'}
@@ -15,6 +15,7 @@ def ruta(r):
     u, m = r.request.url, r.request.method
     j = lambda o, s=200: r.fulfill(status=s, content_type='application/json', body=json.dumps(o), headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'})
     if m == 'OPTIONS': return r.fulfill(status=204, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'})
+    if '/auth/v1/authorize' in u: oauth.append(u); return r.fulfill(status=200, content_type='text/html', body='<html>google</html>')
     if '/auth/v1/token' in u: return j({'access_token': JWT, 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'refresh_token': 'r', 'user': USUARIO})
     if '/auth/v1/user' in u: return j(USUARIO)
     if '/rest/v1/lj_editores' in u: return j([{'user_id': USUARIO['id']}] if es_editor['v'] else [])
@@ -28,7 +29,16 @@ with sync_playwright() as p:
     ctx.route('**/*supabase.co/**', ruta)
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errores.append(str(e)))
     pg.on('console', lambda m: errores.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
-    pg.goto(base + '/?red=local'); pg.click('[data-a=abrirEditor]'); pg.wait_for_selector('.ed-grid .ed-it')
+    # acceso inicial: Google o invitado
+    pg.goto(base + '/?red=local'); pg.evaluate("localStorage.clear()"); pg.reload()
+    t = pg.inner_text('.ses'); assert 'Entrar con Google' in t and 'Continuar como invitado' in t, 'pantalla de acceso al inicio'
+    pg.click('[data-a=soyInvitado]'); assert 'Invitado' in pg.inner_text('.ses') and pg.locator('[data-a=soyInvitado]').count() == 0
+    pg.reload(); assert 'Invitado' in pg.inner_text('.ses'), 'el invitado se recuerda'
+    pg.click('[data-a=entrarGoogle]'); pg.wait_for_url('**/auth/v1/authorize**')
+    assert oauth and 'provider=google' in oauth[0] and 'code_challenge' in oauth[0], 'OAuth Google con PKCE'
+    pg.goto(base + '/?red=local')
+    pg.screenshot(path=f'{out}/inicio_acceso.png')
+    pg.click('[data-a=abrirEditor]'); pg.wait_for_selector('.ed-grid .ed-it')
     n = pg.locator('.ed-it').count(); assert n == 170, f'LaLiga debe tener 170 cartas y hay {n}'
     pre = lambda: pg.evaluate("[...document.querySelectorAll('.ed-it')].map(e=>e.dataset.id).map(id=>LJ.mazo.jug[id])")
     # orden por precio (de más a menos) y por valoración

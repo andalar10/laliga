@@ -1,7 +1,7 @@
 /* Cartas de futbolistas en la BBDD (Supabase, tabla lj_jugadores).
  * - El juego trae los mazos de serie (src/data/*.json) y, si hay conexión, los sustituye por lo que haya en la BBDD.
  * - La última versión descargada se guarda en localStorage para arrancar ya con ella sin esperar a la red.
- * - Editar cartas exige iniciar sesión con una cuenta Andalar que esté en la tabla lj_editores (lo hace el editor).
+ * - Editar cartas exige iniciar sesión (Google o correo) con una cuenta que esté en la tabla lj_editores; el invitado solo mira.
  * Solo se actualizan cartas que ya existen en el mazo (mismo id); la BBDD no añade ni quita futbolistas. */
 (function (G) {
   'use strict';
@@ -69,7 +69,7 @@
   function cliente() {
     if (sb) return sb;
     if (!G.supabase || !cfg().supabaseUrl) throw new Error('Sin conexión con Supabase');
-    sb = G.supabase.createClient(cfg().supabaseUrl, cfg().supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'lj-editor-auth' } });
+    sb = G.supabase.createClient(cfg().supabaseUrl, cfg().supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'lj-editor-auth', flowType: 'pkce' } });
     return sb;
   }
   const S = { usuario: null, editor: false };
@@ -85,6 +85,21 @@
       if (r.error) throw new Error(/invalid/i.test(r.error.message) ? 'Correo o contraseña incorrectos' : r.error.message);
       return comprobarEditor();
     });
+  }
+  /* Acceso con Google (redirige a Google y vuelve a esta misma página con ?code=…; el hash #CODIGO de las salas no se toca). */
+  function entrarGoogle() {
+    return cliente().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }).then((r) => {
+      if (r.error) throw new Error(r.error.message);
+      ls.set('lj_invitado', false); return true;
+    });
+  }
+  const esInvitado = () => !!ls.get('lj_invitado');
+  function invitado(v) { ls.set('lj_invitado', !!v); }
+  /* Al arrancar: recupera la sesión (o la que acaba de devolver Google) sin pedir nada al usuario. */
+  function iniciar() {
+    const local = typeof location !== 'undefined' && /[?&]red=local\b/.test(location.search);
+    if (local || !G.supabase || !cfg().supabaseUrl) return Promise.resolve(S);
+    return comprobarEditor();
   }
   function salir() { return cliente().auth.signOut().then(() => { S.usuario = null; S.editor = false; return S; }); }
 
@@ -102,6 +117,6 @@
     });
   }
 
-  LJ.mazodb = { CAMPOS, validar, aplicar, aplicarCache, refrescar, entrar, salir, comprobarEditor, guardar, estado: S };
+  LJ.mazodb = { CAMPOS, validar, aplicar, aplicarCache, refrescar, entrar, entrarGoogle, esInvitado, invitado, iniciar, salir, comprobarEditor, guardar, estado: S };
   aplicarCache();
 })(typeof globalThis !== 'undefined' ? globalThis : this);

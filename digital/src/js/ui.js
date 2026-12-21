@@ -122,11 +122,19 @@
   }
 
   /* ---------- pantallas ---------- */
+  function sesionCard() {
+    const Mo = LJ.mazodb; if (!Mo) return '';
+    const S = Mo.estado;
+    if (S.usuario) return '<div class="card-box ses"><div class="row"><span class="grow">👤 <b>' + esc(S.usuario.email || 'Sesión iniciada') + '</b> · ' + (S.editor ? 'puedes editar cartas' : 'sin permiso para editar') + '</span><button class="sm" data-a="cerrarSesion">Cerrar sesión</button></div></div>';
+    if (Mo.esInvitado()) return '<div class="card-box ses"><div class="row"><span class="grow">👤 Invitado · solo puedes ver las cartas</span><button class="sm" data-a="entrarGoogle">Entrar con Google</button></div></div>';
+    return '<div class="card-box ses"><h3>👋 ¿Quién eres?</h3><div class="mut sm">Entra con tu cuenta para poder editar cartas, o sigue como invitado para jugar.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="entrarGoogle">Entrar con Google</button><button class="grow" data-a="soyInvitado">Continuar como invitado</button></div></div>';
+  }
   function vInicio() {
     const hash = (location.hash || '').replace('#', '').toUpperCase().slice(0, 4);
     const ses = R.LS.get('lj_sesion');
     const red = R.tipoPorDefecto() === 'supabase' ? 'Supabase Realtime' : 'solo este navegador (modo prueba: aún no hay Supabase configurado)';
     return '<div class="wrap"><div class="c hero"><img class="hero-img" src="icon-512.png" alt="LALIGA DE DANI · Andalar Soft"><div class="mut">Versión digital multijugador · Red: ' + red + '</div></div>' +
+      sesionCard() +
       (ses ? '<div class="card-box"><b>Partida en curso: ' + esc(ses.codigo) + '</b><div class="row" style="margin-top:8px"><button class="pri grow" data-a="reanudar">Volver a la partida</button><button data-a="olvidar">Olvidar</button></div></div>' : '') +
       '<div class="card-box"><h3>🤖 Jugar solo contra la máquina</h3><div class="mut sm">Tú contra 1 a 7 entrenadores simulados. Eliges cuántos al crear la partida.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="solo">Jugar contra la máquina</button></div></div>' +
       '<div class="card-box"><h3>🃏 Editor de jugadores</h3><div class="mut sm">Mira todas las cartas de una baraja, ordénalas por precio o valoración y edita sus habilidades y caras del dado.</div><div class="row" style="margin-top:10px"><button class="grow" data-a="abrirEditor">Abrir el editor</button></div></div>' +
@@ -533,6 +541,9 @@
 
   /* ---------- eventos ---------- */
   const ACC = {
+    entrarGoogle() { LJ.mazodb.entrarGoogle().catch((e) => toast('No se pudo entrar con Google: ' + e.message)); },
+    soyInvitado() { LJ.mazodb.invitado(true); render(); },
+    cerrarSesion() { LJ.mazodb.salir().then(() => { LJ.mazodb.invitado(false); render(); }, () => render()); },
     abrirEditor() { A.vista = 'editor'; render(); window.scrollTo(0, 0); },
     crear() { const c = R.nuevoCodigo(); conectarHost(c, null); },
     unirse() {
@@ -622,5 +633,6 @@
   LJ.ui = { A, render, ACC, cartaHTML, esc, toast, vistas: {} };
   render();
   /* Cartas al día desde la BBDD: si algo ha cambiado y no hay partida en pantalla, se recargan los mazos. */
+  if (LJ.mazodb) LJ.mazodb.iniciar().then((S) => { if (S.usuario && !A.enSala && !A.vista) render(); });
   if (LJ.mazodb) LJ.mazodb.refrescar().then((r) => { if (r.ok && r.cambios && !A.enSala) { (G.LJ_MAZOS || []).forEach(Mo.cargarMazo); render(); } });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
