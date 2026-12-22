@@ -8,7 +8,7 @@ os.makedirs(out, exist_ok=True)
 errores = []
 with sync_playwright() as p:
     b = p.chromium.launch()
-    pg = b.new_context(viewport={'width': 1100, 'height': 900}).new_page()
+    pg = b.new_context(bypass_csp=True, viewport={'width': 1100, 'height': 900}).new_page()
     pg.on('pageerror', lambda e: errores.append(str(e)))
     pg.on('console', lambda m: errores.append(m.text) if m.type == 'error' else None)
     pg.on('dialog', lambda d: d.accept('Andrés'))

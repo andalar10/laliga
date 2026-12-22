@@ -87,7 +87,7 @@
       '<div class="mut sm" style="margin:8px 0 4px">Caras del dado' + (d.pos === 'DEF' ? ' · los defensas no tienen «pase atrás»' : '') + '</div><div class="ed-caras">' +
       d.acts.map((a, i) => '<label class="ed-f"><span>🎲 ' + (i + 1) + '</span><select data-ed="cara" data-i="' + i + '">' + op(permitidas.map((k) => [k, LJ.mazo.acts[k].n]), a) + '</select></label>').join('') + '</div>' +
       '<div class="mut sm" style="margin:8px 0 4px">Habilidades</div><div class="ed-hab">' + habs.map((h) => '<button type="button" class="sm' + (mias.includes(h) ? ' on' : '') + '" data-a="edHab" data-h="' + esc(h) + '">' + esc(h) + '</button>').join('') + '</div>' +
-      '<input data-ed="skill" id="ed-skill" style="margin-top:6px" placeholder="Otras habilidades, separadas por |" value="' + esc(d.skill) + '">' +
+      '<input data-ed="skill" id="ed-skill" maxlength="200" style="margin-top:6px" placeholder="Otras habilidades, separadas por |" value="' + esc(d.skill) + '">' +
       '<div class="aviso" id="ed-err" style="margin-top:8px;' + (E.aviso ? '' : 'display:none') + '">' + esc(E.aviso) + '</div>' +
       (ok ? '' : '<div class="mut sm" style="margin-top:8px">🔒 Inicia sesión con una cuenta autorizada para guardar.</div>') +
       '<div class="row" style="margin-top:10px"><button class="pri grow" data-a="edGuardar" id="ed-guardar"' + (ok ? '' : ' disabled') + '>💾 Guardar</button><button class="grow" data-a="edRestablecer">↩️ Deshacer</button><button class="grow" data-a="edCerrar">Cerrar</button></div></div></div>';
