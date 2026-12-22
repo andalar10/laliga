@@ -2,6 +2,25 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.12 — Rediseño multirresolución (móvil, tableta, ordenador y tele) · 2026-12-22
+
+- **Inicio con una sola acción principal**: «Jugar contra la máquina» (o «Volver a la partida» / «Unirme» si vienes de una partida o de un enlace). El resto queda en segundo plano y se quitan los textos técnicos.
+- **Móvil**: secciones en una barra inferior, cabecera de una línea, y botones de 44 px como mínimo. El sonido pasa a la cabecera y ya no tapa contenido.
+- **Tu próxima tirada**: bajo el tablero se ve en grande dónde caerías con cada número del dado (2 a 12 si se juega con dos dados). La ficha de cada casilla permite pasar a la anterior y la siguiente.
+- **Mercado legible**: en móvil y tableta, tiras con las 6 caras del dado, club y habilidades; en ordenador y tele, cartas completas de cuatro en cuatro. El botón «Fichar» solo aparece cuando la casilla da permiso para fichar.
+- **Cartas sin cortes**: la letra depende del ancho real de la carta (antes en el móvil se perdía la sexta cara).
+- **Apaisado y tele**: el tablero cabe entero con el resto al lado; en el partido, la decisión y la radio van en paralelo. En pantallas de 1800 px o más, margen de seguridad del 5 %, y la letra crece con la pantalla.
+- **Teclado y mando**: flechas para moverse, Intro para pulsar, Esc o «volver» para cerrar; foco muy visible que no se pierde cuando la partida avanza.
+- **Vender pide confirmación.** El nombre y la salida de la partida usan ventanas propias en lugar de las del navegador.
+- **Estados**: indicador de espera, «Guardando…» en el editor y avisos cuando no hay cartas, descartes o resultados.
+- **Color**: el amarillo queda para la acción principal; lo seleccionado usa el color del mazo. Los números de las casillas tienen contraste suficiente. Se respeta «reducir movimiento».
+- Los desplegables abiertos (alineaciones, calendario) y el texto a medio escribir se conservan cuando la pantalla se actualiza.
+- La caché de la app pasa a `lj-v11`.
+
+### Comprobaciones anti-regresión (añadidas)
+28. `tests/test_ux.py`: a 360, 820, 1180, 1440, 1920 y 3840 px no hay desplazamiento horizontal, controles de menos de 44 px ni cartas cortadas; tablero entero en apaisado; teclado, foco, Esc y confirmación de venta.
+29. `grep` en `ui.js`: `dialogo`, `proximas`, `claveFoco`, `moverFoco`, `atras`, `medir`, `partesPartido`, `pedirVenta`. No debe haber `prompt(` ni `confirm(`.
+
 ## v0.11 — Editor de jugadores y defensas sin pase atrás · 2026-12-21
 
 - **🃏 Editor de jugadores** (botón en la pantalla de inicio): se ve la carta completa de todos los futbolistas de la baraja elegida (LaLiga o Champions), con orden por **precio**, **valoración** (Gold > Silver > Estándar y, a igualdad, por precio), nombre, club o posición, en ambos sentidos; filtros por posición, club y búsqueda por nombre/habilidad.

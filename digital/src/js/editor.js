@@ -36,7 +36,7 @@
     const todos = LJ.mazos[E.mazo].idsJ.length; const l = visibles();
     const cuentan = (r) => l.filter((c) => c.rar === r).length;
     return '<div class="mut sm" style="margin:2px 0 8px">' + l.length + (l.length === todos ? ' jugadores' : ' de ' + todos + ' jugadores') + ' · ' + cuentan('g') + ' Gold · ' + cuentan('s') + ' Silver · ' + cuentan('n') + ' Estándar · toca una carta para editarla</div>' +
-      '<div class="ed-grid">' + l.map((c) => '<div class="ed-it" data-a="edEditar" data-id="' + c.id + '">' + UI.cartaHTML(c.id, {}) + '</div>').join('') + '</div>' + (l.length ? '' : '<div class="mut c" style="padding:30px">Ningún jugador con ese filtro</div>');
+      '<div class="ed-grid">' + l.map((c) => '<div class="ed-it" data-a="edEditar" data-id="' + c.id + '" role="button" tabindex="0" aria-label="Editar a ' + esc(c.name) + '">' + UI.cartaHTML(c.id, { plano: true }) + '</div>').join('') + '</div>' + (l.length ? '' : UI.vacio('🔎', 'Ningún jugador con ese filtro', 'Prueba con otra posición, otro club u otra búsqueda'));
   }
   function pintarLista() { activar(); const el = $('#ed-lista'); if (el) el.innerHTML = listaHTML(); }
 
@@ -78,7 +78,7 @@
     const fld = (t, h) => '<label class="ed-f"><span>' + t + '</span>' + h + '</label>';
     const permitidas = caras(d.pos);
     const habs = habilidadesDelMazo(); const mias = tokens(d.skill);
-    return '<div class="ed-hoja"><div class="ed-prev" id="ed-prev">' + UI.cartaHTML('__ed', {}) + '</div><div class="ed-form">' +
+    return '<div class="ed-hoja"><div class="ed-prev" id="ed-prev">' + UI.cartaHTML('__ed', { plano: true }) + '</div><div class="ed-form">' +
       '<h3 style="margin:0 0 6px">✏️ ' + esc(m.jug[E.edit].name) + ' <small class="mut">· ' + esc(m.nombre) + ' · ' + E.edit + '</small></h3>' +
       '<div class="ed-g">' + fld('Nombre', '<input data-ed="name" value="' + esc(d.name) + '" maxlength="40">') + fld('Camiseta', '<input data-ed="shirt" value="' + esc(d.shirt) + '" maxlength="22">') +
       fld('Dorsal', '<input data-ed="num" type="number" min="0" max="99" value="' + d.num + '">') + fld('Precio (M)', '<input data-ed="price" type="number" min="0" max="200" value="' + d.price + '">') +
@@ -86,7 +86,7 @@
       fld('Club', '<select data-ed="club">' + op(Object.keys(m.clubs).sort((a, b) => m.clubs[a].n.localeCompare(m.clubs[b].n, 'es')).map((c) => [c, m.clubs[c].n]), d.club) + '</select>') + '</div>' +
       '<div class="mut sm" style="margin:8px 0 4px">Caras del dado' + (d.pos === 'DEF' ? ' · los defensas no tienen «pase atrás»' : '') + '</div><div class="ed-caras">' +
       d.acts.map((a, i) => '<label class="ed-f"><span>🎲 ' + (i + 1) + '</span><select data-ed="cara" data-i="' + i + '">' + op(permitidas.map((k) => [k, LJ.mazo.acts[k].n]), a) + '</select></label>').join('') + '</div>' +
-      '<div class="mut sm" style="margin:8px 0 4px">Habilidades</div><div class="ed-hab">' + habs.map((h) => '<button type="button" class="sm' + (mias.includes(h) ? ' pri' : '') + '" data-a="edHab" data-h="' + esc(h) + '">' + esc(h) + '</button>').join('') + '</div>' +
+      '<div class="mut sm" style="margin:8px 0 4px">Habilidades</div><div class="ed-hab">' + habs.map((h) => '<button type="button" class="sm' + (mias.includes(h) ? ' on' : '') + '" data-a="edHab" data-h="' + esc(h) + '">' + esc(h) + '</button>').join('') + '</div>' +
       '<input data-ed="skill" id="ed-skill" style="margin-top:6px" placeholder="Otras habilidades, separadas por |" value="' + esc(d.skill) + '">' +
       '<div class="aviso" id="ed-err" style="margin-top:8px;' + (E.aviso ? '' : 'display:none') + '">' + esc(E.aviso) + '</div>' +
       (ok ? '' : '<div class="mut sm" style="margin-top:8px">🔒 Inicia sesión con una cuenta autorizada para guardar.</div>') +
@@ -95,13 +95,13 @@
   function abrirHoja() {
     const cap = $('#capas'); const prev = cap.querySelector('.ed-sheet'); if (prev) prev.remove();
     if (!E.edit) { delete (LJ.mazos[E.mazo] || { jug: {} }).jug.__ed; return; }
-    const d = document.createElement('div'); d.className = 'sheet ed-sheet'; d.innerHTML = '<div>' + hojaHTML() + '</div>'; cap.appendChild(d);
+    const d = document.createElement('div'); d.className = 'sheet ed-sheet'; d.innerHTML = '<div role="dialog" aria-modal="true" aria-label="Editar carta" tabindex="-1">' + hojaHTML() + '</div>'; cap.appendChild(d); d.firstChild.focus({ preventScroll: true });
     if (!LJ.mazodb.estado.usuario) LJ.mazodb.comprobarEditor().then(() => { if (E.edit) { const h = $('.ed-sheet > div'); if (h) h.innerHTML = hojaHTML(); } });
   }
   const copia = (c) => ({ club: c.club, name: c.name, shirt: c.shirt, num: c.num, pos: c.pos, rar: c.rar, price: c.price, acts: c.acts.slice(), skill: c.skill || '' });
-  function pintarPrevia() { const el = $('#ed-prev'); if (!el) return; LJ.mazos[E.mazo].jug.__ed = Object.assign({ id: '__ed' }, E.draft); el.innerHTML = UI.cartaHTML('__ed', {}); }
+  function pintarPrevia() { const el = $('#ed-prev'); if (!el) return; LJ.mazos[E.mazo].jug.__ed = Object.assign({ id: '__ed' }, E.draft); el.innerHTML = UI.cartaHTML('__ed', { plano: true }); }
   function aviso(t) { E.aviso = t; const el = $('#ed-err'); if (el) { el.textContent = t; el.style.display = t ? '' : 'none'; } }
-  function cerrarHoja() { E.edit = null; E.draft = null; E.aviso = ''; abrirHoja(); }
+  function cerrarHoja() { const id = E.edit; E.edit = null; E.draft = null; E.aviso = ''; abrirHoja(); const el = id && $('.ed-it[data-id="' + id + '"]'); if (el) el.focus({ preventScroll: true }); }
   function pasaAcciones(d) { // al cambiar de posición las caras deben seguir siendo válidas
     const ok = caras(d.pos); const base = d.pos === 'POR' ? ['PAR', 'PAR', 'GOL', 'PAR', 'GOL', 'PAR'] : null;
     if (base && d.acts.some((a) => !ok.includes(a))) d.acts = base;
@@ -120,7 +120,7 @@
     edRestablecer() { E.draft = copia(LJ.mazos[E.mazo].jug[E.edit]); E.aviso = ''; abrirHoja(); },
     edHab(d, el) {
       const t = tokens(E.draft.skill); const i = t.indexOf(d.h); if (i >= 0) t.splice(i, 1); else t.push(d.h);
-      E.draft.skill = t.join(' | '); el.classList.toggle('pri'); const inp = $('#ed-skill'); if (inp) inp.value = E.draft.skill; pintarPrevia();
+      E.draft.skill = t.join(' | '); el.classList.toggle('on'); const inp = $('#ed-skill'); if (inp) inp.value = E.draft.skill; pintarPrevia();
     },
     edEntrar() {
       const mail = ($('#ed-mail') || {}).value, clave = ($('#ed-clave') || {}).value; if (!mail || !clave) return toast('Escribe el correo y la contraseña');
@@ -128,8 +128,8 @@
     },
     edSalir() { LJ.mazodb.salir().then(pintarSesion, () => pintarSesion()); },
     edGuardar() {
-      const b = $('#ed-guardar'); if (b) b.disabled = true;
-      LJ.mazodb.guardar(E.mazo, E.edit, E.draft).then(() => { toast('Carta guardada'); cerrarHoja(); pintarLista(); }, (e) => { aviso(e.message); if (b) b.disabled = !LJ.mazodb.estado.editor; });
+      const b = $('#ed-guardar'); const tx = b ? b.textContent : ''; if (b) { b.disabled = true; b.innerHTML = '<span class="giro" aria-hidden="true"></span> Guardando…'; }
+      LJ.mazodb.guardar(E.mazo, E.edit, E.draft).then(() => { toast('Carta guardada'); cerrarHoja(); pintarLista(); }, (e) => { aviso(e.message); if (b) { b.disabled = !LJ.mazodb.estado.editor; b.textContent = tx; } });
     },
   };
   Object.assign(UI.ACC, ACC);
@@ -141,7 +141,7 @@
     else if (k === 'num' || k === 'price') d[k] = el.value === '' ? NaN : parseInt(el.value, 10);
     else d[k] = el.value;
     if (k === 'pos' && ev.type === 'change') { pasaAcciones(d); aviso(''); const h = $('.ed-sheet > div'); if (h) h.innerHTML = hojaHTML(); return; }
-    if (k === 'skill') { document.querySelectorAll('.ed-hab button').forEach((b) => b.classList.toggle('pri', tokens(d.skill).includes(b.dataset.h))); }
+    if (k === 'skill') { document.querySelectorAll('.ed-hab button').forEach((b) => b.classList.toggle('on', tokens(d.skill).includes(b.dataset.h))); }
     aviso(LJ.mazodb.validar(d, LJ.mazo.acts)); pintarPrevia();
   }
   document.addEventListener('input', (ev) => { if (ev.target.id === 'ed-q') { E.q = ev.target.value; pintarLista(); } else campo(ev); });

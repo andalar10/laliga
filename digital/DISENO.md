@@ -47,3 +47,10 @@ Ninguna: la 15 y la 26 son «Ficha defensas». Corregir cualquier casilla es cam
 - Acceso: Google (OAuth con PKCE, vuelve a la misma página con `?code=`, sin tocar el hash de las salas) o invitado (`lj_invitado` en localStorage). Requiere el proveedor Google activado en Supabase Auth y la URL de la app en las URLs de redirección permitidas.
 - Permisos: lectura `anon`; `update` solo a usuarios en `lj_editores` y solo sobre las columnas de la carta.
 - Para añadir otra cuenta editora: `insert into lj_editores values ('<uuid de auth.users>')`.
+
+## Interfaz y resoluciones (v0.12)
+- `app.css` empieza por los tokens (`--fs-*`, `--sp-*`, `--r-*`, `--tap`, colores por mazo) y acaba con las reglas por resolución. Todo se mide en `rem`, y `1rem` crece con la pantalla. `--acc` (amarillo) es solo para la acción principal; lo seleccionado usa `--th`.
+- `medir()` publica las alturas reales de cabecera y barra (`--toph`, `--barh`); con ellas se calcula `--ringw` para que el tablero quepa entero en apaisado.
+- La letra de las cartas usa consultas de contenedor (`cqw`). Los navegadores sin soporte (teles de antes de 2023, aprox.) usan `--cw`.
+- `render()` repinta todo, así que guarda y recupera foco (`claveFoco`/`enfocar`), textos y desplegables. Todo `div` con `data-a` necesita `role="button"` y `tabindex="0"`.
+- Preguntas al usuario: `LJ.ui.dialogo({...})`, nunca `prompt`/`confirm`.
