@@ -52,6 +52,9 @@
       $('#capas').appendChild(d); const f = $(pide ? '#dlg-in' : o.peligro ? '#dlg-no' : '#dlg-ok'); f.focus(); if (pide) f.select();
     });
   }
+  /* Enlace de sala: #CODIGO o #CODIGO.huella (la huella identifica a la mesa auténtica). */
+  const deHash = () => { const m = /^#([a-z]{6})(?:\.([0-9a-f]{20}))?$/i.exec(location.hash || ''); return m ? { codigo: m[1].toUpperCase(), huella: (m[2] || '').toLowerCase() } : { codigo: '', huella: '' }; };
+  const enlaceSala = () => { const hu = (A.host || A.cli || {}).huella; return location.origin + location.pathname + '#' + A.E.codigo + (hu ? '.' + hu : ''); };
   const guardaNombre = (n) => { A.nombre = n; R.LS.set('lj_nombre', n); return n; };
   const pideNombre = () => dialogo({ titulo: '¿Cómo te llamas?', texto: 'Es el nombre que verán los demás entrenadores.', valor: (yo() || {}).nombre || A.nombre || '', ok: 'Continuar' }).then((n) => (n ? guardaNombre(n) : null));
   const vacio = (ico, t, sub) => '<div class="vacio-box"><span aria-hidden="true">' + ico + '</span><b>' + t + '</b>' + (sub ? '<div class="mut sm">' + sub + '</div>' : '') + '</div>';
@@ -67,7 +70,7 @@
     o = o || {}; const c = Mo.carta(id); const k = LJ.mazo.clubs[c.club] || { n: c.club, p: '#444', s: '#fff' };
     const hab = habilidades(c); const precio = o.precio != null ? o.precio : c.price; const V = LJ.vis;
     const cls = 'carta r-' + c.rar + ' pos-' + c.pos + (o.mini ? ' mini' : o.med ? ' med' : '') + (o.sel ? ' sel' : '');
-    const ata = o.plano ? '' : ' data-a="verCarta" data-id="' + id + '" role="button" tabindex="0" aria-label="' + esc(c.name) + ', ' + NOM_POS[c.pos].toLowerCase() + ', ' + M(precio) + '"';
+    const ata = o.plano ? '' : ' data-a="verCarta" data-id="' + esc(id) + '" role="button" tabindex="0" aria-label="' + esc(c.name) + ', ' + NOM_POS[c.pos].toLowerCase() + ', ' + M(precio) + '"';
     if (o.fila) {
       return '<div class="' + cls + ' fila"' + ata + '><div class="in"><div class="f-cab"><span class="m-sh">' + V.camiseta(k, c.num, { ny: 80 }) + '</span><span class="f-nm"><b>' + esc(c.shirt || c.name) + '</b><small>' + c.pos + ' · ' + esc(k.n) + (c.rar === 'g' ? ' · <u>GOLD</u>' : c.rar === 's' ? ' · <u>SILVER</u>' : '') + '</small></span><span class="m-pr">' + M(precio) + '</span></div>' +
         '<div class="f-caras">' + c.acts.map((a, i) => { const d = LJ.mazo.acts[a] || { n: a, t: 'n' }; return '<span class="' + d.t + '"><em>' + (i + 1) + '</em>' + esc(d.n) + '</span>'; }).join('') + '</div>' +
@@ -120,7 +123,7 @@
   function anillo(centro) {
     const E = A.E; const toks = {}; E.jugadores.forEach((p) => { (toks[p.casilla] = toks[p.casilla] || []).push(p); });
     const cur = E.turno ? (jugador(E.turno.j) || {}).casilla : -1; const ag = aterrizaje();
-    let h = '<div class="ring th-' + E.opciones.mazo + (String(centro).indexOf('mkt-c') >= 0 ? ' mk' : '') + '">';
+    let h = '<div class="ring th-' + esc(E.opciones.mazo) + (String(centro).indexOf('mkt-c') >= 0 ? ' mk' : '') + '">';
     TB.CASILLAS.forEach((c) => {
       const q = TB.celda(c.i);
       h += '<div class="sq t-' + c.tipo + ' conf-' + c.conf + (c.tipo === 'salida' ? ' salida' : '') + (c.i === cur ? ' now' : '') + (ag && ag.i === c.i ? ' hit' : '') + '" style="grid-column:' + (q.x + 1) + ';grid-row:' + (q.y + 1) + ';' + estiloCas(c) + '" data-a="verCasilla" data-i="' + c.i + '" role="button" tabindex="0" aria-label="Casilla ' + (c.i || 'de salida') + ': ' + esc(c.nombre) + '"><u>' + (c.tipo === 'salida' ? '' : c.i) + '</u><i>' + c.icono + '</i><em>' + esc(c.corto) + '</em><div class="toks">' +
@@ -169,11 +172,11 @@
     return '<div class="ses"><span class="grow"><b>¿Quién eres?</b> <span class="mut">Para jugar basta con ser invitado; la cuenta es para editar cartas.</span></span><button class="sm" data-a="entrarGoogle">Entrar con Google</button><button class="sm" data-a="soyInvitado">Continuar como invitado</button></div>';
   }
   function vInicio() {
-    const hash = (location.hash || '').replace('#', '').toUpperCase().slice(0, 4);
+    const hash = deHash().codigo;
     const ses = R.LS.get('lj_sesion');
     /* Una sola acción principal (amarilla): volver a la partida > unirse si se llega con un enlace > jugar solo. */
-    const princ = ses ? 'reanudar' : hash.length === 4 ? 'unirse' : 'solo'; const pri = (k) => (princ === k ? 'pri ' : '');
-    const cod = (id) => '<input id="' + id + '" class="cod" aria-label="Código de la sala" placeholder="CÓDIGO" maxlength="4" autocomplete="off" autocapitalize="characters" value="' + esc(hash) + '">';
+    const princ = ses ? 'reanudar' : hash ? 'unirse' : 'solo'; const pri = (k) => (princ === k ? 'pri ' : '');
+    const cod = (id) => '<input id="' + id + '" class="cod" aria-label="Código de la sala" placeholder="CÓDIGO" maxlength="' + R.LARGO + '" autocomplete="off" autocapitalize="characters" value="' + esc(hash) + '">';
     const unirse = '<section class="ini-unir card-box"><h2>Unirme a una partida</h2><div class="mut sm">Escribe el código que sale en la mesa.</div><div class="row"><input id="i-nombre" class="grow" aria-label="Tu nombre" placeholder="Tu nombre" maxlength="16" value="' + esc(A.nombre) + '">' + cod('i-codigo') + '</div><button class="' + pri('unirse') + 'ancho" data-a="unirse">Unirme</button></section>';
     return '<div class="wrap inicio"><header class="hero"><img class="hero-img" src="icon-512.png" alt="LALIGA DE DANI · Andalar Soft"><p>Ficha a tu once, da tres vueltas al tablero y gana la liga.</p>' + (R.tipoPorDefecto() === 'supabase' ? '' : '<p class="mut sm">Modo de prueba: solo funciona en este navegador</p>') + '</header>' +
       '<div class="ini-acc">' + sesionCard() +
@@ -283,7 +286,7 @@
     }
     return '<div class="wrap">' + info + '<div class="mercado">' + E.mercado.map((col, c) => '<section><h3>Fila ' + (c + 1) + ' <small class="mut">quedan ' + E.pilasN[c] + ' en la pila</small></h3><div class="cartas">' + col.map((id) => {
       const ok = posibles.includes(id); const precio = p && E.turno && E.turno.permiso ? Mo.precioFichaje(E, p, id) : Mo.carta(id).price;
-      return '<div class="' + (ok ? 'ok' : '') + '">' + cartaHTML(id, { precio, fila: !mqAncha.matches }) + (p && miTurno() && E.turno.permiso ? '<div class="buy"><button class="pri sm" data-a="fichar" data-id="' + id + '"' + (ok ? '' : ' disabled') + '>Fichar ' + M(precio) + '</button></div>' : '') + '</div>';
+      return '<div class="' + (ok ? 'ok' : '') + '">' + cartaHTML(id, { precio, fila: !mqAncha.matches }) + (p && miTurno() && E.turno.permiso ? '<div class="buy"><button class="pri sm" data-a="fichar" data-id="' + esc(id) + '"' + (ok ? '' : ' disabled') + '>Fichar ' + M(precio) + '</button></div>' : '') + '</div>';
     }).join('') + '</div></section>').join('') + '</div><div class="mut sm c" style="margin-top:10px">Descartes: ' + E.descartes.length + ' cartas</div></div>';
   }
   function campo(p, sel) {
@@ -300,9 +303,9 @@
     h += A.P.mano.length ? '<div class="mkt" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">' + A.P.mano.map((id) => {
       const c = Mo.accion(id); let btn = '';
       if (miTurno() && !E.turno.pendiente) {
-        if (c.k === 'elim_fila') btn = '<div class="buy"><button class="sm" data-a="jugarCarta" data-id="' + id + '" data-fila="0">Fila 1</button><button class="sm" data-a="jugarCarta" data-id="' + id + '" data-fila="1">Fila 2</button></div>';
-        else if (c.k === 'elim_mercado') btn = '<div class="buy"><button class="sm pri" data-a="jugarCarta" data-id="' + id + '">Jugar</button></div>';
-        else if (c.k === 'ficha_descartes') btn = '<div class="buy"><button class="sm pri" data-a="elegirDescarte" data-id="' + id + '">Elegir del descarte</button></div>';
+        if (c.k === 'elim_fila') btn = '<div class="buy"><button class="sm" data-a="jugarCarta" data-id="' + esc(id) + '" data-fila="0">Fila 1</button><button class="sm" data-a="jugarCarta" data-id="' + esc(id) + '" data-fila="1">Fila 2</button></div>';
+        else if (c.k === 'elim_mercado') btn = '<div class="buy"><button class="sm pri" data-a="jugarCarta" data-id="' + esc(id) + '">Jugar</button></div>';
+        else if (c.k === 'ficha_descartes') btn = '<div class="buy"><button class="sm pri" data-a="elegirDescarte" data-id="' + esc(id) + '">Elegir del descarte</button></div>';
       }
       if (c.k === 'gol90' || c.k === 'var') btn = '<div class="mut sm" style="padding:0 8px 8px">' + (c.k === 'var' ? 'Se te ofrecerá al encajar un gol que se pueda anular' : 'Se juega al terminar un partido') + '</div>';
       return '<div>' + accionHTML(id, btn) + '</div>';
@@ -317,7 +320,7 @@
     return '<div class="wrap">' + (clau ? '<div class="aviso">Clausulazo: toca un futbolista que no sea capitán y págalo al doble de lo que pagó su dueño.</div>' : '') +
       '<div class="rivs">' + E.jugadores.filter((p) => p.id !== A.yo).map((p) => '<div class="card-box rival"><div class="row"><span class="dot" style="background:' + colorDe(p) + '"></span><b class="grow">' + esc(p.nombre) + '</b><span class="pill">' + ET(p.formacion) + '</span><span class="pill">💶 ' + M(p.dinero) + '</span><span class="pill">🃏 ' + p.manoN + '</span></div><div style="margin-top:8px">' + campo(p) + '</div>' +
         (p.pendientes.length ? '<div class="mut sm" style="margin-top:6px">Pendiente: ' + p.pendientes.map((id) => esc(Mo.accion(id).nombre)).join(', ') + '</div>' : '') +
-        (clau ? '<div class="mkt s3" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-top:8px">' + cand.filter((c) => c.j === p.id).map((c) => '<div>' + cartaHTML(c.carta, { med: true }) + '<div class="buy"><button class="pri sm" data-a="clausulazo" data-j="' + p.id + '" data-id="' + c.carta + '">' + M(c.precio) + '</button></div></div>').join('') + '</div>' : '') + '</div>').join('') + '</div></div>';
+        (clau ? '<div class="mkt s3" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-top:8px">' + cand.filter((c) => c.j === p.id).map((c) => '<div>' + cartaHTML(c.carta, { med: true }) + '<div class="buy"><button class="pri sm" data-a="clausulazo" data-j="' + esc(p.id) + '" data-id="' + esc(c.carta) + '">' + M(c.precio) + '</button></div></div>').join('') + '</div>' : '') + '</div>').join('') + '</div></div>';
   }
   function vRegistro() { return '<div class="wrap"><div class="log">' + A.E.log.slice().reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div>'; }
   /* ---------- fase 2: liga y partidos ---------- */
@@ -366,9 +369,9 @@
   function radioHTML() {
     const rd = (A.E.radio || []).slice(-4); if (!rd.length) return '';
     const last = rd[rd.length - 1]; const nuevo = last.n > (A.radioVisto || 0); A.radioVisto = last.n;
-    return '<div class="radio-box t-' + last.t + (nuevo ? ' nuevo' : '') + '"><div class="radio-h"><span class="live">● EN DIRECTO</span><b>📻 LALIGA Radio</b>' + (window.speechSynthesis ? '<button class="sm" data-a="voz" title="Voz del comentarista">' + (A.voz ? '🔊 Voz' : '🔇 Voz') + '</button>' : '') + '</div>' +
+    return '<div class="radio-box t-' + esc(last.t) + (nuevo ? ' nuevo' : '') + '"><div class="radio-h"><span class="live">● EN DIRECTO</span><b>📻 LALIGA Radio</b>' + (window.speechSynthesis ? '<button class="sm" data-a="voz" title="Voz del comentarista">' + (A.voz ? '🔊 Voz' : '🔇 Voz') + '</button>' : '') + '</div>' +
       '<div class="radio-now">' + (last.t === 'gol' ? '<div class="gol-big">¡GOOOOL!</div>' : '') + esc(last.tx) + '</div>' +
-      rd.slice(0, -1).reverse().map((x) => '<div class="radio-prev t-' + x.t + '">' + esc(x.tx) + '</div>').join('') + '</div>';
+      rd.slice(0, -1).reverse().map((x) => '<div class="radio-prev t-' + esc(x.t) + '">' + esc(x.tx) + '</div>').join('') + '</div>';
   }
   /* Detalle del paso de un partido: qué futbolista toca con cada número, o qué acción da cada número. */
   function carasHTML(caras) {
@@ -437,7 +440,7 @@
     if (x.tipo === 'var') return '<div class="barra mi"><div class="msg">📺 Te han marcado (' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v] + '). ¿Usas la carta VAR para anular el gol?</div><button class="pri grow" data-a="var" data-u="1">📺 Usar VAR</button><button class="grow" data-a="var" data-u="0">No</button></div>';
     if (x.tipo === 'mas90') {
       const cs = (A.P.mano || []).filter((id) => Mo.accion(id).k === 'gol90');
-      return '<div class="barra mi"><div class="msg">⏱️ Fin del partido (' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v] + '). Puedes jugar tus cartas «GOL +90\'».</div>' + cs.map((id) => '<button class="pri grow" data-a="gol90" data-id="' + id + '">⏱️ Sumar gol</button>').join('') + '<button class="grow" data-a="listo">Terminar partido ➜</button></div>';
+      return '<div class="barra mi"><div class="msg">⏱️ Fin del partido (' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v] + '). Puedes jugar tus cartas «GOL +90\'».</div>' + cs.map((id) => '<button class="pri grow" data-a="gol90" data-id="' + esc(id) + '">⏱️ Sumar gol</button>').join('') + '<button class="grow" data-a="listo">Terminar partido ➜</button></div>';
     }
     const espera = (A.radioHasta || 0) - Date.now();
     if (espera > 0) { clearTimeout(A.radioT); A.radioT = setTimeout(render, espera + 30); return '<div class="barra mi">' + msg + '<button class="grow" disabled style="font-size:1.05em">📻 Escucha la jugada…</button></div>'; }
@@ -482,16 +485,16 @@
       if (slots.length || act) h += '<div class="mut sm" style="margin:6px 0 4px">Mover dentro de mi sistema (' + TB.POSNP[c.pos] + '):</div>';
       if (bloq && (slots.length || act)) h += '<div class="aviso">No se puede recolocar mientras se resuelve un clausulazo</div>';
       else {
-        slots.forEach((s) => { acc += '<button class="grow" style="flex:1 1 100%!important" data-a="colocar" data-id="' + id + '" data-slot="' + s.id + '">➜ ' + esc(nombreSlot(s)) + (s.carta ? ' (cambia con ' + esc(Mo.carta(s.carta).shirt) + ')' : ' (libre)') + '</button>'; });
-        if (act) acc += '<button class="grow" style="flex:1 1 100%!important" data-a="colocar" data-id="' + id + '" data-slot="sup">➜ A suplentes</button>';
+        slots.forEach((s) => { acc += '<button class="grow" style="flex:1 1 100%!important" data-a="colocar" data-id="' + esc(id) + '" data-slot="' + esc(s.id) + '">➜ ' + esc(nombreSlot(s)) + (s.carta ? ' (cambia con ' + esc(Mo.carta(s.carta).shirt) + ')' : ' (libre)') + '</button>'; });
+        if (act) acc += '<button class="grow" style="flex:1 1 100%!important" data-a="colocar" data-id="' + esc(id) + '" data-slot="sup">➜ A suplentes</button>';
       }
-      if (miTurno()) acc += '<button class="bad grow" data-a="pedirVenta" data-id="' + id + '">Vender por ' + M(Mo.pagadoDe(E, id) / 2) + '</button>';
+      if (miTurno()) acc += '<button class="bad grow" data-a="pedirVenta" data-id="' + esc(id) + '">Vender por ' + M(Mo.pagadoDe(E, id) / 2) + '</button>';
     }
     return h + '<div class="row">' + acc + '<button class="grow" data-a="cerrar">Cerrar</button></div></div>';
   }
   function hojaDescartes(idCarta) {
     const E = A.E; const p = yo();
-    return '<div><h3>♻️ Elige un futbolista de los descartes</h3>' + (E.descartes.length ? '<div class="mkt" style="grid-template-columns:repeat(2,1fr)">' + E.descartes.map((id) => '<div>' + cartaHTML(id, {}) + '<div class="buy"><button class="pri sm" data-a="jugarCarta" data-id="' + idCarta + '" data-obj="' + id + '"' + (Mo.carta(id).price > p.dinero ? ' disabled' : '') + '>Fichar ' + M(Mo.carta(id).price) + '</button></div></div>').join('') + '</div>' : vacio('♻️', 'No hay descartes todavía')) + '<div class="row" style="margin-top:10px"><button class="grow" data-a="cerrar">Cerrar</button></div></div>';
+    return '<div><h3>♻️ Elige un futbolista de los descartes</h3>' + (E.descartes.length ? '<div class="mkt" style="grid-template-columns:repeat(2,1fr)">' + E.descartes.map((id) => '<div>' + cartaHTML(id, {}) + '<div class="buy"><button class="pri sm" data-a="jugarCarta" data-id="' + esc(idCarta) + '" data-obj="' + esc(id) + '"' + (Mo.carta(id).price > p.dinero ? ' disabled' : '') + '>Fichar ' + M(Mo.carta(id).price) + '</button></div></div>').join('') + '</div>' : vacio('♻️', 'No hay descartes todavía')) + '<div class="row" style="margin-top:10px"><button class="grow" data-a="cerrar">Cerrar</button></div></div>';
   }
   function renderHoja() {
     const cap = $('#capas'); let d = cap.querySelector('.h-juego');
@@ -652,7 +655,7 @@
     A.cli = new R.Cliente(codigo, A.cid, nombre, rol, R.tipoPorDefecto(), {
       estado: (e) => { A.E = e; try { alEstado(); } catch (_) { /* el estado se pinta igualmente */ } render(); }, priv: (p) => { A.P = p; render(); },
       error: (m, fatal) => { toast(m); if (fatal) { salirSala(true); } }, red: (s) => { A.red = s; if (!A.E) render(); }, vivo: (v) => { if (v !== A.vivo) { A.vivo = v; render(); } },
-    });
+    }, deHash().codigo === codigo ? deHash().huella : '');
     sesion({ codigo, rol, nombre });
   }
   function salirSala(olvidar) {
@@ -675,10 +678,10 @@
     crear() { const c = R.nuevoCodigo(); conectarHost(c, null); },
     unirse() {
       const n = ($('#i-nombre').value || '').trim(); const c = ($('#i-codigo').value || '').trim().toUpperCase();
-      if (!n) return toast('Escribe tu nombre'); if (c.length !== 4) return toast('El código tiene 4 letras');
+      if (!n) return toast('Escribe tu nombre'); if (c.length !== R.LARGO) return toast('El código tiene ' + R.LARGO + ' letras');
       A.nombre = n; R.LS.set('lj_nombre', n); conectarCliente(c, n, 'jugador'); render();
     },
-    vermesa() { const c = ($('#i-codigo2').value || '').trim().toUpperCase(); if (c.length !== 4) return toast('El código tiene 4 letras'); conectarCliente(c, 'Mesa', 'mesa'); render(); },
+    vermesa() { const c = ($('#i-codigo2').value || '').trim().toUpperCase(); if (c.length !== R.LARGO) return toast('El código tiene ' + R.LARGO + ' letras'); conectarCliente(c, 'Mesa', 'mesa'); render(); },
     reanudar() {
       const s = R.LS.get('lj_sesion'); if (!s) return;
       if (s.rol === 'host') { const r = R.Host.restaurar(s.codigo); if (r) conectarHost(s.codigo, r); else { toast('No se encuentra la partida guardada'); sesion(null); render(); } }
@@ -690,7 +693,7 @@
       const p = yo(); if (!p) return; const c = Mo.carta(d.id);
       dialogo({ titulo: '¿Vender a ' + c.name + '?', texto: 'La banca te paga ' + M(Mo.pagadoDe(A.E, d.id) / 2) + '. No se puede deshacer.', ok: 'Vender', peligro: true }).then((si) => { if (si) ACC.vender(d); });
     },
-    copiarLink(d, el) { const l = location.origin + location.pathname + '#' + A.E.codigo; (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Enlace copiado'), () => toast(l)); },
+    copiarLink(d, el) { const l = enlaceSala(); (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Enlace copiado'), () => toast(l)); },
     color(d) { enviar({ t: 'color', c: +d.c }); },
     renombrar() { pideNombre().then((n) => { if (n) enviar({ t: 'nombre', nombre: n }); }); },
     optTacticas(d) { enviar({ t: 'opciones', opciones: { tacticas: d.v } }); },

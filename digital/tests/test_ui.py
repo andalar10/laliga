@@ -11,7 +11,7 @@ def vigila(pg, nombre):
     pg.on('console', lambda m: errores.append(f'{nombre}: {m.text}') if m.type == 'error' else None)
 with sync_playwright() as p:
     b = p.chromium.launch()
-    ctx = b.new_context(viewport={'width': 1440, 'height': 900})
+    ctx = b.new_context(bypass_csp=True, viewport={'width': 1440, 'height': 900})
     host = ctx.new_page(); vigila(host, 'mesa')
     host.goto(base + '/?red=local&cid=mesa'); host.click('[data-a=crear]')
     host.wait_for_selector('.codigo'); codigo = host.inner_text('.codigo').strip()

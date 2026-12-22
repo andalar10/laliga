@@ -8,8 +8,16 @@
 ## Arquitectura: anfitrión autoritativo
 - El dispositivo **mesa** ejecuta el motor. Los móviles envían *acciones* (`tirar`, `fichar`, `vender`, …) y reciben el **estado público** (`estado`) y, aparte, su **información privada** (`priv`: mano de cartas de acción).
 - El anfitrión guarda la partida en `localStorage` (`lj_host_<código>`); si recarga, continúa.
-- Los clientes guardan `lj_cli_<código>` (id y token) para reconectar con el mensaje `hola`. El anfitrión emite `ping` cada 5 s.
-- Privacidad: los mensajes privados solo se filtran en cliente (cualquiera con conocimientos técnicos podría leerlos). Aceptable para una partida familiar; si hiciera falta algo más estricto habría que pasar por tablas con RLS.
+- Los clientes guardan `lj_cli_<código>_<cid>` (su clave, el último nº de orden y la clave de la mesa) para reconectar con `hola`. El anfitrión emite `ping` cada 5 s.
+
+## Seguridad de las salas (v0.13)
+- El canal de Realtime es público para quien tenga el código; la protección está en los mensajes (`cripto.js`, WebCrypto; exige https o localhost).
+- **La mesa firma todo** (ECDSA P-256). El cliente fija la clave de la mesa: la del enlace (`#CÓDIGO.huella`) o, si se teclea el código, la primera que responde.
+- **Cada jugador comparte una clave con la mesa** (ECDH + HKDF → AES-GCM). Sus órdenes van cifradas y numeradas (`n` creciente: no se pueden repetir) y su mano (`priv`) solo la lee él.
+- La mesa solo admite de fuera las acciones de `REMOTAS` (net.js); una acción nueva para móviles hay que añadirla ahí. Ids reservados: `cidValido`.
+- `limpiar` filtra el estado recibido: solo `nombre`, `tx`, `sig` y `nm` admiten texto libre. Un campo nuevo con texto de usuario debe añadirse a `LIBRES` **y** pintarse con `esc()`.
+- CSP: `build.py` calcula el hash de cada `<script>` y la escribe en un `<meta>`; no valen `onclick=` ni scripts añadidos. Las demás cabeceras están en `vercel.json` (GitHub Pages no las admite).
+- Riesgo residual: al teclear el código sin enlace, alguien que ya lo conozca podría responder antes que la mesa auténtica.
 
 ## Motor
 - Estado serializable; cartas por id (`p12` jugador, `a3` acción); `rng` inyectable para tests.
@@ -42,10 +50,10 @@ Ninguna: la 15 y la 26 son «Ficha defensas». Corregir cualquier casilla es cam
 
 ## Cartas en la BBDD (v0.11)
 - `db/001_esquema.sql` (tablas `lj_jugadores` y `lj_editores`, RLS, trigger de `updated_at`), `db/002_carga_laliga.sql` y `db/003_carga_champions.sql` (carga inicial desde los JSON). Los `src/data/*.json` siguen siendo el respaldo sin conexión y la fuente de la carga inicial.
-- `mazodb.js`: `refrescar()` baja las filas por REST con la clave publicable, las guarda en `localStorage` (`lj_mazodb_v1`) y las aplica sobre `LJ_MAZOS` antes de `cargarMazo`; solo actualiza cartas existentes y descarta filas inválidas. `guardar()` usa el cliente de Supabase con sesión (`storageKey lj-editor-auth`).
+- `mazodb.js`: `refrescar()` baja las filas por REST con la clave publicable, las guarda en `localStorage` (`lj_mazodb_v1`) y las aplica sobre `LJ_MAZOS` antes de `cargarMazo`; solo actualiza cartas existentes y descarta filas inválidas. `guardar()` usa el cliente de Supabase con sesión (`storageKey lj-editor-auth`, en `sessionStorage`: dura hasta cerrar la pestaña).
 - `editor.js`: vista `LJ.ui.vistas.editor`; lista, filtros, hoja de edición con vista previa (carta temporal `__ed` en el mazo activo).
 - Acceso: Google (OAuth con PKCE, vuelve a la misma página con `?code=`, sin tocar el hash de las salas) o invitado (`lj_invitado` en localStorage). Requiere el proveedor Google activado en Supabase Auth y la URL de la app en las URLs de redirección permitidas.
-- Permisos: lectura `anon`; `update` solo a usuarios en `lj_editores` y solo sobre las columnas de la carta.
+- Permisos (mínimos desde `db/004_seguridad.sql`): lectura `anon`, sin `updated_by`; `update` solo a usuarios en `lj_editores` y solo sobre las columnas de la carta.
 - Para añadir otra cuenta editora: `insert into lj_editores values ('<uuid de auth.users>')`.
 
 ## Interfaz y resoluciones (v0.12)

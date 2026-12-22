@@ -25,7 +25,7 @@ def ruta(r):
     if '/rest/v1/lj_jugadores' in u: return j([], 200)   # la BBDD aún no tiene filas: se usan los mazos de serie
     return r.continue_()
 with sync_playwright() as p:
-    br = p.chromium.launch(); ctx = br.new_context(viewport={'width': 1200, 'height': 900})
+    br = p.chromium.launch(); ctx = br.new_context(bypass_csp=True, viewport={'width': 1200, 'height': 900})
     ctx.route('**/*supabase.co/**', ruta)
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errores.append(str(e)))
     pg.on('console', lambda m: errores.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)

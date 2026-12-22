@@ -2,6 +2,21 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.13 — Seguridad de las salas y del editor · 2026-12-22
+
+- **Salas protegidas**: nadie puede hacerse pasar por la mesa ni por otro entrenador, mover a las máquinas, repetir una jugada ajena ni leer las cartas de acción de otro, aunque conozca el código.
+- **Código de sala de 6 letras** (antes 4). El enlace que se copia incluye además una huella que identifica a la mesa auténtica.
+- **Corregida la inyección de código** a través de los datos de la sala, y política de contenido (CSP) que impide ejecutar scripts ajenos.
+- **Sesión del editor solo hasta cerrar la pestaña**; se borran las que hubieran quedado guardadas en el dispositivo.
+- **BBDD**: permisos mínimos sobre `lj_jugadores` y `lj_editores`, límites de longitud en los textos y se deja de publicar quién editó cada carta (`db/004_seguridad.sql`).
+- Cabeceras de seguridad en Vercel y acciones de GitHub fijadas por commit.
+- Las partidas con varios móviles empezadas en versiones anteriores no se pueden continuar; las de un solo jugador, sí. Todos los dispositivos deben tener esta versión.
+- La caché de la app pasa a `lj-v12`.
+
+### Comprobaciones anti-regresión (añadidas)
+30. `tests/test_seguridad.py`: suplantación, órdenes sin clave o repetidas, expulsión, manos cifradas, estado falso, inyección, CSP, enlace con huella y reanudación de móvil y mesa.
+31. `grep`: `cidValido`, `limpiar`, `verificar` en `cripto.js`; `REMOTAS`, `procesar` en `net.js`; `deHash`, `enlaceSala` en `ui.js`; `sessionStorage` en `mazodb.js`; `@CSP@` en `index.template.html`.
+
 ## v0.12 — Rediseño multirresolución (móvil, tableta, ordenador y tele) · 2026-12-22
 
 - **Inicio con una sola acción principal**: «Jugar contra la máquina» (o «Volver a la partida» / «Unirme» si vienes de una partida o de un enlace). El resto queda en segundo plano y se quitan los textos técnicos.

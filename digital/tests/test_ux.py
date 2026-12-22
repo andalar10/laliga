@@ -13,7 +13,7 @@ errores = []
 with sync_playwright() as p:
     b = p.chromium.launch()
     def nueva(w, h):
-        c = b.new_context(viewport={'width': w, 'height': h}); g = c.new_page(); g.on('pageerror', lambda e: errores.append(str(e)))
+        c = b.new_context(bypass_csp=True, viewport={'width': w, 'height': h}); g = c.new_page(); g.on('pageerror', lambda e: errores.append(str(e)))
         g.on('dialog', lambda d: (errores.append('ventana del navegador: ' + d.message), d.dismiss())); g.goto(base + '/?red=local&rapido=1&cid=yo'); return c, g
     def revisa(g, donde, apaisado):
         g.wait_for_timeout(120); m = g.evaluate(MIDE)
