@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg.on('dialog', lambda d: d.accept('Andrés'))
     pg.goto(base + '/?red=local&rapido=1&cid=yo'); pg.wait_for_timeout(300)
     pg.screenshot(path=f'{out}/{mazo}_01_inicio.png')
-    pg.click('[data-a=solo]'); pg.wait_for_selector('#n-bots')
+    pg.fill('#i-nombre', 'Andrés'); pg.click('[data-a=solo]'); pg.wait_for_selector('#n-bots')
     if mazo != 'laliga': pg.click(f'[data-a=optMazoBtn][data-v={mazo}]'); pg.wait_for_timeout(200)
     pg.screenshot(path=f'{out}/{mazo}_02_lobby.png', full_page=True)
     pg.click('[data-a=iniciar]'); pg.wait_for_selector('.tabs')

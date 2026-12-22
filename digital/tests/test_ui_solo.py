@@ -13,7 +13,7 @@ with sync_playwright() as p:
     pg.on('console', lambda m: errores.append(m.text) if m.type == 'error' else None)
     pg.on('dialog', lambda d: d.accept('Andrés'))
     pg.goto(base + '/?red=local&rapido=1&cid=yo')
-    pg.click('[data-a=solo]'); pg.wait_for_selector('#n-bots')
+    pg.fill('#i-nombre', 'Andrés'); pg.click('[data-a=solo]'); pg.wait_for_selector('#n-bots')
     assert pg.inner_text('#n-bots') == '3', 'por defecto 3 rivales'
     for _ in range(3): pg.click('button[data-a=optBots]:has-text("+")'); pg.wait_for_timeout(50)
     assert pg.inner_text('#n-bots') == '6'

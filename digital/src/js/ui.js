@@ -32,9 +32,31 @@
   }
   function toast(m) {
     const t = $('#toast'); if (t) t.remove();
-    const d = document.createElement('div'); d.id = 'toast'; d.className = 'toast'; d.textContent = m; $('#capas').appendChild(d);
+    const d = document.createElement('div'); d.id = 'toast'; d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = m; $('#capas').appendChild(d);
     clearTimeout(A.toastT); A.toastT = setTimeout(() => d.remove(), 3200);
   }
+
+  /* Ventana propia (sustituye a prompt/confirm, que no se manejan bien con el mando de la tele).
+   * o = {titulo, texto, valor (si pide un texto), ok, peligro}. Resuelve con el texto / true, o null si se cancela. */
+  function dialogo(o) {
+    return new Promise((fin) => {
+      const antes = document.activeElement; const pide = o.valor != null; const d = document.createElement('div'); d.className = 'sheet dlg';
+      d.innerHTML = '<form role="dialog" aria-modal="true" aria-labelledby="dlg-t"><h2 id="dlg-t">' + esc(o.titulo) + '</h2>' + (o.texto ? '<p class="mut">' + esc(o.texto) + '</p>' : '') +
+        (pide ? '<input id="dlg-in" maxlength="16" autocomplete="off" aria-labelledby="dlg-t" value="' + esc(o.valor) + '">' : '') +
+        '<div class="row dlg-b"><button type="button" class="grow" id="dlg-no">Cancelar</button><button type="submit" class="grow ' + (o.peligro ? 'bad' : 'pri') + '" id="dlg-ok">' + esc(o.ok || 'Aceptar') + '</button></div></form>';
+      const cerrar = (v) => { d.remove(); if (antes && antes.isConnected) antes.focus({ preventScroll: true }); fin(v); };
+      d.cancelar = () => cerrar(null);
+      d.querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); const v = pide ? $('#dlg-in').value.trim() : true; if (v) cerrar(v); else $('#dlg-in').focus(); });
+      d.querySelector('#dlg-no').addEventListener('click', d.cancelar);
+      d.addEventListener('click', (ev) => { if (ev.target === d) d.cancelar(); });
+      $('#capas').appendChild(d); const f = $(pide ? '#dlg-in' : o.peligro ? '#dlg-no' : '#dlg-ok'); f.focus(); if (pide) f.select();
+    });
+  }
+  const guardaNombre = (n) => { A.nombre = n; R.LS.set('lj_nombre', n); return n; };
+  const pideNombre = () => dialogo({ titulo: '¿Cómo te llamas?', texto: 'Es el nombre que verán los demás entrenadores.', valor: (yo() || {}).nombre || A.nombre || '', ok: 'Continuar' }).then((n) => (n ? guardaNombre(n) : null));
+  const vacio = (ico, t, sub) => '<div class="vacio-box"><span aria-hidden="true">' + ico + '</span><b>' + t + '</b>' + (sub ? '<div class="mut sm">' + sub + '</div>' : '') + '</div>';
+  /* Formato de las cartas del mercado: tira legible en móvil y tableta, carta completa en pantallas anchas. */
+  const mqAncha = window.matchMedia('(min-width:1100px)');
 
   /* ---------- piezas visuales ---------- */
   const ICO_ACC = { TP: '🥅', AD: '👟', AM: '🎯', PA: '↩️', PF: '⚽', PC: '⚠️', LD: '🧱', CO: '🚩', GP: '🙈', PB: '💨', TR: '🟥', PAR: '🧤', GOL: '💥' };
@@ -45,7 +67,12 @@
     o = o || {}; const c = Mo.carta(id); const k = LJ.mazo.clubs[c.club] || { n: c.club, p: '#444', s: '#fff' };
     const hab = habilidades(c); const precio = o.precio != null ? o.precio : c.price; const V = LJ.vis;
     const cls = 'carta r-' + c.rar + ' pos-' + c.pos + (o.mini ? ' mini' : o.med ? ' med' : '') + (o.sel ? ' sel' : '');
-    const ata = ' data-a="verCarta" data-id="' + id + '"';
+    const ata = o.plano ? '' : ' data-a="verCarta" data-id="' + id + '" role="button" tabindex="0" aria-label="' + esc(c.name) + ', ' + NOM_POS[c.pos].toLowerCase() + ', ' + M(precio) + '"';
+    if (o.fila) {
+      return '<div class="' + cls + ' fila"' + ata + '><div class="in"><div class="f-cab"><span class="m-sh">' + V.camiseta(k, c.num, { ny: 80 }) + '</span><span class="f-nm"><b>' + esc(c.shirt || c.name) + '</b><small>' + c.pos + ' · ' + esc(k.n) + (c.rar === 'g' ? ' · <u>GOLD</u>' : c.rar === 's' ? ' · <u>SILVER</u>' : '') + '</small></span><span class="m-pr">' + M(precio) + '</span></div>' +
+        '<div class="f-caras">' + c.acts.map((a, i) => { const d = LJ.mazo.acts[a] || { n: a, t: 'n' }; return '<span class="' + d.t + '"><em>' + (i + 1) + '</em>' + esc(d.n) + '</span>'; }).join('') + '</div>' +
+        (hab.length ? '<div class="f-hab">' + hab.map((x) => '★ ' + esc(x)).join(' · ') + '</div>' : '') + '</div></div>';
+    }
     if (o.mini) {
       return '<div class="' + cls + '"' + ata + '><div class="in"><span class="m-sh">' + V.camiseta(k, c.num, { ny: 80 }) + '</span><span class="m-nm"><b>' + esc(c.shirt || c.name) + '</b><small>' + c.pos + ' · ' + esc(c.club) + '</small></span><span class="m-dots">' + c.acts.map((a) => '<i class="' + ((LJ.mazo.acts[a] || {}).t || 'n') + '"></i>').join('') + '</span><span class="m-pr">' + M(precio) + '</span></div></div>';
     }
@@ -78,13 +105,25 @@
       default: return '#000';
     }
   }
+  const tinta = (hex) => (hex.length === 7 && lum(hex) > 0.42 ? '#10201a' : '#fff'); // número legible sobre el color de la casilla
+  const estiloCas = (c) => { const k = colorCasilla(c); return '--sc:' + k + ';--sn:' + tinta(k.length === 4 ? '#' + k.slice(1).replace(/./g, '$&$&') : k); };
+  /* Casillas a las que puedes llegar con la próxima tirada: en el móvil el tablero entero es demasiado pequeño para leerlas. */
+  function proximas() {
+    const E = A.E; const p = yo() || (E.turno && jugador(E.turno.j)); if (!p || p.casilla == null) return '';
+    const dos = E.opciones.dados === 2; const N = TB.CASILLAS.length; let h = '';
+    for (let d = dos ? 2 : 1; d <= (dos ? 12 : 6); d++) {
+      const c = TB.CASILLAS[(p.casilla + d) % N];
+      h += '<button class="prox" data-a="verCasilla" data-i="' + c.i + '" style="' + estiloCas(c) + '" aria-label="Con un ' + d + ': ' + esc(c.nombre) + '"><em>' + (dos ? d : dadoHTML(d)) + '</em><i>' + c.icono + '</i><b>' + esc(c.corto) + '</b></button>';
+    }
+    return '<section class="card-box prox-box"><h3>' + (p.id === A.yo ? 'Tu próxima tirada' : 'Próxima tirada de ' + esc(p.nombre)) + '</h3><div class="mut sm">' + (p.casilla ? 'Estás en la casilla ' + p.casilla + ' · ' + esc(TB.CASILLAS[p.casilla].nombre) : 'En la SALIDA') + '</div><div class="prox-l">' + h + '</div></section>';
+  }
   function anillo(centro) {
     const E = A.E; const toks = {}; E.jugadores.forEach((p) => { (toks[p.casilla] = toks[p.casilla] || []).push(p); });
     const cur = E.turno ? (jugador(E.turno.j) || {}).casilla : -1; const ag = aterrizaje();
     let h = '<div class="ring th-' + E.opciones.mazo + (String(centro).indexOf('mkt-c') >= 0 ? ' mk' : '') + '">';
     TB.CASILLAS.forEach((c) => {
       const q = TB.celda(c.i);
-      h += '<div class="sq t-' + c.tipo + ' conf-' + c.conf + (c.tipo === 'salida' ? ' salida' : '') + (c.i === cur ? ' now' : '') + (ag && ag.i === c.i ? ' hit' : '') + '" style="grid-column:' + (q.x + 1) + ';grid-row:' + (q.y + 1) + ';--sc:' + colorCasilla(c) + '" data-a="verCasilla" data-i="' + c.i + '"><u>' + (c.tipo === 'salida' ? '' : c.i) + '</u><i>' + c.icono + '</i><em>' + esc(c.corto) + '</em><div class="toks">' +
+      h += '<div class="sq t-' + c.tipo + ' conf-' + c.conf + (c.tipo === 'salida' ? ' salida' : '') + (c.i === cur ? ' now' : '') + (ag && ag.i === c.i ? ' hit' : '') + '" style="grid-column:' + (q.x + 1) + ';grid-row:' + (q.y + 1) + ';' + estiloCas(c) + '" data-a="verCasilla" data-i="' + c.i + '" role="button" tabindex="0" aria-label="Casilla ' + (c.i || 'de salida') + ': ' + esc(c.nombre) + '"><u>' + (c.tipo === 'salida' ? '' : c.i) + '</u><i>' + c.icono + '</i><em>' + esc(c.corto) + '</em><div class="toks">' +
         (toks[c.i] || []).map((p) => '<span class="tok' + (E.turno && E.turno.j === p.id ? ' on' : '') + '" style="background:' + colorDe(p) + ';color:' + (lum(colorDe(p)) > 0.6 ? '#111' : '#fff') + '">' + esc(String(p.nombre).replace(/^🤖\s*/, '').charAt(0).toUpperCase()) + '</span>').join('') + '</div></div>';
     });
     return h + '<div class="centro">' + LJ.vis.emblema(E.opciones.mazo) + '<div class="centro-in' + (ag ? ' con-ag' : '') + '">' + centro + '</div>' + (ag ? panelCasilla(ag) : '') + '</div></div>';
@@ -93,7 +132,7 @@
   function aterrizaje() { const g = A.aterr; return g && Date.now() >= g.desde && Date.now() < g.hasta ? g : null; }
   function panelCasilla(g) {
     const c = TB.CASILLAS[g.i]; const p = jugador(g.quien); const nuevo = !g.visto; g.visto = true;
-    return '<div class="casilla-big t-' + c.tipo + (nuevo ? ' pop' : '') + '" style="--sc:' + colorCasilla(c) + '"><div class="cb-who">' + (p ? '<span class="dot" style="background:' + colorDe(p) + '"></span> <b>' + esc(p.nombre) + '</b> cae en la casilla ' + (c.i || 'de SALIDA') : '') + '</div>' +
+    return '<div class="casilla-big t-' + c.tipo + (nuevo ? ' pop' : '') + '" style="' + estiloCas(c) + '"><div class="cb-who">' + (p ? '<span class="dot" style="background:' + colorDe(p) + '"></span> <b>' + esc(p.nombre) + '</b> cae en la casilla ' + (c.i || 'de SALIDA') : '') + '</div>' +
       '<div class="cb-ico">' + c.icono + '</div><div class="cb-nm">' + esc(c.nombre) + '</div><div class="cb-ds">' + esc(c.desc) + '</div></div>';
   }
   const pila = (n, etiqueta, o) => '<div class="pila' + (n ? '' : ' vacia') + '">' + (n ? dorsoHTML(o) : '<div class="carta vacio"></div>') + '<span class="pn">' + n + '</span><small>' + etiqueta + '</small></div>';
@@ -113,7 +152,7 @@
     let h = '<div class="cent-top"><div class="pilas">' + (E.pilasN || []).map((n, k) => pila(n, 'Pila ' + (k + 1))).join('') + pila(E.accionMazoN, 'Acciones', { cls: 'acc' }) + descarteTop() + '</div><span class="pill bote">🏦 Bote ' + M(E.bote) + '</span></div>';
     if (t) { const p = jugador(t.j); h += '<div class="turno-c" style="--tc:' + colorDe(p) + '"><span class="dot" style="background:' + colorDe(p) + '"></span> Turno de <b>' + esc(p.nombre) + '</b></div>'; }
     h += '<div class="c ult-dado">' + dadoUltimo() + '</div>';
-    if (conMercado) h += '<div class="mkt mkt-c">' + E.mercado.map((col) => '<div class="col">' + col.map((id) => cartaHTML(id, { mini: true })).join('') + '</div>').join('') + '</div>';
+    if (conMercado) h += '<div class="mkt-c">' + E.mercado.map((col) => '<div class="col">' + col.map((id) => cartaHTML(id, { mini: true })).join('') + '</div>').join('') + '</div>';
     return h;
   }
   function descarteTop() {
@@ -125,29 +164,32 @@
   function sesionCard() {
     const Mo = LJ.mazodb; if (!Mo) return '';
     const S = Mo.estado;
-    if (S.usuario) return '<div class="card-box ses"><div class="row"><span class="grow">👤 <b>' + esc(S.usuario.email || 'Sesión iniciada') + '</b> · ' + (S.editor ? 'puedes editar cartas' : 'sin permiso para editar') + '</span><button class="sm" data-a="cerrarSesion">Cerrar sesión</button></div></div>';
-    if (Mo.esInvitado()) return '<div class="card-box ses"><div class="row"><span class="grow">👤 Invitado · solo puedes ver las cartas</span><button class="sm" data-a="entrarGoogle">Entrar con Google</button></div></div>';
-    return '<div class="card-box ses"><h3>👋 ¿Quién eres?</h3><div class="mut sm">Entra con tu cuenta para poder editar cartas, o sigue como invitado para jugar.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="entrarGoogle">Entrar con Google</button><button class="grow" data-a="soyInvitado">Continuar como invitado</button></div></div>';
+    if (S.usuario) return '<div class="ses"><span class="grow">👤 <b>' + esc(S.usuario.email || 'Sesión iniciada') + '</b> · ' + (S.editor ? 'puedes editar cartas' : 'sin permiso para editar') + '</span><button class="sm" data-a="cerrarSesion">Cerrar sesión</button></div>';
+    if (Mo.esInvitado()) return '<div class="ses"><span class="grow">👤 Invitado · solo puedes ver las cartas</span><button class="sm" data-a="entrarGoogle">Entrar con Google</button></div>';
+    return '<div class="ses"><span class="grow"><b>¿Quién eres?</b> <span class="mut">Para jugar basta con ser invitado; la cuenta es para editar cartas.</span></span><button class="sm" data-a="entrarGoogle">Entrar con Google</button><button class="sm" data-a="soyInvitado">Continuar como invitado</button></div>';
   }
   function vInicio() {
     const hash = (location.hash || '').replace('#', '').toUpperCase().slice(0, 4);
     const ses = R.LS.get('lj_sesion');
-    const red = R.tipoPorDefecto() === 'supabase' ? 'Supabase Realtime' : 'solo este navegador (modo prueba: aún no hay Supabase configurado)';
-    return '<div class="wrap"><div class="c hero"><img class="hero-img" src="icon-512.png" alt="LALIGA DE DANI · Andalar Soft"><div class="mut">Versión digital multijugador · Red: ' + red + '</div></div>' +
-      sesionCard() +
-      (ses ? '<div class="card-box"><b>Partida en curso: ' + esc(ses.codigo) + '</b><div class="row" style="margin-top:8px"><button class="pri grow" data-a="reanudar">Volver a la partida</button><button data-a="olvidar">Olvidar</button></div></div>' : '') +
-      '<div class="card-box"><h3>🤖 Jugar solo contra la máquina</h3><div class="mut sm">Tú contra 1 a 7 entrenadores simulados. Eliges cuántos al crear la partida.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="solo">Jugar contra la máquina</button></div></div>' +
-      '<div class="card-box"><h3>🃏 Editor de jugadores</h3><div class="mut sm">Mira todas las cartas de una baraja, ordénalas por precio o valoración y edita sus habilidades y caras del dado.</div><div class="row" style="margin-top:10px"><button class="grow" data-a="abrirEditor">Abrir el editor</button></div></div>' +
-      '<div class="card-box"><h3>🎬 Ver cómo es la fase 2 (demo)</h3><div class="mut sm">Los fichajes se hacen solos y llegas directo a la liga: juegas tus partidos tirando el dado, contra 3 máquinas.</div><div class="row" style="margin-top:10px"><button class="grow" data-a="demo">Ver demo de la fase 2</button></div></div>' +
-      '<div class="card-box"><h3>🖥️ Crear partida (la mesa)</h3><div class="mut sm">Este dispositivo guarda el tablero y las reglas. Los demás se unen con el código.</div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="crear">Crear partida</button></div></div>' +
-      '<div class="card-box"><h3>📱 Unirme como entrenador</h3><div class="row"><input id="i-nombre" class="grow" placeholder="Tu nombre" maxlength="16" value="' + esc(A.nombre) + '"><input id="i-codigo" style="width:7em;text-transform:uppercase;letter-spacing:.2em" placeholder="CÓDIGO" maxlength="4" value="' + esc(hash) + '"></div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="unirse">Unirme</button></div></div>' +
-      '<div class="card-box"><h3>📺 Solo ver (pantalla de la mesa)</h3><div class="row"><input id="i-codigo2" style="width:7em;text-transform:uppercase;letter-spacing:.2em" placeholder="CÓDIGO" maxlength="4" value="' + esc(hash) + '"><button class="grow" data-a="vermesa">Ver partida</button></div></div></div>';
+    /* Una sola acción principal (amarilla): volver a la partida > unirse si se llega con un enlace > jugar solo. */
+    const princ = ses ? 'reanudar' : hash.length === 4 ? 'unirse' : 'solo'; const pri = (k) => (princ === k ? 'pri ' : '');
+    const cod = (id) => '<input id="' + id + '" class="cod" aria-label="Código de la sala" placeholder="CÓDIGO" maxlength="4" autocomplete="off" autocapitalize="characters" value="' + esc(hash) + '">';
+    const unirse = '<section class="ini-unir card-box"><h2>Unirme a una partida</h2><div class="mut sm">Escribe el código que sale en la mesa.</div><div class="row"><input id="i-nombre" class="grow" aria-label="Tu nombre" placeholder="Tu nombre" maxlength="16" value="' + esc(A.nombre) + '">' + cod('i-codigo') + '</div><button class="' + pri('unirse') + 'ancho" data-a="unirse">Unirme</button></section>';
+    return '<div class="wrap inicio"><header class="hero"><img class="hero-img" src="icon-512.png" alt="LALIGA DE DANI · Andalar Soft"><p>Ficha a tu once, da tres vueltas al tablero y gana la liga.</p>' + (R.tipoPorDefecto() === 'supabase' ? '' : '<p class="mut sm">Modo de prueba: solo funciona en este navegador</p>') + '</header>' +
+      '<div class="ini-acc">' + sesionCard() +
+      (ses ? '<section class="ini-seguir"><div><b>Tienes una partida a medias</b><div class="mut sm">Sala ' + esc(ses.codigo) + '</div></div><div class="row"><button class="pri grow" data-a="reanudar">Volver a la partida</button><button data-a="olvidar">Olvidar</button></div></section>' : '') +
+      (princ === 'unirse' ? unirse : '') +
+      '<button class="' + pri('solo') + 'ini-solo" data-a="solo"><b>Jugar contra la máquina</b><span>De 1 a 7 rivales, tú solo</span></button>' +
+      '<button class="ini-solo" data-a="crear"><b>Crear partida para varios</b><span>Esta pantalla hace de mesa y los demás se unen con su móvil</span></button>' +
+      (princ === 'unirse' ? '' : unirse) +
+      '<div class="ini-mas"><section><h3>Ver la mesa en esta pantalla</h3><div class="row">' + cod('i-codigo2') + '<button class="grow" data-a="vermesa">Ver partida</button></div></section>' +
+      '<div class="ini-links"><button data-a="abrirEditor">Editor de jugadores</button><button data-a="demo">Demo de la liga</button></div></div></div></div>';
   }
   function vLobby() {
     const E = A.E; const esHost = A.rol === 'host'; const yoP = yo();
     const link = location.origin + location.pathname + '#' + E.codigo;
-    let h = '<div class="wrap"><div class="c mut">Código de la sala</div><div class="codigo">' + esc(E.codigo) + '</div>' +
-      '<div class="c mut sm">Entra con este código o en <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b></div><div class="row" style="justify-content:center;margin:8px 0"><button class="sm" data-a="copiarLink">📋 Copiar enlace</button></div>';
+    let h = '<div class="wrap sala"><div class="c mut">Código de la sala</div><div class="codigo">' + esc(E.codigo) + '</div>' +
+      '<div class="c mut sm">Entra con este código o en <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b></div><div class="row" style="justify-content:center;margin:8px 0"><button class="sm" data-a="copiarLink">📋 Copiar enlace</button>' + btnSonido() + '</div>';
     h += '<div class="card-box"><h3>Entrenadores (' + E.jugadores.length + '/' + E.opciones.maxJugadores + ')</h3>' +
       (E.jugadores.length ? E.jugadores.map((p) => {
         const yoE = p.id === A.yo; const elegir = E.opciones.tacticas === 'elegir';
@@ -155,30 +197,32 @@
         if (elegir) r += yoE ? '<select data-change="tactica" style="max-width:55%"><option value="">Sistema al azar</option>' + LJ.formaciones.DEFS.map((d) => '<option value="' + d.id + '"' + (d.id === p.formacion ? ' selected' : '') + '>' + esc(ET(d.id)) + '</option>').join('') + '</select>' : '<span class="pill">' + (p.formacion ? esc(ET(p.formacion)) : 'sistema al azar') + '</span>';
         if (yoE) r += '<div class="row" style="width:100%;margin-top:6px;gap:8px"><span class="mut sm">Tu ficha:</span>' + Mo.COLORES.map((c, k) => { const ocupado = E.jugadores.some((q) => q.id !== p.id && q.color === k); return '<button class="swatch' + (p.color === k ? ' sel' : '') + '" ' + (ocupado ? 'disabled ' : '') + 'data-a="color" data-c="' + k + '" style="background:' + c + '" aria-label="' + (Mo.NOM_COLOR[k] || 'color ' + k) + '"></button>'; }).join('') + '<button class="sm" data-a="renombrar">✏️ Nombre</button></div>';
         return r + '</div>';
-      }).join('') : '<div class="mut">Todavía no se ha unido nadie</div>') + '</div>';
+      }).join('') : vacio('📱', 'Todavía no se ha unido nadie', 'Pasa el código o el enlace a los demás')) + '</div>';
     if (esHost) {
       const o = E.opciones; const mazos = Object.values(LJ.mazos);
       h += '<div class="card-box"><h3>Opciones</h3>' +
         '<label class="mut sm">Mazo (así se ve el dorso de sus cartas)</label><div class="mazos">' + mazos.map((m) => '<button class="mazo-op' + (m.id === o.mazo ? ' sel' : '') + '" data-a="optMazoBtn" data-v="' + m.id + '">' + LJ.vis.dorso(m.id) + '<b>' + esc(m.nombre) + '</b></button>').join('') + '</div>' +
-        '<div class="row" style="margin-top:10px"><span class="grow">Dados para mover la ficha</span><button class="sm' + (o.dados === 1 ? ' pri' : '') + '" data-a="optDados" data-n="1">1 dado</button><button class="sm' + (o.dados === 2 ? ' pri' : '') + '" data-a="optDados" data-n="2">2 dados</button></div>' +
+        '<div class="row" style="margin-top:10px"><span class="grow">Dados para mover la ficha</span><button class="sm' + (o.dados === 1 ? ' on' : '') + '" data-a="optDados" data-n="1">1 dado</button><button class="sm' + (o.dados === 2 ? ' on' : '') + '" data-a="optDados" data-n="2">2 dados</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Rivales de la máquina 🤖</span><button class="sm" data-a="optBots" data-n="' + Math.max(0, o.bots - 1) + '"' + (o.bots <= 0 ? ' disabled' : '') + '>−</button><b id="n-bots" style="min-width:1.5em;text-align:center">' + o.bots + '</b><button class="sm" data-a="optBots" data-n="' + (o.bots + 1) + '"' + (o.bots >= 7 || E.jugadores.length >= o.maxJugadores ? ' disabled' : '') + '>+</button></div>' +
-        '<div class="row" style="margin-top:10px"><span class="grow">Sistema de juego de cada entrenador</span><button class="sm' + (o.tacticas !== 'elegir' ? ' pri' : '') + '" data-a="optTacticas" data-v="azar">al azar</button><button class="sm' + (o.tacticas === 'elegir' ? ' pri' : '') + '" data-a="optTacticas" data-v="elegir">lo elige cada uno</button></div>' +
-        '<div class="row" style="margin-top:10px"><span class="grow">Liga: rivales sin entrenador</span><button class="sm' + (o.relleno !== 'no' ? ' pri' : '') + '" data-a="optRelleno" data-v="auto">completar a 4, 6 u 8</button><button class="sm' + (o.relleno === 'no' ? ' pri' : '') + '" data-a="optRelleno" data-v="no">solo entrenadores</button></div>' +
-        '<div class="row" style="margin-top:10px"><span class="grow">Reglas propias (Salvador, Killer, Visión de juego)</span><button class="sm' + (o.reglasPropias ? ' pri' : '') + '" data-a="optReglas">' + (o.reglasPropias ? 'Activadas' : 'Desactivadas') + '</button></div>' +
-        '<div class="row" style="margin-top:10px"><span class="grow">Al completar las vueltas…</span><button class="sm' + (o.finVueltas === 'detener' ? ' pri' : '') + '" data-a="optFin" data-v="detener">deja de jugar</button><button class="sm' + (o.finVueltas === 'seguir' ? ' pri' : '') + '" data-a="optFin" data-v="seguir">sigue hasta el final</button></div></div>';
+        '<div class="row" style="margin-top:10px"><span class="grow">Sistema de juego de cada entrenador</span><button class="sm' + (o.tacticas !== 'elegir' ? ' on' : '') + '" data-a="optTacticas" data-v="azar">al azar</button><button class="sm' + (o.tacticas === 'elegir' ? ' on' : '') + '" data-a="optTacticas" data-v="elegir">lo elige cada uno</button></div>' +
+        '<div class="row" style="margin-top:10px"><span class="grow">Liga: rivales sin entrenador</span><button class="sm' + (o.relleno !== 'no' ? ' on' : '') + '" data-a="optRelleno" data-v="auto">completar a 4, 6 u 8</button><button class="sm' + (o.relleno === 'no' ? ' on' : '') + '" data-a="optRelleno" data-v="no">solo entrenadores</button></div>' +
+        '<div class="row" style="margin-top:10px"><span class="grow">Reglas propias (Salvador, Killer, Visión de juego)</span><button class="sm' + (o.reglasPropias ? ' on' : '') + '" data-a="optReglas">' + (o.reglasPropias ? 'Activadas' : 'Desactivadas') + '</button></div>' +
+        '<div class="row" style="margin-top:10px"><span class="grow">Al completar las vueltas…</span><button class="sm' + (o.finVueltas === 'detener' ? ' on' : '') + '" data-a="optFin" data-v="detener">deja de jugar</button><button class="sm' + (o.finVueltas === 'seguir' ? ' on' : '') + '" data-a="optFin" data-v="seguir">sigue hasta el final</button></div></div>';
       h += '<div class="row">' + (!yoP ? '<button class="grow" data-a="jugarAqui">🎮 Jugar también desde este dispositivo</button>' : '') + '<button class="pri grow" data-a="iniciar"' + (E.jugadores.length < 2 ? ' disabled' : '') + '>▶ Empezar partida</button></div>' + (E.jugadores.length < 2 ? '<div class="mut sm c" style="margin-top:6px">Hacen falta al menos 2 entrenadores</div>' : '');
-    } else h += '<div class="card-box c mazo-info">' + dorsoHTML() + '<div><div class="b">' + esc((LJ.mazos[E.opciones.mazo] || {}).nombre || '') + '</div><div class="mut sm">Este es el mazo con el que se juega</div></div></div><div class="card-box c">⏳ Esperando a que la mesa empiece la partida…</div>';
+    } else h += '<div class="card-box c mazo-info">' + dorsoHTML() + '<div><div class="b">' + esc((LJ.mazos[E.opciones.mazo] || {}).nombre || '') + '</div><div class="mut sm">Este es el mazo con el que se juega</div></div></div><div class="card-box c espera"><span class="giro" aria-hidden="true"></span> Esperando a que la mesa empiece la partida…</div>';
     h += '<div class="c" style="margin-top:14px"><button class="sm" data-a="salir">Salir</button></div></div>';
     return h;
   }
-  function cabecera() {
+  const btnSonido = () => '<button class="sm ico" data-a="mezcla" aria-label="Sonido" title="Sonido">' + icoSonido() + '</button>';
+  const icoSonido = () => (LJ.audio.cfg.musica || LJ.audio.cfg.efectos || A.voz ? '🎵' : '🔇');
+  function cabecera(tabs) {
     const E = A.E; const p = yo(); const t = E.turno; const tp = t ? jugador(t.j) : null;
     const col = tp ? colorDe(tp) : '#444';
     return '<div class="top" style="--tc:' + col + '"><img class="top-logo" src="icon-192.png" alt="LALIGA DE DANI"><div class="tit"><b>' + (p ? esc(p.nombre) + ' · ' + M(p.dinero) : 'Sala ' + esc(E.codigo)) + '</b><span class="mut sm">' +
       (E.fase === 'fichajes' ? (tp ? 'Turno de ' + esc(tp.nombre) : '') : E.fase === 'extra' ? (tp ? 'Fichajes extra · turno de ' + esc(tp.nombre) : '') : E.fase === 'jornadas' ? 'Jornada ' + (E.liga.j + 1) + ' de ' + E.liga.cal.length : E.fase === 'final' ? 'Liga terminada' : '') +
       (p ? ' · vuelta ' + Math.min(p.vueltas, E.opciones.vueltas) + '/' + E.opciones.vueltas + ' · ' + ET(p.formacion) : '') + '</span></div>' +
       (!A.vivo ? '<span class="pill" style="color:var(--bad)">sin conexión con la mesa</span>' : '') +
-      '<span class="pill mazo-pill" title="Mazo en juego">' + dorsoHTML({ cls: 'chip' }) + '<b>' + esc((LJ.mazos[E.opciones.mazo] || {}).nombre || '') + '</b></span><span class="pill">Sala ' + esc(E.codigo) + '</span><button class="sm" data-a="salir">⎋</button></div>';
+      '<span class="pill mazo-pill extra" title="Mazo en juego">' + dorsoHTML({ cls: 'chip' }) + '<b>' + esc((LJ.mazos[E.opciones.mazo] || {}).nombre || '') + '</b></span><span class="pill extra">Sala ' + esc(E.codigo) + '</span>' + btnSonido() + '<button class="sm ico" data-a="salir" aria-label="Salir de la partida" title="Salir">⎋</button>' + tabs + '</div>';
   }
   function tabsDef() {
     const E = A.E;
@@ -205,19 +249,25 @@
     if (A.tab === 'mesa') cuerpo = vMesa();
     else if (A.tab === 'partido') cuerpo = '<div class="wrap">' + panelPartido() + '</div>';
     else if (A.tab === 'liga') cuerpo = vLiga();
-    else if (A.tab === 'tablero') cuerpo = '<div class="wrap">' + anillo(centroTablero(false)) + '<div class="legend" style="margin-top:6px"><span>Toca una casilla para ver qué hace</span><span>· borde punteado: casilla por confirmar</span></div>' + marcador() + '</div>';
+    else if (A.tab === 'tablero') cuerpo = '<div class="wrap tab-g"><div>' + anillo(centroTablero(false)) + '</div><div>' + proximas() + '<div class="card-box">' + marcador() + '</div></div></div>';
     else if (A.tab === 'mercado') cuerpo = vMercado();
     else if (A.tab === 'equipo') cuerpo = vEquipo();
     else if (A.tab === 'rivales') cuerpo = vRivales();
     else cuerpo = vRegistro();
     document.body.classList.toggle('mesa-on', A.tab === 'mesa');
-    return cabecera() + '<div class="tabs">' + tabs.map((t) => '<button class="' + (A.tab === t[0] ? 'on' : '') + '" data-a="tab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + cuerpo + barra();
+    const nav = '<nav class="tabs" aria-label="Secciones">' + tabs.map((t) => { const k = t[1].indexOf(' '); return '<button class="' + (A.tab === t[0] ? 'on' : '') + '"' + (A.tab === t[0] ? ' aria-current="page"' : '') + ' data-a="tab" data-t="' + t[0] + '"><i aria-hidden="true">' + t[1].slice(0, k) + '</i> <span>' + t[1].slice(k + 1) + '</span></button>'; }).join('') + '</nav>';
+    return cabecera(nav) + '<main class="v-' + A.tab + '">' + cuerpo + '</main>' + barra();
   }
   function vMesa() {
-    const E = A.E;
-    if (E.fase === 'jornadas' || E.fase === 'final') return '<div class="wrap"><div class="mesa"><div>' + panelPartido() + '</div><div><div class="card-box"><h3>Clasificación</h3>' + tablaLiga(true) + '</div><div class="card-box"><h3>Últimas jugadas</h3><div class="log">' + E.log.slice(-10).reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div></div></div></div>';
-    return '<div class="wrap"><div class="mesa"><div>' + anillo(centroTablero(true)) + '<div class="legend" style="margin-top:6px"><span>Toca una casilla para ver qué hace · borde punteado: por confirmar</span></div></div>' +
-      '<div><div class="card-box">' + marcador() + '</div>' + (E.liga ? '<div class="card-box"><h3>Clasificación</h3>' + tablaLiga(true) + '</div>' : '') + '<div class="card-box"><h3>Últimas jugadas</h3><div class="log">' + E.log.slice(-8).reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div></div></div></div>';
+    const E = A.E; const log = (n) => '<div class="card-box mesa-log"><h3>Últimas jugadas</h3><div class="log">' + E.log.slice(-n).reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div>';
+    const clas = '<div class="card-box"><h3>Clasificación</h3>' + tablaLiga(true) + '</div>';
+    if (E.fase === 'jornadas' && E.partido) {
+      const q = partesPartido(); /* lo que hay que decidir y lo que se narra, siempre a la vista; el resto, debajo */
+      return '<div class="wrap"><div class="mesa mesa-p"><div>' + q.marc + q.paso + '</div><div>' + q.radio + clas + '</div></div>' + q.resto + '</div>';
+    }
+    if (E.fase === 'jornadas' || E.fase === 'final') return '<div class="wrap"><div class="mesa mesa-p"><div>' + panelPartido() + '</div><div>' + clas + log(6) + '</div></div></div>';
+    return '<div class="wrap"><div class="mesa"><div>' + anillo(centroTablero(true)) + '</div>' +
+      '<div><div class="card-box">' + marcador() + '</div>' + (E.liga ? clas : '') + log(8) + '</div></div></div>';
   }
   function pidoFila() { const E = A.E; const p = yo(); const t = E && E.turno; return !!(p && t && t.j === p.id && t.pendiente && t.pendiente.tipo === 'fila'); }
   function vMercado() {
@@ -231,22 +281,22 @@
       const pm = E.turno.permiso; const bloq = Mo.puedeFicharAhora(E, p);
       info = bloq ? '<div class="aviso">' + esc(bloq) + '</div>' : pm && pm.restantes > 0 ? '<div class="aviso">Puedes fichar ' + (pm.restantes >= 99 ? 'los que quieras' : pm.restantes) + ' ' + (pm.pos ? TB.POSNP[pm.pos] : 'futbolista(s) de cualquier demarcación') + (pm.mitad ? ' a mitad de precio' : '') + '</div>' : '<div class="mut sm">' + (E.turno.paso === 'tirar' ? 'Tira el dado para ver dónde caes' : 'Esta casilla no permite fichar') + '</div>';
     }
-    return '<div class="wrap">' + info + '<div class="mkt">' + E.mercado.map((col, c) => '<div class="col"><div class="mut sm c">Fila ' + (c + 1) + ' · pila ' + E.pilasN[c] + '</div>' + col.map((id) => {
+    return '<div class="wrap">' + info + '<div class="mercado">' + E.mercado.map((col, c) => '<section><h3>Fila ' + (c + 1) + ' <small class="mut">quedan ' + E.pilasN[c] + ' en la pila</small></h3><div class="cartas">' + col.map((id) => {
       const ok = posibles.includes(id); const precio = p && E.turno && E.turno.permiso ? Mo.precioFichaje(E, p, id) : Mo.carta(id).price;
-      return '<div>' + cartaHTML(id, { precio }) + (p && miTurno() ? '<div class="buy"><button class="pri sm" data-a="fichar" data-id="' + id + '"' + (ok ? '' : ' disabled') + '>Fichar ' + M(precio) + '</button></div>' : '') + '</div>';
-    }).join('') + '</div>').join('') + '</div><div class="mut sm c" style="margin-top:10px">Descartes: ' + E.descartes.length + ' cartas</div></div>';
+      return '<div class="' + (ok ? 'ok' : '') + '">' + cartaHTML(id, { precio, fila: !mqAncha.matches }) + (p && miTurno() && E.turno.permiso ? '<div class="buy"><button class="pri sm" data-a="fichar" data-id="' + id + '"' + (ok ? '' : ' disabled') + '>Fichar ' + M(precio) + '</button></div>' : '') + '</div>';
+    }).join('') + '</div></section>').join('') + '</div><div class="mut sm c" style="margin-top:10px">Descartes: ' + E.descartes.length + ' cartas</div></div>';
   }
   function campo(p, sel) {
     return '<div class="campo">' + ['DEL', 'MED', 'DEF', 'POR'].map((pos) => {
       const ss = p.slots.filter((s) => s.pos === pos);
-      return '<div class="linea" style="--n:' + Math.max(3, ss.length) + ';grid-template-columns:repeat(' + ss.length + ',1fr)">' + ss.map((s) => s.carta ? '<div class="slot on' + (s.cap ? ' cap' : '') + (s.id === sel ? ' now' : '') + '">' + cartaHTML(s.carta, { med: true }) + '</div>' : '<div class="slot' + (s.cap ? ' cap' : '') + (s.id === sel ? ' now' : '') + '"><b>' + pos + '</b><span class="nums">🎲 ' + s.nums.join('·') + '</span></div>').join('') + '</div>';
+      return '<div class="linea" style="--n:' + Math.max(3, ss.length) + ';--k:' + ss.length + '">' + ss.map((s) => s.carta ? '<div class="slot on' + (s.cap ? ' cap' : '') + (s.id === sel ? ' now' : '') + '">' + cartaHTML(s.carta, { med: true }) + '</div>' : '<div class="slot' + (s.cap ? ' cap' : '') + (s.id === sel ? ' now' : '') + '"><b>' + pos + '</b><span class="nums">🎲 ' + s.nums.join('·') + '</span></div>').join('') + '</div>';
     }).join('') + '</div>' + (p.suplentes.length ? '<div class="mut sm" style="margin:8px 0 4px">Suplentes</div><div class="mkt s3" style="grid-template-columns:repeat(4,1fr)">' + p.suplentes.map((id) => cartaHTML(id, { med: true })).join('') + '</div>' : '');
   }
   function vEquipo() {
     const E = A.E; const p = yo(); if (!p) return '<div class="wrap">No juegas en esta partida</div>';
     let h = '<div class="wrap"><div class="row"><span class="pill">Sistema <b>' + ET(p.formacion) + '</b></span><span class="pill">💶 ' + M(p.dinero) + '</span><span class="pill">Valor ' + M(Mo.cartasDe(p).reduce((s, id) => s + Mo.carta(id).price, 0)) + '</span></div>';
-    h += '<div style="margin-top:10px">' + campo(p) + '</div><div class="legend" style="margin-top:6px"><span>🎲 números del dado que activan esa casilla · C = capitán (protegido del clausulazo)</span></div>';
-    h += '<div class="card-box"><h3>🃏 Mis cartas de acción <span class="pill">solo tú las ves</span></h3>';
+    h += '<div class="eq-g"><div>' + campo(p) + '<div class="legend" style="margin-top:6px"><span>🎲 números del dado que activan esa casilla · C = capitán (protegido del clausulazo)</span></div></div>';
+    h += '<div><div class="card-box"><h3>🃏 Mis cartas de acción <span class="pill">solo tú las ves</span></h3>';
     h += A.P.mano.length ? '<div class="mkt" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">' + A.P.mano.map((id) => {
       const c = Mo.accion(id); let btn = '';
       if (miTurno() && !E.turno.pendiente) {
@@ -256,18 +306,18 @@
       }
       if (c.k === 'gol90' || c.k === 'var') btn = '<div class="mut sm" style="padding:0 8px 8px">' + (c.k === 'var' ? 'Se te ofrecerá al encajar un gol que se pueda anular' : 'Se juega al terminar un partido') + '</div>';
       return '<div>' + accionHTML(id, btn) + '</div>';
-    }).join('') + '</div>' : '<div class="mut">No tienes cartas guardadas</div>';
+    }).join('') + '</div>' : vacio('🃏', 'No tienes cartas guardadas', 'Las consigues al caer en una casilla de acción');
     h += '</div>';
     if (p.pendientes.length) h += '<div class="card-box"><h3>Para la próxima jornada</h3><div class="mkt" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">' + p.pendientes.map((id) => '<div>' + accionHTML(id) + '</div>').join('') + '</div></div>';
-    return h + '</div>';
+    return h + '</div></div></div>';
   }
   function vRivales() {
     const E = A.E; const pe = E.turno && E.turno.pendiente; const clau = miTurno() && pe && pe.tipo === 'clausulazo'; const mio = yo();
     const cand = clau ? Mo.candidatosClausulazo(E, mio) : [];
     return '<div class="wrap">' + (clau ? '<div class="aviso">Clausulazo: toca un futbolista que no sea capitán y págalo al doble de lo que pagó su dueño.</div>' : '') +
-      E.jugadores.filter((p) => p.id !== A.yo).map((p) => '<div class="card-box rival"><div class="row"><span class="dot" style="background:' + colorDe(p) + '"></span><b class="grow">' + esc(p.nombre) + '</b><span class="pill">' + ET(p.formacion) + '</span><span class="pill">💶 ' + M(p.dinero) + '</span><span class="pill">🃏 ' + p.manoN + '</span></div><div style="margin-top:8px">' + campo(p) + '</div>' +
+      '<div class="rivs">' + E.jugadores.filter((p) => p.id !== A.yo).map((p) => '<div class="card-box rival"><div class="row"><span class="dot" style="background:' + colorDe(p) + '"></span><b class="grow">' + esc(p.nombre) + '</b><span class="pill">' + ET(p.formacion) + '</span><span class="pill">💶 ' + M(p.dinero) + '</span><span class="pill">🃏 ' + p.manoN + '</span></div><div style="margin-top:8px">' + campo(p) + '</div>' +
         (p.pendientes.length ? '<div class="mut sm" style="margin-top:6px">Pendiente: ' + p.pendientes.map((id) => esc(Mo.accion(id).nombre)).join(', ') + '</div>' : '') +
-        (clau ? '<div class="mkt s3" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-top:8px">' + cand.filter((c) => c.j === p.id).map((c) => '<div>' + cartaHTML(c.carta, { med: true }) + '<div class="buy"><button class="pri sm" data-a="clausulazo" data-j="' + p.id + '" data-id="' + c.carta + '">' + M(c.precio) + '</button></div></div>').join('') + '</div>' : '') + '</div>').join('') + '</div>';
+        (clau ? '<div class="mkt s3" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-top:8px">' + cand.filter((c) => c.j === p.id).map((c) => '<div>' + cartaHTML(c.carta, { med: true }) + '<div class="buy"><button class="pri sm" data-a="clausulazo" data-j="' + p.id + '" data-id="' + c.carta + '">' + M(c.precio) + '</button></div></div>').join('') + '</div>' : '') + '</div>').join('') + '</div></div>';
   }
   function vRegistro() { return '<div class="wrap"><div class="log">' + A.E.log.slice().reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div>'; }
   /* ---------- fase 2: liga y partidos ---------- */
@@ -354,21 +404,24 @@
     return '';
   }
   function panelPartido() {
+    const q = partesPartido(); return q.solo != null ? q.solo : q.marc + '<div class="pp"><div>' + q.paso + '</div><div>' + q.radio + '</div></div>' + q.resto;
+  }
+  function partesPartido() {
     const E = A.E; const L = E.liga; const pt = E.partido;
-    if (!L) return '';
+    if (!L) return { solo: '' };
     if (!pt) {
-      if (E.fase === 'final') { const ord = LJ.liga.ordenar(L.tabla, L.equipos.map((q) => q.id)); return '<div class="card-box c campeon"><h2>🏆 ¡' + esc(nombreDe(ord[0])) + ' gana LALIGA!</h2><div class="mut">' + L.tabla[ord[0]].pts + ' puntos · diferencia de goles ' + (L.tabla[ord[0]].gf - L.tabla[ord[0]].gc) + '</div></div>'; }
-      return '<div class="card-box c">Entre partidos…</div>';
+      if (E.fase === 'final') { const ord = LJ.liga.ordenar(L.tabla, L.equipos.map((q) => q.id)); return { solo: '<div class="card-box c campeon"><h2>🏆 ¡' + esc(nombreDe(ord[0])) + ' gana LALIGA!</h2><div class="mut">' + L.tabla[ord[0]].pts + ' puntos · diferencia de goles ' + (L.tabla[ord[0]].gf - L.tabla[ord[0]].gc) + '</div></div>' }; }
+      return { solo: '<div class="card-box c espera"><span class="giro" aria-hidden="true"></span> Preparando el siguiente partido…</div>' };
     }
     const cols = [pt.l, pt.v];
     let h = '<div class="c mut">Jornada ' + (L.j + 1) + ' de ' + L.cal.length + ' · ' + (L.j < L.cal.length / 2 ? '1ª' : '2ª') + ' vuelta</div>';
     h += '<div class="mpart-score"><span style="border-bottom:3px solid ' + colorEq(pt.l) + '">' + esc(nombreDe(pt.l)) + '</span><b>' + pt.marcador[pt.l] + '</b><i>–</i><b>' + pt.marcador[pt.v] + '</b><span style="border-bottom:3px solid ' + colorEq(pt.v) + '">' + esc(nombreDe(pt.v)) + '</span></div>';
     h += '<div class="c mut sm">Jugada ' + Math.min(pt.ronda * 2 + pt.k + 1, 6) + ' de 6 · ' + (pt.jug ? 'línea de ' + LJ.liga.NOM_LINEA[pt.jug.linea] : 'cierre') + '</div>';
-    h += radioHTML();
-    h += '<div class="card-box paso-box"><div class="c b">' + esc(textoPaso(pt)) + '</div>' + detallePaso(pt) + '</div>';
-    h += '<details class="card-box"><summary><b>Alineaciones</b></summary>' + cols.map((id) => pt.al[id] ? '<h3>' + esc(nombreDe(id)) + '</h3>' + campo({ slots: pt.al[id], suplentes: [] }, pt.jug && pt.jug.eq === id ? pt.jug.slot : null) : '<div class="mut" style="margin:6px 0">' + esc(nombreDe(id)) + ': rival sin entrenador (mismos valores en las tres líneas)</div>').join('') + '</details>';
+    const marc = '<div class="marc">' + h + '</div>';
+    const paso = '<div class="card-box paso-box"><div class="c b">' + esc(textoPaso(pt)) + '</div>' + detallePaso(pt) + '</div>';
+    h = '<details class="card-box"><summary><b>Alineaciones</b></summary>' + cols.map((id) => pt.al[id] ? '<h3>' + esc(nombreDe(id)) + '</h3>' + campo({ slots: pt.al[id], suplentes: [] }, pt.jug && pt.jug.eq === id ? pt.jug.slot : null) : '<div class="mut" style="margin:6px 0">' + esc(nombreDe(id)) + ': rival sin entrenador (mismos valores en las tres líneas)</div>').join('') + '</details>';
     h += '<div class="card-box"><h3>Jornada ' + (L.j + 1) + '</h3>' + listaJornada(L.j) + '</div>';
-    return h;
+    return { marc, paso, radio: radioHTML(), resto: h };
   }
   function vLiga() {
     const E = A.E; const L = E.liga; if (!L) return '<div class="wrap mut">La liga aún no ha empezado</div>';
@@ -377,6 +430,7 @@
   }
   function barraPartido() {
     const E = A.E; const pt = E.partido; const p = yo(); if (!pt) return '';
+    const msg = A.tab === 'partido' || A.tab === 'mesa' ? '' : '<div class="msg">' + esc(textoPaso(pt)) + '</div>';
     const mias = p ? Mo.pendientesPartido(E).filter((x) => x.eq === p.id) : [];
     if (!mias.length) return '<div class="barra"><div class="msg c">' + esc(textoPaso(pt)) + '</div></div>';
     const x = mias[0];
@@ -386,8 +440,8 @@
       return '<div class="barra mi"><div class="msg">⏱️ Fin del partido (' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v] + '). Puedes jugar tus cartas «GOL +90\'».</div>' + cs.map((id) => '<button class="pri grow" data-a="gol90" data-id="' + id + '">⏱️ Sumar gol</button>').join('') + '<button class="grow" data-a="listo">Terminar partido ➜</button></div>';
     }
     const espera = (A.radioHasta || 0) - Date.now();
-    if (espera > 0) { clearTimeout(A.radioT); A.radioT = setTimeout(render, espera + 30); return '<div class="barra mi"><div class="msg">' + esc(textoPaso(pt)) + '</div><button class="grow" disabled style="font-size:1.05em">📻 Escucha la jugada…</button></div>'; }
-    return '<div class="barra mi"><div class="msg">' + esc(textoPaso(pt)) + '</div><button class="pri grow" data-a="dado" style="font-size:1.15em">🎲 Tirar el dado</button></div>';
+    if (espera > 0) { clearTimeout(A.radioT); A.radioT = setTimeout(render, espera + 30); return '<div class="barra mi">' + msg + '<button class="grow" disabled style="font-size:1.05em">📻 Escucha la jugada…</button></div>'; }
+    return '<div class="barra mi">' + msg + '<button class="pri grow" data-a="dado" style="font-size:1.15em">🎲 Tirar el dado</button></div>';
   }
   function barra() {
     const E = A.E; if (E.fase === 'jornadas') return barraPartido(); if (E.fase !== 'fichajes' && E.fase !== 'extra') return '';
@@ -401,8 +455,9 @@
     else {
       const pm = t.permiso; const bloq = Mo.puedeFicharAhora(E, p);
       h += '<div class="msg">' + (bloq ? esc(bloq) : pm && pm.restantes > 0 ? '🛒 Puedes fichar ' + (pm.restantes >= 99 ? 'los que quieras' : pm.restantes) + ' ' + (pm.pos ? TB.POSNP[pm.pos] : '') + (pm.mitad ? ' a mitad de precio' : '') : 'Nada más que hacer en esta casilla') + '</div>';
-      if (!bloq && pm && pm.restantes > 0) h += '<button class="grow" data-a="tab" data-t="mercado">Ir al Mercado</button>';
-      h += '<button class="pri grow" data-a="terminar">Terminar turno ➜</button>';
+      const ficha = !bloq && pm && pm.restantes > 0; // mientras se pueda fichar, eso es lo principal
+      if (ficha && A.tab !== 'mercado') h += '<button class="pri grow" data-a="tab" data-t="mercado">Ir al Mercado</button>';
+      h += '<button class="' + (ficha ? '' : 'pri ') + 'grow" data-a="terminar">Terminar turno ➜</button>';
     }
     return h + '</div>';
   }
@@ -410,13 +465,14 @@
   /* ---------- hojas (modales) ---------- */
   function hojaCasilla(i) {
     const c = TB.CASILLAS[i];
-    return '<div class="hoja-cas t-' + c.tipo + '" style="--sc:' + colorCasilla(c) + '"><div class="cb-ico">' + c.icono + '</div><h3>' + esc(c.nombre) + '</h3><p>' + esc(c.desc) + '</p><div class="mut sm">' + (i ? 'Casilla ' + i : 'Casilla de SALIDA') + (c.conf !== 'alta' ? ' · lectura del tablero: ' + c.conf : '') + '</div><div class="row" style="margin-top:10px"><button class="grow" data-a="cerrar">Cerrar</button></div></div>';
+    const N = TB.CASILLAS.length; const ir = (k, t, tx) => '<button class="ico" data-a="verCasilla" data-i="' + ((i + k + N) % N) + '" aria-label="' + tx + '">' + t + '</button>';
+    return '<div class="hoja-cas t-' + c.tipo + '" style="' + estiloCas(c) + '"><div class="cb-ico">' + c.icono + '</div><h3>' + esc(c.nombre) + '</h3><p>' + esc(c.desc) + '</p><div class="mut sm">' + (i ? 'Casilla ' + i : 'Casilla de SALIDA') + (c.conf !== 'alta' ? ' · lectura del tablero: ' + c.conf : '') + '</div><div class="row" style="margin-top:10px">' + ir(-1, '◀', 'Casilla anterior') + '<button class="grow" data-a="cerrar">Cerrar</button>' + ir(1, '▶', 'Casilla siguiente') + '</div></div>';
   }
   function hojaCarta(id) {
     const E = A.E; const c = Mo.carta(id); let dueño = null;
     E.jugadores.forEach((p) => { if (Mo.cartasDe(p).includes(id)) dueño = p; });
     const enMercado = E.mercado.flat().includes(id); const p = yo(); let acc = '';
-    let h = '<div>' + cartaHTML(id, {}) + '<div class="mut sm" style="margin:8px 0">' + (dueño ? 'Jugador de <b>' + esc(dueño.nombre) + '</b>' + (Mo.esCapitan(dueño, id) ? ' · es el capitán' : ' · pagó ' + M(Mo.pagadoDe(E, id))) : enMercado ? 'En el mercado' : E.descartes.includes(id) ? 'En los descartes' : '') + '</div>';
+    let h = '<div>' + cartaHTML(id, { plano: true }) + '<div class="mut sm" style="margin:8px 0">' + (dueño ? 'Jugador de <b>' + esc(dueño.nombre) + '</b>' + (Mo.esCapitan(dueño, id) ? ' · es el capitán' : ' · pagó ' + M(Mo.pagadoDe(E, id))) : enMercado ? 'En el mercado' : E.descartes.includes(id) ? 'En los descartes' : '') + '</div>';
     if (p && dueño && dueño.id === p.id) {
       const act = p.slots.find((s) => s.carta === id);
       const bloq = E.turno && E.turno.pendiente && E.turno.pendiente.tipo === 'clausulazo';
@@ -429,27 +485,81 @@
         slots.forEach((s) => { acc += '<button class="grow" style="flex:1 1 100%!important" data-a="colocar" data-id="' + id + '" data-slot="' + s.id + '">➜ ' + esc(nombreSlot(s)) + (s.carta ? ' (cambia con ' + esc(Mo.carta(s.carta).shirt) + ')' : ' (libre)') + '</button>'; });
         if (act) acc += '<button class="grow" style="flex:1 1 100%!important" data-a="colocar" data-id="' + id + '" data-slot="sup">➜ A suplentes</button>';
       }
-      if (miTurno()) acc += '<button class="bad grow" data-a="vender" data-id="' + id + '">Vender por ' + M(Mo.pagadoDe(E, id) / 2) + '</button>';
+      if (miTurno()) acc += '<button class="bad grow" data-a="pedirVenta" data-id="' + id + '">Vender por ' + M(Mo.pagadoDe(E, id) / 2) + '</button>';
     }
     return h + '<div class="row">' + acc + '<button class="grow" data-a="cerrar">Cerrar</button></div></div>';
   }
   function hojaDescartes(idCarta) {
     const E = A.E; const p = yo();
-    return '<div><h3>♻️ Elige un futbolista de los descartes</h3>' + (E.descartes.length ? '<div class="mkt" style="grid-template-columns:repeat(2,1fr)">' + E.descartes.map((id) => '<div>' + cartaHTML(id, {}) + '<div class="buy"><button class="pri sm" data-a="jugarCarta" data-id="' + idCarta + '" data-obj="' + id + '"' + (Mo.carta(id).price > p.dinero ? ' disabled' : '') + '>Fichar ' + M(Mo.carta(id).price) + '</button></div></div>').join('') + '</div>' : '<div class="mut">No hay descartes todavía</div>') + '<div class="row" style="margin-top:10px"><button class="grow" data-a="cerrar">Cerrar</button></div></div>';
+    return '<div><h3>♻️ Elige un futbolista de los descartes</h3>' + (E.descartes.length ? '<div class="mkt" style="grid-template-columns:repeat(2,1fr)">' + E.descartes.map((id) => '<div>' + cartaHTML(id, {}) + '<div class="buy"><button class="pri sm" data-a="jugarCarta" data-id="' + idCarta + '" data-obj="' + id + '"' + (Mo.carta(id).price > p.dinero ? ' disabled' : '') + '>Fichar ' + M(Mo.carta(id).price) + '</button></div></div>').join('') + '</div>' : vacio('♻️', 'No hay descartes todavía')) + '<div class="row" style="margin-top:10px"><button class="grow" data-a="cerrar">Cerrar</button></div></div>';
   }
   function renderHoja() {
-    const cap = $('#capas'); const prev = cap.querySelector('.sheet'); if (prev) prev.remove();
-    if (!A.hoja || !A.E) return;
+    const cap = $('#capas'); let d = cap.querySelector('.h-juego');
+    const quitar = () => { if (d) { d.remove(); if (A.focoHoja && !document.querySelector('.sheet')) enfocar(A.focoHoja); A.focoHoja = null; } };
+    if (!A.hoja || !A.E) return quitar();
     let h = '';
     try {
       if (A.hoja.t === 'casilla') h = hojaCasilla(A.hoja.i); else if (A.hoja.t === 'carta') h = hojaCarta(A.hoja.id); else if (A.hoja.t === 'descartes') h = hojaDescartes(A.hoja.id);
-    } catch (_) { A.hoja = null; return; }
-    const d = document.createElement('div'); d.className = 'sheet'; d.setAttribute('data-a', 'cerrarFondo'); d.innerHTML = '<div>' + h + '</div>'; cap.appendChild(d);
+    } catch (_) { A.hoja = null; return quitar(); }
+    const firma = JSON.stringify(A.hoja) + h.replace(/cm\d+/g, ''); if (d && d.firma === firma) return; // sin cambios: no se pierde ni el foco ni el desplazamiento
+    const nueva = !d; const clave = nueva ? null : claveFoco();
+    if (nueva) { A.focoHoja = claveFoco(); d = document.createElement('div'); d.className = 'sheet h-juego'; d.setAttribute('data-a', 'cerrarFondo'); d.innerHTML = '<div role="dialog" aria-modal="true" tabindex="-1"></div>'; cap.appendChild(d); }
+    d.firma = firma; const caja = d.firstChild; const y = caja.scrollTop; caja.innerHTML = h; caja.scrollTop = nueva ? 0 : y;
+    const t = caja.querySelector('h3, .c-nm'); caja.setAttribute('aria-label', t ? t.textContent : 'Detalle');
+    if (nueva || !enfocar(clave)) caja.focus({ preventScroll: true });
   }
+
+  /* ---------- foco (teclado y mando de la tele) ---------- */
+  /* La pantalla se repinta entera con cada jugada: el foco se recuerda por lo que hace el control, no por el nodo. */
+  function claveFoco() {
+    const el = document.activeElement; if (!el || el === document.body) return null;
+    if (el.id) return '#' + el.id; if (!el.dataset || !(el.dataset.a || el.dataset.change)) return null;
+    const enBarra = el.closest('.barra') ? '.barra ' : '';
+    return enBarra + Object.keys(el.dataset).map((k) => '[data-' + k + '="' + String(el.dataset[k]).replace(/["\\]/g, '\\$&') + '"]').join('');
+  }
+  function enfocar(sel) {
+    if (!sel) return false; let el = null; try { el = $(sel); } catch (_) { /* selector no válido */ }
+    if ((!el || el.disabled) && sel.indexOf('.barra') === 0) el = $('.barra .pri') || $('.barra button'); // la acción cambió: se pasa a la siguiente
+    if (!el) return false; el.focus({ preventScroll: true }); return document.activeElement === el;
+  }
+  const capaActiva = () => { const c = document.querySelectorAll('.sheet'); return c.length ? c[c.length - 1] : null; };
+  const alcanzables = () => Array.from((capaActiva() || document).querySelectorAll('button:not(:disabled),input,select,summary,[tabindex="0"]')).filter((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; });
+  function moverFoco(dir) {
+    const l = alcanzables(); if (!l.length) return; const act = document.activeElement;
+    if (l.indexOf(act) < 0) { const i = capaActiva() ? l[0] : $('.barra .pri') || $('#app .pri') || l[0]; i.focus(); i.scrollIntoView({ block: 'nearest' }); return; }
+    const a = act.getBoundingClientRect(); const ax = a.left + a.width / 2, ay = a.top + a.height / 2; let mejor = null, min = Infinity;
+    l.forEach((e) => {
+      if (e === act) return; const q = e.getBoundingClientRect(); const dx = q.left + q.width / 2 - ax, dy = q.top + q.height / 2 - ay;
+      const hor = dir === 'ArrowLeft' || dir === 'ArrowRight'; const av = hor ? (dir === 'ArrowRight' ? dx : -dx) : (dir === 'ArrowDown' ? dy : -dy); if (av < 4) return;
+      const lado = hor ? Math.max(0, q.top - a.bottom, a.top - q.bottom) : Math.max(0, q.left - a.right, a.left - q.right); // separación fuera del «pasillo»
+      const p = av + lado * 4 + Math.abs(hor ? dy : dx) * 0.3; if (p < min) { min = p; mejor = e; }
+    });
+    if (mejor) { mejor.focus({ preventScroll: true }); mejor.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  }
+  function atras() { // Esc y tecla «volver» del mando
+    const c = capaActiva();
+    if (c && c.cancelar) c.cancelar(); else if (c && c.classList.contains('ed-sheet')) ACC.edCerrar(); else if (c) ACC.cerrar();
+    else if (A.mezclaAbierta) ACC.mezcla(); else return false;
+    return true;
+  }
+  document.addEventListener('keydown', (ev) => {
+    const el = ev.target; const tag = el.tagName; const k = ev.key;
+    if (k === 'Escape' || k === 'XF86Back' || k === 'GoBack' || ev.keyCode === 10009) { if (atras()) ev.preventDefault(); return; }
+    if ((k === 'Enter' || k === ' ') && el.getAttribute && el.getAttribute('role') === 'button') { ev.preventDefault(); el.click(); return; }
+    if (k === 'Tab' && capaActiva()) { // el tabulador no sale de la ventana abierta
+      const l = alcanzables(); const i = l.indexOf(el); if (!l.length) return;
+      if (i < 0 || (ev.shiftKey && i === 0) || (!ev.shiftKey && i === l.length - 1)) { ev.preventDefault(); l[ev.shiftKey ? l.length - 1 : 0].focus(); }
+      return;
+    }
+    if (!/^Arrow/.test(k) || ev.altKey || ev.ctrlKey || ev.metaKey || tag === 'SELECT') return;
+    if (tag === 'INPUT' && (el.type === 'number' || k === 'ArrowLeft' || k === 'ArrowRight')) return;
+    ev.preventDefault(); moverFoco(k);
+  });
 
   /* ---------- dado ---------- */
   function mostrarDado(d) {
     try { LJ.audio.sfx('dado'); } catch (_) { /* sin audio */ }
+    document.querySelectorAll('.dado-ov').forEach((x) => x.remove()); // nunca dos dados superpuestos
     const ov = document.createElement('div'); ov.className = 'dado-ov';
     ov.innerHTML = '<div class="dd">' + d.valores.map(() => '<div class="d roll">' + dadoHTML(1, 'xl') + '</div>').join('') + '</div><div class="t">' + esc(nombreDe(d.quien)) + ' tira…</div><div class="sig"></div>';
     $('#capas').appendChild(ov); let n = 0;
@@ -467,23 +577,40 @@
 
   /* ---------- render ---------- */
   function render() {
+    const app = $('#app'); const sitio = () => [A.enSala, A.vista, A.tab].join();
+    const clave = app.contains(document.activeElement) ? claveFoco() : null; const antes = A.sitio; const escrito = {};
+    app.querySelectorAll('input[id^="i-"]').forEach((i) => { escrito[i.id] = i.value; });
+    const abiertos = {}; app.querySelectorAll('details').forEach((d) => { if (d.tocado) abiertos[d.textContent.slice(0, 12)] = d.open; });
+    pintar();
+    const ov = capaActiva();
+    Object.keys(escrito).forEach((id) => { const i = document.getElementById(id); if (i && escrito[id]) i.value = escrito[id]; });
+    A.sitio = sitio();
+    if (antes === A.sitio) app.querySelectorAll('details').forEach((d) => { const v = abiertos[d.textContent.slice(0, 12)]; if (v != null) { d.open = v; d.tocado = true; } });
+    if (clave && !ov) enfocar(clave);
+    medir();
+  }
+  /* Alturas reales de la cabecera y la barra: el tablero, los avisos y la mesa se ajustan a lo que queda libre. */
+  function medir() {
+    const st = document.documentElement.style; const alto = (q) => { const e = $(q); return (e ? e.offsetHeight : 0) + 'px'; };
+    st.setProperty('--toph', alto('.top')); st.setProperty('--barh', alto('.barra'));
+  }
+  function pintar() {
     if (A.congela > Date.now() && A.enSala && A.E && A.E.fase === 'jornadas') { clearTimeout(A.congT); A.congT = setTimeout(render, A.congela - Date.now() + 30); return; } // se acaba de ver el dado antes de mostrar el resultado
-    const app = $('#app');
-    if (!A.enSala) { try { LJ.audio.pista(null); } catch (_) { /* nada */ } app.innerHTML = A.vista && LJ.ui.vistas[A.vista] ? LJ.ui.vistas[A.vista]() : vInicio(); document.body.className = document.body.className.replace(/\bth-\S+/g, '').trim(); document.body.classList.remove('mesa-on'); return; }
-    if (!A.E) { app.innerHTML = '<div class="wrap c" style="padding-top:20vh"><img class="hero-img sm" src="icon-512.png" alt="LALIGA DE DANI"><div class="mut">Conectando con la sala ' + esc(A.codigo) + '…</div><div class="mut sm" style="margin-top:8px">' + (A.rol === 'host' ? 'Recuperando la partida guardada…' : A.red === 'error' || A.red === 'cerrado' ? '⚠️ Sin conexión con el servidor de salas; reintentando…' : A.red === 'listo' ? 'Servidor conectado. Esperando a que responda la mesa que creó la partida (debe tener la partida abierta).' : 'Conectando con el servidor…') + '</div><div style="margin-top:20px"><button data-a="salir">Cancelar</button></div></div>'; return; }
+    const app = $('#app'); document.body.classList.toggle('en-juego', !!(A.enSala && A.E && A.E.fase !== 'lobby'));
+    if (!A.enSala) { pintarMezcla(); try { LJ.audio.pista(null); } catch (_) { /* nada */ } app.innerHTML = A.vista && LJ.ui.vistas[A.vista] ? LJ.ui.vistas[A.vista]() : vInicio(); document.body.className = document.body.className.replace(/\bth-\S+/g, '').trim(); document.body.classList.remove('mesa-on'); return; }
+    if (!A.E) { app.innerHTML = '<div class="wrap c" style="padding-top:20vh"><img class="hero-img sm" src="icon-512.png" alt="LALIGA DE DANI"><div class="espera"><span class="giro" aria-hidden="true"></span> Conectando con la sala ' + esc(A.codigo) + '…</div><div class="mut sm" style="margin-top:8px">' + (A.rol === 'host' ? 'Recuperando la partida guardada…' : A.red === 'error' || A.red === 'cerrado' ? '⚠️ Sin conexión con el servidor de salas; reintentando…' : A.red === 'listo' ? 'Servidor conectado. Esperando a que responda la mesa que creó la partida (debe tener la partida abierta).' : 'Conectando con el servidor…') + '</div><div style="margin-top:20px"><button data-a="salir">Cancelar</button></div></div>'; return; }
     try { Mo.activarMazo(A.E.opciones.mazo); } catch (_) { /* mazo no cargado */ }
     document.body.className = document.body.className.replace(/\bth-\S+/g, '').trim() + ' th-' + A.E.opciones.mazo;
     app.innerHTML = A.E.fase === 'lobby' ? vLobby() : vJuego();
     try { LJ.audio.pista((A.E.fase === 'lobby' ? 'lobby-' : A.E.fase === 'fichajes' ? 'juego-' : 'liga-') + A.E.opciones.mazo); } catch (_) { /* sin audio */ }
-    const top = $('.top'); if (top) document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px');
     renderHoja(); pintarMezcla();
   }
   function pintarMezcla() {
     let m = $('#mezcla'); if (!A.enSala) { if (m) m.remove(); return; }
     if (!m) { m = document.createElement('div'); m.id = 'mezcla'; $('#capas').appendChild(m); }
     const au = LJ.audio.cfg; const sw = (k, on, ic, tx) => '<button class="mz' + (on ? ' on' : '') + '" data-a="' + k + '"><span>' + ic + ' ' + tx + '</span><b>' + (on ? 'Sí' : 'No') + '</b></button>';
-    m.innerHTML = (A.mezclaAbierta ? '<div class="mz-panel"><div class="mut sm" style="margin-bottom:6px">Sonido</div>' + sw('mus', au.musica, '🎵', 'Música') + sw('fx', au.efectos, '🔊', 'Efectos') + (window.speechSynthesis ? sw('voz', A.voz, '🎙️', 'Voz del comentarista') : '') + '</div>' : '') +
-      '<button class="mz-fab" data-a="mezcla" title="Sonido">' + (au.musica || au.efectos || A.voz ? '🎵' : '🔇') + '</button>';
+    m.innerHTML = (A.mezclaAbierta ? '<div class="mz-panel"><div class="mut sm" style="margin-bottom:6px">Sonido</div>' + sw('mus', au.musica, '🎵', 'Música') + sw('fx', au.efectos, '🔊', 'Efectos') + (window.speechSynthesis ? sw('voz', A.voz, '🎙️', 'Voz del comentarista') : '') + '</div>' : '');
+    document.querySelectorAll('[data-a="mezcla"]').forEach((x) => { x.textContent = icoSonido(); x.setAttribute('aria-expanded', String(!!A.mezclaAbierta)); });
   }
   function alEstado() {
     const E = A.E; if (!E) return;
@@ -558,13 +685,18 @@
       else { conectarCliente(s.codigo, s.nombre || A.nombre || 'Entrenador', s.rol); render(); }
     },
     olvidar() { sesion(null); render(); },
-    salir() { if (confirm('¿Salir de la partida?' + (A.rol === 'host' ? ' Seguirá guardada en este dispositivo por si quieres volver.' : ''))) salirSala(A.rol !== 'host'); },
+    salir() { dialogo({ titulo: '¿Salir de la partida?', texto: A.rol === 'host' ? 'Seguirá guardada en este dispositivo por si quieres volver.' : 'Podrás volver a unirte con el código.', ok: 'Salir' }).then((si) => { if (si) salirSala(A.rol !== 'host'); }); },
+    pedirVenta(d) {
+      const p = yo(); if (!p) return; const c = Mo.carta(d.id);
+      dialogo({ titulo: '¿Vender a ' + c.name + '?', texto: 'La banca te paga ' + M(Mo.pagadoDe(A.E, d.id) / 2) + '. No se puede deshacer.', ok: 'Vender', peligro: true }).then((si) => { if (si) ACC.vender(d); });
+    },
     copiarLink(d, el) { const l = location.origin + location.pathname + '#' + A.E.codigo; (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Enlace copiado'), () => toast(l)); },
     color(d) { enviar({ t: 'color', c: +d.c }); },
-    renombrar() { const n = prompt('Tu nombre', (yo() || {}).nombre || ''); if (n) { A.nombre = n; R.LS.set('lj_nombre', n); enviar({ t: 'nombre', nombre: n }); } },
+    renombrar() { pideNombre().then((n) => { if (n) enviar({ t: 'nombre', nombre: n }); }); },
     optTacticas(d) { enviar({ t: 'opciones', opciones: { tacticas: d.v } }); },
     solo() {
-      const n = prompt('Tu nombre', A.nombre || ''); if (!n) return; A.nombre = n; R.LS.set('lj_nombre', n);
+      const n = (($('#i-nombre') || {}).value || A.nombre || '').trim(); if (!n) { pideNombre().then((x) => { if (x) ACC.solo(); }); return; }
+      guardaNombre(n);
       conectarHost(R.nuevoCodigo(), null);
       const r = A.host.unirseComoJugador(n);
       if (r.ok) { A.yo = A.cid; A.P = Mo.vistaPrivada(A.host.e, A.cid); const r2 = A.host.aplicar({ t: 'bots', j: A.cid, n: 3 }); if (!r2.ok) toast(r2.error); }
@@ -596,7 +728,7 @@
     optDados(d) { enviar({ t: 'opciones', opciones: { dados: +d.n } }); },
     optReglas() { enviar({ t: 'opciones', opciones: { reglasPropias: !A.E.opciones.reglasPropias } }); },
     optFin(d) { enviar({ t: 'opciones', opciones: { finVueltas: d.v } }); },
-    jugarAqui() { const n = prompt('Tu nombre', A.nombre || ''); if (!n) return; A.nombre = n; R.LS.set('lj_nombre', n); const r = A.host.unirseComoJugador(n); if (r.ok) { A.yo = A.cid; A.P = Mo.vistaPrivada(A.host.e, A.cid); render(); } else toast(r.error); },
+    jugarAqui() { pideNombre().then((n) => { if (!n || !A.host) return; const r = A.host.unirseComoJugador(n); if (r.ok) { A.yo = A.cid; A.P = Mo.vistaPrivada(A.host.e, A.cid); render(); } else toast(r.error); }); },
     iniciar() { enviar({ t: 'iniciar' }); },
     tab(d) { A.tab = d.t; render(); window.scrollTo(0, 0); },
     tirar() { enviar({ t: 'tirar' }); },
@@ -627,10 +759,13 @@
     f(el.dataset, el, ev);
   });
   document.addEventListener('change', (ev) => { const el = ev.target.closest('[data-change]'); if (el && ACC[el.dataset.change]) ACC[el.dataset.change](el.dataset, el, ev); });
+  document.addEventListener('click', (ev) => { const m = ev.target.closest && ev.target.closest('summary'); if (m) m.parentElement.tocado = true; });
+  window.addEventListener('resize', medir);
+  (mqAncha.addEventListener ? mqAncha.addEventListener.bind(mqAncha, 'change') : mqAncha.addListener.bind(mqAncha))(() => { if (A.enSala) render(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A.cli) A.cli.hola(); });
   window.addEventListener('hashchange', () => { if (!A.enSala) render(); });
 
-  LJ.ui = { A, render, ACC, cartaHTML, esc, toast, vistas: {} };
+  LJ.ui = { A, render, ACC, cartaHTML, esc, toast, dialogo, vacio, vistas: {} };
   render();
   /* Cartas al día desde la BBDD: si algo ha cambiado y no hay partida en pantalla, se recargan los mazos. */
   if (LJ.mazodb) LJ.mazodb.iniciar().then((S) => { if (S.usuario && !A.enSala && !A.vista) render(); });

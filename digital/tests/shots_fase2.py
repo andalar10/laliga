@@ -6,7 +6,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2).new_page()
     pg.on('dialog', lambda d: d.accept('Andrés'))
-    pg.goto(base + '/?red=local&rapido=1&cid=yo'); pg.click('[data-a=solo]'); pg.wait_for_selector('#n-bots')
+    pg.goto(base + '/?red=local&rapido=1&cid=yo'); pg.fill('#i-nombre', 'Andrés'); pg.click('[data-a=solo]'); pg.wait_for_selector('#n-bots')
     pg.click('[data-a=iniciar]'); pg.wait_for_selector('.tabs')
     ACC = """() => { const A=LJ.ui.A, Mo=LJ.motor, E=A.E; if(!E||(E.fase!=='fichajes'&&E.fase!=='extra')||!E.turno||E.turno.j!==A.yo) return null; const t=E.turno, p=E.jugadores.find(x=>x.id===A.yo);
       if(t.pendiente){ if(t.pendiente.tipo==='fila'){document.querySelector('[data-a=fila]').click();return 'fila';}

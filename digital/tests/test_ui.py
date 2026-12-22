@@ -28,7 +28,7 @@ with sync_playwright() as p:
     jug[2].click('button.swatch[data-c="5"]'); host.wait_for_function("LJ.ui.A.E.jugadores[2].color===5", timeout=8000)
     jug[0].select_option('select[data-change=tactica]', 'tiki-taka'); jug[1].select_option('select[data-change=tactica]', 'tiki-taka')
     host.wait_for_function("LJ.ui.A.E.jugadores.filter(p=>p.formacion==='tiki-taka').length===2", timeout=8000)
-    host.click('button:has-text("2 dados")'); host.wait_for_selector('button.pri:has-text("2 dados")')
+    host.click('button:has-text("2 dados")'); host.wait_for_selector('button.on:has-text("2 dados")')
     host.click('[data-a=iniciar]'); host.wait_for_selector('.tabs')
     for pg in jug: pg.wait_for_selector('.tabs')
     print('partida iniciada; sistemas:', host.evaluate("LJ.ui.A.E.jugadores.map(p=>p.formacion)"))
