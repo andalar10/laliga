@@ -210,6 +210,7 @@
         '<div class="row" style="margin-top:10px"><span class="grow">Sistema de juego de cada entrenador</span><button class="sm' + (o.tacticas !== 'elegir' ? ' on' : '') + '" data-a="optTacticas" data-v="azar">al azar</button><button class="sm' + (o.tacticas === 'elegir' ? ' on' : '') + '" data-a="optTacticas" data-v="elegir">lo elige cada uno</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Liga: rivales sin entrenador</span><button class="sm' + (o.relleno !== 'no' ? ' on' : '') + '" data-a="optRelleno" data-v="auto">completar a 4, 6 u 8</button><button class="sm' + (o.relleno === 'no' ? ' on' : '') + '" data-a="optRelleno" data-v="no">solo entrenadores</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Reglas propias (Salvador, Killer, Visión de juego)</span><button class="sm' + (o.reglasPropias ? ' on' : '') + '" data-a="optReglas">' + (o.reglasPropias ? 'Activadas' : 'Desactivadas') + '</button></div>' +
+        '<div class="row" style="margin-top:10px"><span class="grow">Narración de los partidos</span><button class="sm' + (narra() ? ' on' : '') + '" data-a="narrar">' + (narra() ? 'Con narración' : 'Sin narración (más rápido)') + '</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Al completar las vueltas…</span><button class="sm' + (o.finVueltas === 'detener' ? ' on' : '') + '" data-a="optFin" data-v="detener">deja de jugar</button><button class="sm' + (o.finVueltas === 'seguir' ? ' on' : '') + '" data-a="optFin" data-v="seguir">sigue hasta el final</button></div></div>';
       h += '<div class="row">' + (!yoP ? '<button class="grow" data-a="jugarAqui">🎮 Jugar también desde este dispositivo</button>' : '') + '<button class="pri grow" data-a="iniciar"' + (E.jugadores.length < 2 ? ' disabled' : '') + '>▶ Empezar partida</button></div>' + (E.jugadores.length < 2 ? '<div class="mut sm c" style="margin-top:6px">Hacen falta al menos 2 entrenadores</div>' : '');
     } else h += '<div class="card-box c mazo-info">' + dorsoHTML() + '<div><div class="b">' + esc((LJ.mazos[E.opciones.mazo] || {}).nombre || '') + '</div><div class="mut sm">Este es el mazo con el que se juega</div></div></div><div class="card-box c espera"><span class="giro" aria-hidden="true"></span> Esperando a que la mesa empiece la partida…</div>';
@@ -258,12 +259,20 @@
     else if (A.tab === 'rivales') cuerpo = vRivales();
     else cuerpo = vRegistro();
     document.body.classList.toggle('mesa-on', A.tab === 'mesa');
-    const nav = '<nav class="tabs" aria-label="Secciones">' + tabs.map((t) => { const k = t[1].indexOf(' '); return '<button class="' + (A.tab === t[0] ? 'on' : '') + '"' + (A.tab === t[0] ? ' aria-current="page"' : '') + ' data-a="tab" data-t="' + t[0] + '"><i aria-hidden="true">' + t[1].slice(0, k) + '</i> <span>' + t[1].slice(k + 1) + '</span>' + (t[0] === 'equipo' && A.P.mano.length ? '<u class="nb" aria-label="' + A.P.mano.length + ' cartas de acción guardadas">' + A.P.mano.length + '</u>' : '') + '</button>'; }).join('') + '</nav>';
+    const nav = '<nav class="tabs" aria-label="Secciones">' + tabs.map((t) => { const k = t[1].indexOf(' '); return '<button class="' + (A.tab === t[0] ? 'on' : '') + '"' + (A.tab === t[0] ? ' aria-current="page"' : '') + ' data-a="tab" data-t="' + t[0] + '"><i aria-hidden="true">' + t[1].slice(0, k) + '</i> <span>' + t[1].slice(k + 1) + '</span>' + (t[0] === 'equipo' && A.P.mano.length ? '<u class="nb" aria-label="' + A.P.mano.length + ' cartas de acción guardadas" title="Cartas de acción guardadas">🃏' + A.P.mano.length + '</u>' : '') + '</button>'; }).join('') + '</nav>';
     return cabecera(nav) + '<main class="v-' + A.tab + '">' + cuerpo + '</main>' + barra();
+  }
+  /* Noticias de la Mesa: sin las líneas de trámite (están en Registro) y con los fichajes y ventas destacados. */
+  const TRAMITE = /^Turno (extra )?de | termina su turno$| puede fichar | recoloca a /; const TRASPASO = / ficha (a|por clausulazo a) |»: ficha a | vende a | abandona a /;
+  function noticias(n) {
+    return A.E.log.filter((l) => !TRAMITE.test(l.tx)).slice(-n).reverse().map((l) => {
+      if (!TRASPASO.test(l.tx)) return '<div>' + esc(l.tx) + '</div>';
+      const p = jugador(l.j); return '<div class="fichaje"' + (p ? ' style="--tc:' + colorDe(p) + '"' : '') + '>' + (/ vende a | abandona a /.test(l.tx) ? '💰 ' : '✍️ ') + esc(l.tx) + '</div>';
+    }).join('');
   }
   function vMesa() {
     const cerrado = !!R.LS.get('lj_marcador_cerrado'); // el bloque de entrenadores se puede contraer para ver más jugadas
-    const E = A.E; const log = (n) => '<div class="card-box mesa-log"><h3>Últimas jugadas</h3><div class="log">' + E.log.slice(-n).reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div>';
+    const E = A.E; const log = (n) => '<div class="card-box mesa-log"><h3>Últimas jugadas</h3><div class="log">' + noticias(n) + '</div></div>';
     const clas = '<div class="card-box"><h3>Clasificación</h3>' + tablaLiga(true) + '</div>';
     if (E.fase === 'jornadas' && E.partido) {
       const q = partesPartido(); /* lo que hay que decidir y lo que se narra, siempre a la vista; el resto, debajo */
@@ -271,16 +280,18 @@
     }
     if (E.fase === 'jornadas' || E.fase === 'final') return '<div class="wrap"><div class="mesa mesa-p"><div>' + panelPartido() + '</div><div>' + clas + log(6) + '</div></div></div>';
     return '<div class="wrap"><div class="mesa"><div>' + anillo(centroTablero(true)) + '</div>' +
-      '<div><div class="card-box plega"><button class="plega-b" data-a="plegarMarcador" aria-expanded="' + !cerrado + '"><span>👥 Entrenadores</span><i aria-hidden="true">' + (cerrado ? '▼' : '▲') + '</i></button>' + (cerrado ? '' : marcador()) + '</div>' + (E.liga ? clas : '') + log(cerrado ? 20 : 8) + '</div></div></div>';
+      '<div><div class="card-box plega"><button class="plega-b" data-a="plegarMarcador" aria-expanded="' + !cerrado + '"><span>👥 Entrenadores</span><i aria-hidden="true">' + (cerrado ? '▼' : '▲') + '</i></button>' + (cerrado ? '' : marcador()) + '</div>' + (E.liga ? clas : '') + log(cerrado ? 24 : 12) + '</div></div></div>';
   }
   function pidoFila() { const E = A.E; const p = yo(); const t = E && E.turno; return !!(p && t && t.j === p.id && t.pendiente && t.pendiente.tipo === 'fila'); }
   /* Dinero disponible, siempre a la vista mientras se recorre el mercado. */
   const saldoHTML = (p) => (p ? '<div class="saldo"><span>Tienes</span> <b>💶 ' + M(p.dinero) + '</b></div>' : '');
+  /* Las dos filas del mercado, una al lado de la otra, para elegir cuál se renueva. ata(c) = atributos del botón de la fila c. */
+  const filasHTML = (ata, plano) => '<div class="mkt fila-pick">' + A.E.mercado.map((col, c) =>
+    '<div class="col"><button class="pri grow" ' + ata(c) + '>🔄 Renovar fila ' + (c + 1) + '</button>' + col.map((id) => '<div>' + cartaHTML(id, { mini: true, plano }) + '</div>').join('') + '</div>').join('') + '</div>';
   function vMercado() {
     const E = A.E; const p = yo(); const posibles = p ? Mo.fichajesPosibles(E, p) : [];
     if (pidoFila()) {
-      return '<div class="wrap">' + saldoHTML(p) + '<div class="aviso">🔄 <b>Cambio de fila</b>: compara las dos filas y toca la que quieres renovar (se sustituyen sus 4 cartas)</div><div class="mkt fila-pick">' + E.mercado.map((col, c) =>
-        '<div class="col"><button class="pri grow" data-a="fila" data-n="' + c + '">🔄 Renovar fila ' + (c + 1) + '</button>' + col.map((id) => '<div>' + cartaHTML(id, { mini: true }) + '</div>').join('') + '</div>').join('') + '</div></div>';
+      return '<div class="wrap">' + saldoHTML(p) + '<div class="aviso">🔄 <b>Cambio de fila</b>: compara las dos filas y toca la que quieres renovar (se sustituyen sus 4 cartas)</div>' + filasHTML((c) => 'data-a="fila" data-n="' + c + '"') + '</div>';
     }
     let info = '';
     if (E.turno && p && E.turno.j === p.id) {
@@ -303,7 +314,7 @@
     const E = A.E; if (!A.P.mano.includes(id)) return '';
     const c = Mo.accion(id); let btn = '';
     if (miTurno() && !E.turno.pendiente) {
-      if (c.k === 'elim_fila') btn = '<div class="buy"><button class="sm" data-a="jugarCarta" data-id="' + esc(id) + '" data-fila="0">Fila 1</button><button class="sm" data-a="jugarCarta" data-id="' + esc(id) + '" data-fila="1">Fila 2</button></div>';
+      if (c.k === 'elim_fila') btn = '<div class="buy"><button class="sm pri" data-a="elegirFila" data-id="' + esc(id) + '">Ver las filas y elegir</button></div>';
       else if (c.k === 'elim_mercado') btn = '<div class="buy"><button class="sm pri" data-a="jugarCarta" data-id="' + esc(id) + '">Jugar</button></div>';
       else if (c.k === 'ficha_descartes') btn = '<div class="buy"><button class="sm pri" data-a="elegirDescarte" data-id="' + esc(id) + '">Elegir del descarte</button></div>';
     }
@@ -348,6 +359,7 @@
     }).join('');
   }
   function textoPaso(pt) {
+    if (pt.paso === 'alineacion') { const f = Mo.pendientesPartido(A.E).map((x) => nombreDe(x.eq)); return '📋 ' + f.join(' y ') + (f.length > 1 ? ' preparan' : ' prepara') + ' la alineación'; }
     if (pt.paso === 'mas90') return "⏱️ Fin del partido: se pueden jugar cartas «GOL +90'»";
     const j = pt.jug; const nom = nombreDe(j.quien); const lin = LJ.liga.NOM_LINEA[j.linea];
     switch (j.paso) {
@@ -355,7 +367,7 @@
       case 'accion': return '🎲 ' + nom + ' tira el dado: acción ' + (j.carta ? 'de ' + Mo.carta(j.carta).name : 'del sistema (' + (j.slot ? 'casilla sin futbolista' : 'sin entrenador') + ')');
       case 'extra': return '🎯 ' + nom + ' tira el dado para ' + ({ pf: 'el penalti', ld: 'el libre directo', co: 'el córner' })[j.tipo];
       case 'portero': return '🧤 ' + nom + ' tira con su portero (' + (j.tipo === 'pc' ? 'penalti en contra' : 'tiro a puerta') + ')';
-      case 'salvador': return '🧤 ' + nom + ' tira el dado: «Salvador»';
+      case 'salvador': return '🧤 ¡Va dentro! ' + nom + ' tira el dado: ¿lo salva in extremis?';
       case 'var': return '📺 ' + nom + ' puede usar el VAR';
       default: return '';
     }
@@ -363,10 +375,11 @@
   /* ---------- retransmisión de radio ---------- */
   const rapido = /[?&]rapido=1/.test(location.search);
   const limpiaVoz = (t) => t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/\s+/g, ' ').trim();
-  const DADO_MS = 3500; // lo que dura el dado rodando + el mensaje del número
-  const pausaRadio = (x) => (rapido ? 0 : Math.max(2500, Math.min(7500, 1800 + x.tx.length * 32)));
+  const narra = () => !A.E || A.E.opciones.narracion !== false; // sin narración: dado breve, sin esperas ni radio
+  const dadoMs = () => (narra() ? 3500 : 1700); // lo que dura el dado rodando + el mensaje del número
+  const pausaRadio = (x) => (rapido || !narra() ? 0 : Math.max(2500, Math.min(7500, 1800 + x.tx.length * 32)));
   function hablar(x) {
-    if (!A.voz || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    if (!A.voz || !narra() || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
     try {
       const u = new SpeechSynthesisUtterance(limpiaVoz(x.tx)); u.lang = 'es-ES';
       const v = (speechSynthesis.getVoices() || []).find((w) => /^es[-_]ES/i.test(w.lang)) || (speechSynthesis.getVoices() || []).find((w) => /^es/i.test(w.lang)); if (v) u.voice = v;
@@ -374,18 +387,32 @@
       speechSynthesis.speak(u);
     } catch (_) { /* sin voz */ }
   }
+  const btnNarrar = () => (A.rol === 'host' ? '<button class="sm" data-a="narrar">' + (narra() ? '⏩ Quitar narración' : '📻 Poner narración') + '</button>' : '');
   function radioHTML() {
+    if (!narra()) return '<div class="card-box mesa-log"><h3>Últimas jugadas</h3><div class="log">' + noticias(6) + '</div><div class="row narrar">' + btnNarrar() + '</div></div>';
     const rd = (A.E.radio || []).slice(-4); if (!rd.length) return '';
     const last = rd[rd.length - 1]; const nuevo = last.n > (A.radioVisto || 0); A.radioVisto = last.n;
     return '<div class="radio-box t-' + esc(last.t) + (nuevo ? ' nuevo' : '') + '"><div class="radio-h"><span class="live">● EN DIRECTO</span><b>📻 LALIGA Radio</b>' + (window.speechSynthesis ? '<button class="sm" data-a="voz" title="Voz del comentarista">' + (A.voz ? '🔊 Voz' : '🔇 Voz') + '</button>' : '') + '</div>' +
       '<div class="radio-now">' + (last.t === 'gol' ? '<div class="gol-big">¡GOOOOL!</div>' : '') + esc(last.tx) + '</div>' +
-      rd.slice(0, -1).reverse().map((x) => '<div class="radio-prev t-' + esc(x.t) + '">' + esc(x.tx) + '</div>').join('') + '</div>';
+      rd.slice(0, -1).reverse().map((x) => '<div class="radio-prev t-' + esc(x.t) + '">' + esc(x.tx) + '</div>').join('') + (A.rol === 'host' ? '<div class="row narrar">' + btnNarrar() + '</div>' : '') + '</div>';
   }
   /* Detalle del paso de un partido: qué futbolista toca con cada número, o qué acción da cada número. */
   function carasHTML(caras) {
     return '<div class="caras">' + caras.map((a, i) => { const d = LJ.mazo.acts[a] || { n: a, t: 'n' }; return '<div class="cara ' + d.t + '"><em>' + (i + 1) + '</em><b>' + (ICO_ACC[a] || '') + '</b><span>' + esc(d.n) + '</span></div>'; }).join('') + '</div>';
   }
+  /* Antes del partido: mi campo con las bajas avisadas; se toca un futbolista para cambiarlo de sitio. */
+  function prepararAlineacion(pt) {
+    const E = A.E; const p = yo(); if (!p || (pt.l !== p.id && pt.v !== p.id)) return '';
+    const san = ((E.liga.sanc || {})[p.id] || []).filter((id) => Mo.cartasDe(p).includes(id)); const hay = (k) => p.pendientes.filter((x) => Mo.accion(x).k === k).length;
+    let av = '';
+    if (san.length) av += '<div class="aviso">⛔ <b>' + san.map((id) => esc(Mo.carta(id).name)).join(', ') + '</b> no puede jugar (expulsión en el partido anterior). Si es titular, entra solo el suplente más caro de su demarcación.</div>';
+    if (hay('tarjeta_roja')) av += '<div class="aviso">🟥 «Tarjeta roja»: tu titular más caro se perderá este partido.</div>';
+    if (hay('baja_forma')) av += '<div class="aviso">🤕 «Baja forma física»: empiezas con ' + hay('baja_forma') + ' gol(es) en contra.</div>';
+    const vac = p.slots.filter((s) => !s.carta).length;
+    return '<div class="prep"><div class="mut sm c" style="margin:6px 0">' + (pt.listos.includes(p.id) ? 'Ya has confirmado; puedes seguir cambiando hasta que confirme el rival.' : 'Toca un futbolista para cambiarlo de casilla o por un suplente.') + (vac ? ' Tienes ' + vac + (vac > 1 ? ' casillas vacías.' : ' casilla vacía.') : '') + '</div>' + av + campo(p) + '</div>';
+  }
   function detallePaso(pt) {
+    if (pt.paso === 'alineacion') return prepararAlineacion(pt);
     const j = pt.jug; if (!j || pt.paso === 'mas90') return '';
     const al = pt.al[j.eq]; const k = LJ.mazo;
     if (j.paso === 'jugador' && al) {
@@ -397,7 +424,7 @@
       const al2 = pt.al[j.quien]; const sl = al2 && al2.find((x) => x.pos === 'POR'); const gk = sl && sl.carta ? Mo.carta(sl.carta) : null;
       const hab = gk && gk.skill ? '<div class="mut sm c">Habilidad: <b>' + esc(gk.skill) + '</b></div>' : '';
       const cab = '<div class="mut sm c" style="margin:8px 0 4px">🧤 Portero de ' + esc(nombreDe(j.quien)) + (gk ? ': ' + esc(gk.name) : ' (sin portero: acciones del sistema)') + '</div>' + (gk ? '<div class="act-mini">' + cartaHTML(sl.carta, { mini: true }) + '</div>' : '') + hab;
-      if (j.paso === 'salvador') return cab + '<div class="mut sm c" style="margin:6px 0">Con ' + (j.salva || []).join(', ') + ' el gol se anula; con cualquier otro número el gol vale.</div>';
+      if (j.paso === 'salvador') return cab + '<div class="mut sm c" style="margin:6px 0">Con ' + (j.salva || []).join(', ') + ' lo salva in extremis; con cualquier otro número es gol.</div>';
       if (j.tipo === 'pc') { const lim = gk && /Experto en penaltis/.test(gk.skill || '') ? 3 : 2; return cab + '<div class="mut sm c" style="margin:6px 0">Penalti: lo para con <b>1' + (lim > 1 ? '–' + lim : '') + '</b>; con ' + (lim + 1) + '–6 es gol.</div>'; }
       return cab + '<div class="mut sm c" style="margin:6px 0 4px">Número del dado → acción del portero</div>' + carasHTML(gk ? gk.acts : LJ.liga.GENERICAS.POR);
     }
@@ -427,10 +454,10 @@
     const cols = [pt.l, pt.v];
     let h = '<div class="c mut">Jornada ' + (L.j + 1) + ' de ' + L.cal.length + ' · ' + (L.j < L.cal.length / 2 ? '1ª' : '2ª') + ' vuelta</div>';
     h += '<div class="mpart-score"><span style="border-bottom:3px solid ' + colorEq(pt.l) + '">' + esc(nombreDe(pt.l)) + '</span><b>' + pt.marcador[pt.l] + '</b><i>–</i><b>' + pt.marcador[pt.v] + '</b><span style="border-bottom:3px solid ' + colorEq(pt.v) + '">' + esc(nombreDe(pt.v)) + '</span></div>';
-    h += '<div class="c mut sm">Jugada ' + Math.min(pt.ronda * 2 + pt.k + 1, 6) + ' de 6 · ' + (pt.jug ? 'línea de ' + LJ.liga.NOM_LINEA[pt.jug.linea] : 'cierre') + '</div>';
+    h += '<div class="c mut sm">' + (pt.paso === 'alineacion' ? 'Antes del partido' : 'Jugada ' + Math.min(pt.ronda * 2 + pt.k + 1, 6) + ' de 6 · ' + (pt.jug ? 'línea de ' + LJ.liga.NOM_LINEA[pt.jug.linea] : 'cierre')) + '</div>';
     const marc = '<div class="marc">' + h + '</div>';
     const paso = '<div class="card-box paso-box"><div class="c b">' + esc(textoPaso(pt)) + '</div>' + detallePaso(pt) + '</div>';
-    h = '<details class="card-box"><summary><b>Alineaciones</b></summary>' + cols.map((id) => pt.al[id] ? '<h3>' + esc(nombreDe(id)) + '</h3>' + campo({ slots: pt.al[id], suplentes: [] }, pt.jug && pt.jug.eq === id ? pt.jug.slot : null) : '<div class="mut" style="margin:6px 0">' + esc(nombreDe(id)) + ': rival sin entrenador (mismos valores en las tres líneas)</div>').join('') + '</details>';
+    h = '<details class="card-box"><summary><b>Alineaciones</b></summary>' + cols.map((id) => pt.al[id] || (pt.paso === 'alineacion' && jugador(id)) ? '<h3>' + esc(nombreDe(id)) + '</h3>' + campo({ slots: pt.al[id] || jugador(id).slots, suplentes: [] }, pt.jug && pt.jug.eq === id ? pt.jug.slot : null) : '<div class="mut" style="margin:6px 0">' + esc(nombreDe(id)) + ': rival sin entrenador (mismos valores en las tres líneas)</div>').join('') + '</details>';
     h += '<div class="card-box"><h3>Jornada ' + (L.j + 1) + '</h3>' + listaJornada(L.j) + '</div>';
     return { marc, paso, radio: radioHTML(), resto: h };
   }
@@ -445,6 +472,7 @@
     const mias = p ? Mo.pendientesPartido(E).filter((x) => x.eq === p.id) : [];
     if (!mias.length) return '<div class="barra"><div class="msg c">' + esc(textoPaso(pt)) + '</div></div>';
     const x = mias[0];
+    if (x.tipo === 'alineacion') return '<div class="barra mi"><div class="msg">📋 <b>' + esc(nombreDe(pt.l)) + ' – ' + esc(nombreDe(pt.v)) + '</b>: ajusta tu alineación antes de empezar</div>' + (msg ? '<button class="grow" data-a="tab" data-t="partido">Ver mi alineación</button>' : '') + '<button class="pri grow" data-a="listo">✅ Alineación lista</button></div>';
     if (x.tipo === 'var') return '<div class="barra mi"><div class="msg">📺 Te han marcado (' + pt.marcador[pt.l] + '-' + pt.marcador[pt.v] + '). ¿Usas la carta VAR para anular el gol?</div><button class="pri grow" data-a="var" data-u="1">📺 Usar VAR</button><button class="grow" data-a="var" data-u="0">No</button></div>';
     if (x.tipo === 'mas90') {
       const cs = (A.P.mano || []).filter((id) => Mo.accion(id).k === 'gol90');
@@ -510,6 +538,12 @@
       '<div class="aviso">' + (guardada ? 'Guardada en <b>Mi equipo</b>. Solo tú la ves.' : espera ? 'Se aplicará en tu próxima jornada. La tienes en <b>Mi equipo</b>.' : (li || 'Carta ya utilizada.')) + '</div>' +
       '<div class="c">Tienes <b>💶 ' + M(p.dinero) + '</b></div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="cerrar">Entendido</button></div></div>';
   }
+  /* Carta «Eliminación de fila»: se ven los futbolistas de las dos filas antes de elegir. */
+  function hojaFilas(idCarta) {
+    if (!A.P.mano.includes(idCarta)) throw new Error('carta ya jugada');
+    return '<div><h3>🔄 ¿Qué fila quieres eliminar?</h3><p class="mut sm">Sus futbolistas van a los descartes y salen 4 nuevos.</p>' + filasHTML((c) => 'data-a="jugarCarta" data-id="' + esc(idCarta) + '" data-fila="' + c + '"', true) +
+      '<div class="row" style="margin-top:10px"><button class="grow" data-a="cerrar">Ahora no</button></div></div>';
+  }
   function hojaDescartes(idCarta) {
     const E = A.E; const p = yo();
     return '<div><h3>♻️ Elige un futbolista de los descartes</h3>' + (E.descartes.length ? '<div class="mkt" style="grid-template-columns:repeat(2,1fr)">' + E.descartes.map((id) => '<div>' + cartaHTML(id, {}) + '<div class="buy"><button class="pri sm" data-a="jugarCarta" data-id="' + esc(idCarta) + '" data-obj="' + esc(id) + '"' + (Mo.carta(id).price > p.dinero ? ' disabled' : '') + '>Fichar ' + M(Mo.carta(id).price) + '</button></div></div>').join('') + '</div>' : vacio('♻️', 'No hay descartes todavía')) + '<div class="row" style="margin-top:10px"><button class="grow" data-a="cerrar">Cerrar</button></div></div>';
@@ -520,7 +554,7 @@
     if (!A.hoja || !A.E) return quitar();
     let h = '';
     try {
-      if (A.hoja.t === 'casilla') h = hojaCasilla(A.hoja.i); else if (A.hoja.t === 'carta') h = hojaCarta(A.hoja.id); else if (A.hoja.t === 'descartes') h = hojaDescartes(A.hoja.id); else if (A.hoja.t === 'robada') h = hojaRobada();
+      if (A.hoja.t === 'casilla') h = hojaCasilla(A.hoja.i); else if (A.hoja.t === 'carta') h = hojaCarta(A.hoja.id); else if (A.hoja.t === 'descartes') h = hojaDescartes(A.hoja.id); else if (A.hoja.t === 'filas') h = hojaFilas(A.hoja.id); else if (A.hoja.t === 'robada') h = hojaRobada();
     } catch (_) { A.hoja = null; return quitar(); }
     const firma = JSON.stringify(A.hoja) + h.replace(/cm\d+/g, ''); if (d && d.firma === firma) return; // sin cambios: no se pierde ni el foco ni el desplazamiento
     const nueva = !d; const clave = nueva ? null : claveFoco();
@@ -528,6 +562,7 @@
     d.firma = firma; const caja = d.firstChild; const y = caja.scrollTop; caja.innerHTML = h; caja.scrollTop = nueva ? 0 : y;
     const t = caja.querySelector('h3, .c-nm'); caja.setAttribute('aria-label', t ? t.textContent : 'Detalle');
     if (nueva || !enfocar(clave)) caja.focus({ preventScroll: true });
+    tamDado();
   }
 
   /* ---------- foco (teclado y mando de la tele) ---------- */
@@ -578,12 +613,17 @@
   });
 
   /* ---------- dado ---------- */
+  /* En grande solo donde se sigue la partida (Tablero, Mesa, Partido); en el resto, o con una ficha abierta, en una esquina. */
+  function tamDado() {
+    const peq = !['tablero', 'mesa', 'partido'].includes(A.tab || (tabsDef()[0] || [])[0]) || !!document.querySelector('.sheet');
+    document.querySelectorAll('.dado-ov').forEach((x) => x.classList.toggle('peq', peq));
+  }
   function mostrarDado(d) {
     try { LJ.audio.sfx('dado'); } catch (_) { /* sin audio */ }
     document.querySelectorAll('.dado-ov').forEach((x) => x.remove()); // nunca dos dados superpuestos
     const ov = document.createElement('div'); ov.className = 'dado-ov';
     ov.innerHTML = '<div class="dd">' + d.valores.map(() => '<div class="d roll">' + dadoHTML(1, 'xl') + '</div>').join('') + '</div><div class="t">' + esc(nombreDe(d.quien)) + ' tira…</div><div class="sig"></div>';
-    $('#capas').appendChild(ov); let n = 0;
+    $('#capas').appendChild(ov); tamDado(); let n = 0;
     const iv = setInterval(() => {
       ov.querySelectorAll('.d').forEach((x) => { x.innerHTML = dadoHTML(1 + Math.floor(Math.random() * 6), 'xl'); });
       if (++n >= 6) {
@@ -591,7 +631,7 @@
         ov.querySelectorAll('.d').forEach((x, i) => { x.classList.remove('roll'); x.classList.add('stop'); x.innerHTML = dadoHTML(d.valores[i], 'xl'); });
         ov.querySelector('.t').textContent = nombreDe(d.quien) + ' saca ' + d.valores.join(d.motivo === 'mover' ? ' + ' : ' y ') + (d.valores.length > 1 && d.motivo === 'mover' ? ' = ' + d.valores.reduce((a, b) => a + b, 0) : '');
         if (d.sig) { const sg = ov.querySelector('.sig'); sg.textContent = d.valores[d.valores.length - 1] + ' → ' + d.sig; sg.classList.add('on'); }
-        setTimeout(() => ov.remove(), d.sig ? 2600 : 1700);
+        setTimeout(() => ov.remove(), d.motivo === 'partido' && !narra() ? 950 : d.sig ? 2600 : 1700);
       }
     }, 120);
   }
@@ -608,7 +648,7 @@
     A.sitio = sitio();
     if (antes === A.sitio) app.querySelectorAll('details').forEach((d) => { const v = abiertos[d.textContent.slice(0, 12)]; if (v != null) { d.open = v; d.tocado = true; } });
     if (clave && !ov) enfocar(clave);
-    medir();
+    medir(); if (A.enSala && A.E) tamDado();
   }
   /* Alturas reales de la cabecera y la barra: el tablero, los avisos y la mesa se ajustan a lo que queda libre. */
   function medir() {
@@ -630,7 +670,7 @@
     let m = $('#mezcla'); if (!A.enSala) { if (m) m.remove(); return; }
     if (!m) { m = document.createElement('div'); m.id = 'mezcla'; $('#capas').appendChild(m); }
     const au = LJ.audio.cfg; const sw = (k, on, ic, tx) => '<button class="mz' + (on ? ' on' : '') + '" data-a="' + k + '"><span>' + ic + ' ' + tx + '</span><b>' + (on ? 'Sí' : 'No') + '</b></button>';
-    m.innerHTML = (A.mezclaAbierta ? '<div class="mz-panel"><div class="mut sm" style="margin-bottom:6px">Sonido</div>' + sw('mus', au.musica, '🎵', 'Música') + sw('fx', au.efectos, '🔊', 'Efectos') + (window.speechSynthesis ? sw('voz', A.voz, '🎙️', 'Voz del comentarista') : '') + '</div>' : '');
+    m.innerHTML = (A.mezclaAbierta ? '<div class="mz-panel"><div class="mut sm" style="margin-bottom:6px">Sonido</div>' + sw('mus', au.musica, '🎵', 'Música') + sw('fx', au.efectos, '🔊', 'Efectos') + (A.rol === 'host' && A.E ? sw('narrar', narra(), '📻', 'Narración de los partidos') : '') + (window.speechSynthesis && narra() ? sw('voz', A.voz, '🎙️', 'Voz del comentarista') : '') + '</div>' : '');
     document.querySelectorAll('[data-a="mezcla"]').forEach((x) => { x.textContent = icoSonido(); x.setAttribute('aria-expanded', String(!!A.mezclaAbierta)); });
   }
   /* Enseña una sola vez cada carta de acción robada, cuando el dado ya se ha parado. */
@@ -650,7 +690,7 @@
     const E = A.E; if (!E) return;
     if (A.dadoVisto < 0) A.dadoVisto = E.dados.seq;
     A.frz = 0;
-    if (E.dados.seq > A.dadoVisto) { A.dadoVisto = E.dados.seq; mostrarDado(E.dados); if (E.dados.motivo === 'partido' && E.fase === 'jornadas' && !rapido) { A.frz = DADO_MS; A.congela = Date.now() + DADO_MS; } }
+    if (E.dados.seq > A.dadoVisto) { A.dadoVisto = E.dados.seq; mostrarDado(E.dados); if (E.dados.motivo === 'partido' && E.fase === 'jornadas' && !rapido) { A.frz = dadoMs(); A.congela = Date.now() + A.frz; } }
     const pos = {}; E.jugadores.forEach((p) => { pos[p.id] = p.casilla; });
     if (A.posAnt && E.fase !== 'lobby') {
       const mov = E.jugadores.filter((p) => A.posAnt[p.id] != null && A.posAnt[p.id] !== p.casilla).pop();
@@ -666,7 +706,7 @@
     const rd = E.radio || []; if (A.radioHablado == null) A.radioHablado = rd.length ? rd[rd.length - 1].n : 0;
     rd.filter((x) => x.n > A.radioHablado).forEach((x) => { A.radioHablado = x.n; setTimeout(() => { hablar(x); try { LJ.audio.sfx({ ini: 'silbato', fin: 'silbato', gol: 'gol', parada: 'parada', roja: 'roja', tiro: 'tiro' }[x.t]); } catch (_) { /* sin audio */ } }, A.frz || 0); A.radioHasta = Math.max(A.radioHasta || 0, Date.now() + (A.frz || 0) + pausaRadio(x)); });
     const mi = !!A.yo && Mo.pendientesPartido(E).some((x) => x.eq === A.yo);
-    if (mi && !A.miTirada) { toast('🎲 ¡Te toca en el partido!'); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); }
+    if (mi && !A.miTirada) { toast(E.partido.paso === 'alineacion' ? '📋 Ajusta tu alineación: empieza tu partido' : '🎲 ¡Te toca en el partido!'); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); }
     A.miTirada = mi;
     if (A.rol !== 'jugador' && 'wakeLock' in navigator && !A.wl && !A.wlProbado) { /* algunos navegadores de tele lo anuncian pero fallan: nunca debe romper la conexión */
       A.wlProbado = true;
@@ -746,6 +786,7 @@
       }
       render();
     },
+    narrar() { A.radioHasta = 0; try { speechSynthesis.cancel(); } catch (_) { /* sin voz */ } enviar({ t: 'opciones', opciones: { narracion: !narra() } }); render(); },
     voz() {
       A.voz = !A.voz; R.LS.set('lj_voz', A.voz);
       if (A.voz) { try { speechSynthesis.cancel(); } catch (_) { /* nada */ } hablar({ tx: 'Radio conectada. Que ruede el balón.', t: 'n' }); }
@@ -779,6 +820,7 @@
     renunciar() { enviar({ t: 'renunciar' }); },
     fila(d) { enviar({ t: 'elegir_fila', fila: +d.n }); },
     jugarCarta(d) { const a = { t: 'jugar_carta', carta: d.id }; if (d.fila != null) a.fila = +d.fila; if (d.obj) a.objetivo = d.obj; const r = enviar(a); if (!r || r.ok) { A.hoja = null; render(); } },
+    elegirFila(d) { A.hoja = { t: 'filas', id: d.id }; renderHoja(); },
     elegirDescarte(d) { A.hoja = { t: 'descartes', id: d.id }; renderHoja(); },
     verCarta(d) { A.hoja = { t: 'carta', id: d.id }; renderHoja(); },
     verCasilla(d) { A.hoja = { t: 'casilla', i: +d.i }; renderHoja(); },

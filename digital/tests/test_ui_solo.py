@@ -51,12 +51,19 @@ with sync_playwright() as p:
     botones = pg.locator('.sheet [data-a=colocar]'); print('opciones de colocación:', botones.count(), botones.first.inner_text())
     destino = botones.first.get_attribute('data-slot'); botones.first.click(); pg.wait_for_timeout(200)
     donde = pg.evaluate("(id) => { const p=LJ.ui.A.E.jugadores.find(x=>x.id===LJ.ui.A.yo); const s=p.slots.find(x=>x.carta===id); return s?s.id:'sup'; }", pos['id'])
-    en_partido = pg.evaluate("(() => { const E=LJ.ui.A.E, y=LJ.ui.A.yo; return !!E.partido && (E.partido.l===y || E.partido.v===y); })()")
+    en_partido = pg.evaluate("(() => { const E=LJ.ui.A.E, y=LJ.ui.A.yo; return !!E.partido && E.partido.paso!=='alineacion' && (E.partido.l===y || E.partido.v===y); })()")
     if en_partido: assert donde != destino, 'durante tu propio partido no se puede recolocar'
     else: assert donde == destino, f'el jugador debe haber ido a {destino}, está en {donde}'
     # Fase 2: la persona juega todos sus partidos desde la barra (dado, VAR, GOL+90); las máquinas, solas
     pg.evaluate("LJ.ui.A.tab=null; LJ.ui.render()")
     t1 = time.time(); acc2 = set()
+    pg.wait_for_function("LJ.ui.A.E.fase==='final' || Mo_mio()".replace('Mo_mio()', "LJ.motor.pendientesPartido(LJ.ui.A.E).some(x=>x.eq===LJ.ui.A.yo)"), timeout=60000)
+    assert pg.evaluate("LJ.ui.A.E.partido.paso") == 'alineacion', 'antes de mi partido puedo ajustar la alineación'
+    pg.wait_for_selector('.prep .campo'); pg.wait_for_timeout(300); pg.screenshot(path=f'{out}/alineacion_1100.png')
+    pg.set_viewport_size({'width': 360, 'height': 740}); pg.wait_for_timeout(200); assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth"); pg.screenshot(path=f'{out}/alineacion_360.png')
+    pg.set_viewport_size({'width': 1100, 'height': 900})
+    pg.locator('.prep .slot.on .carta').first.click(); pg.locator('.sheet [data-a=colocar]').first.click(); pg.wait_for_timeout(150)
+    assert pg.evaluate("LJ.ui.A.E.partido.paso") == 'alineacion' and not pg.locator('.sheet').count()
     while time.time() - t1 < 420 and pg.evaluate("LJ.ui.A.E.fase") != 'final':
         if pg.locator('.sheet .robada').count(): pg.evaluate("LJ.ui.ACC.cerrar()")
         for sel in ('[data-a=dado]', '[data-a=var][data-u="0"]', '[data-a=listo]'):

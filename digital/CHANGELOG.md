@@ -2,6 +2,23 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.15 — Alineación antes del partido, fichajes en las noticias y filas a la vista · 2026-12-23
+
+- **Alineación antes de cada partido**: el partido no arranca hasta que cada entrenador pulsa «Alineación lista». Mientras, ve su campo y sus suplentes, los cambia de sitio tocándolos y recibe aviso de sancionados, «Tarjeta roja» y «Baja forma física». Las máquinas confirman solas.
+- **Salvador, como debe ser**: el portero tira *antes* de cantar gol. Si acierta, lo salva in extremis y el marcador no se mueve; si falla, se canta el gol y ya se puede usar el VAR. Antes se cantaba el gol y luego se anulaba.
+- **Narración opcional**: la mesa puede quitarla o ponerla en las opciones de la sala, en 🎵 o en el propio partido. Sin ella no hay esperas de radio, el dado es más breve y se ven las últimas jugadas en su lugar.
+- **Últimas jugadas de la Mesa**: los fichajes, clausulazos y ventas salen destacados con el color de cada entrenador. Las líneas de trámite (de quién es el turno, fin de turno, permiso para fichar) solo quedan en Registro, y se ven 12 jugadas (24 con los entrenadores contraídos).
+- **Eliminación de fila**: antes de jugar la carta se ven los futbolistas de las dos filas, una al lado de la otra.
+- **Mi equipo**: el número de la pestaña lleva ahora el dibujo de una carta (🃏1), porque cuenta las cartas de acción guardadas.
+- **Dado discreto**: en Tablero, Mesa y Partido se ve en grande; en Mercado, Mi equipo, Rivales, Liga y Registro, o con una ficha abierta, sale pequeño en una esquina y deja ver y tocar la pantalla.
+- La caché de la app pasa a `lj-v14`.
+
+### Comprobaciones anti-regresión (añadidas)
+34. `tests/test_carta_accion.py`: la carta de fila enseña los 8 futbolistas y renueva la fila elegida; el fichaje sale destacado en la Mesa y sin líneas de trámite; el dado es grande en Tablero y pequeño en el resto.
+35. `tests/test_engine.js`: paso `alineacion` (se recoloca antes, no durante; no se tira hasta que confirman los dos). `tests/test_ui_solo.py` lo recorre en pantalla. Salvador no toca el marcador hasta fallar; `narracion` se cambia a mitad de partida y el resto de opciones no.
+36. `tests/test_partido.py`: a velocidad real, alineación previa, Salvador antes del gol y tiempos con y sin narración.
+37. `grep` en `ui.js`: `prepararAlineacion`, `filasHTML`, `hojaFilas`, `noticias`, `tamDado`; `narra`, `btnNarrar`; `saque`, `salvadorDe`, `cantarGol` en `engine.js`.
+
 ## v0.14 — Dinero siempre visible en el mercado y cartas de acción a la vista · 2026-12-23
 
 - **Mesa: bloque de entrenadores contraíble** (dinero, vuelta y plantilla). Al contraerlo suben las últimas jugadas y se ven hasta 20 en lugar de 8. El dispositivo recuerda la elección.

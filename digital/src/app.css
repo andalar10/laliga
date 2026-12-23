@@ -250,8 +250,15 @@ main{flex:1 0 auto;min-width:0}
 .dado-ov{position:fixed;inset:0;z-index:60;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none;animation:fi .15s}
 .dado-ov .dd{display:flex;gap:18px}.dado-ov .d.roll{animation:rot .25s linear infinite}
 .dado-ov .t{font-size:var(--fs-xl);font-weight:800;text-align:center;padding:0 12px}
+/* dado discreto: esquina inferior derecha (arriba si hay una ficha abierta), sin tapar ni bloquear la pantalla */
+.dado-ov.peq{inset:auto calc(12px + var(--safe-x,0px)) calc(var(--barh,0px) + var(--navh,0px) + var(--safe-y) + env(safe-area-inset-bottom) + 12px) auto;flex-direction:row;flex-wrap:wrap;gap:2px 8px;max-width:min(15rem,62vw);padding:8px 10px;background:#10131ff2;border:1px solid #fff6;border-radius:var(--r-m);box-shadow:0 6px 18px #000a}
+#capas:has(.sheet) .dado-ov.peq{top:calc(var(--safe-y) + 12px);bottom:auto}
+.dado-ov.peq .dd{gap:6px}.dado-ov.peq .die.xl{width:2.4rem;height:2.4rem;box-shadow:inset 0 -.1em 0 #0002}
+.dado-ov.peq .t{flex:1 1 5rem;min-width:0;padding:0;font-size:var(--fs-s);text-align:left;overflow-wrap:anywhere}
+.dado-ov.peq .sig{display:none;font-size:var(--fs-s);padding:0;min-height:0;text-align:left;flex:1 1 100%}.dado-ov.peq .sig.on{display:block}
 @keyframes rot{to{transform:rotate(360deg) scale(.9)}}@keyframes fi{from{opacity:0}}
-.log{max-height:60vh;overflow:auto;display:flex;flex-direction:column}.v-registro .log{max-height:none}.log div{padding:.4em .2em;border-bottom:1px solid var(--line)}
+.log{max-height:60vh;overflow:auto;display:flex;flex-direction:column}.v-registro .log{max-height:none}.log .fichaje{font-weight:700;border-left:4px solid var(--tc,var(--acc));padding-left:.6em;background:var(--sel)}.log div{padding:.4em .2em;border-bottom:1px solid var(--line)}
+.narrar{justify-content:flex-end;margin-top:var(--sp-2)}
 .plega{padding-top:var(--sp-1);padding-bottom:var(--sp-1)}.plega-b{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:0;font-weight:700;text-align:left}.plega-b i{font-style:normal;color:var(--mut)}
 .score{width:100%;border-collapse:collapse}.score td,.score th{padding:.4em;text-align:left;border-bottom:1px solid var(--line)}.score tr.turno td{background:var(--sel)}
 .legend{font-size:var(--fs-s);color:var(--mut)}

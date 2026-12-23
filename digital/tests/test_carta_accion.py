@@ -30,14 +30,18 @@ with sync_playwright() as p:
         assert not pg.query_selector('.sheet'), 'se enseña una sola vez'
         pg.click('.barra [data-a=verRobada]'); pg.wait_for_selector('.sheet .robada'); pg.click('.sheet [data-a=cerrar]')
     # Jugarla desde la propia ventana
-    pg.evaluate(PREP, 'elim_fila'); pg.click('.barra [data-a=tirar]'); pg.click('.sheet .robada [data-a=jugarCarta][data-fila="0"]')
+    pg.evaluate(PREP, 'elim_fila'); pg.click('.barra [data-a=tirar]'); pg.click('.sheet .robada [data-a=elegirFila]')
+    antes = pg.evaluate("LJ.ui.A.E.mercado"); vis = pg.inner_text('.sheet .fila-pick').lower()
+    assert pg.locator('.sheet .fila-pick .carta').count() == 8 and all(pg.evaluate("i=>{const c=LJ.motor.carta(i);return (c.shirt||c.name).toLowerCase()}", i) in vis for f in antes for i in f)
+    pg.wait_for_selector('.dado-ov', state='detached'); pg.screenshot(path=f'{out}/elegir_fila.png')
+    pg.click('.sheet [data-a=jugarCarta][data-fila="1"]'); desp = pg.evaluate("LJ.ui.A.E.mercado"); assert desp[0] == antes[0] and not set(desp[1]) & set(antes[1])
     assert pg.evaluate('LJ.ui.A.P.mano.length') == 0 and not pg.query_selector('.sheet')
     # Mesa compartida con otra persona: no se abre sola
     pg.evaluate("LJ.ui.A.host.e.jugadores.find(x=>x.bot).bot=false"); pg.evaluate(PREP, 'var'); pg.evaluate("LJ.ui.ACC.tab({t:'mesa'})")
     pg.click('.barra [data-a=tirar]'); pg.wait_for_timeout(300); assert not pg.query_selector('.sheet'), 'secreta en la Mesa'
     pg.wait_for_selector('.barra [data-a=verRobada]')
     # Aviso en Mi equipo
-    assert pg.inner_text('.tabs .nb') == '1'; pg.evaluate("LJ.ui.ACC.tab({t:'equipo'})"); pg.click('[data-a=irCartas]')
+    assert pg.inner_text('.tabs .nb') == '🃏1'; pg.evaluate("LJ.ui.ACC.tab({t:'equipo'})"); pg.click('[data-a=irCartas]')
     assert pg.evaluate("(()=>{const r=document.querySelector('#mis-cartas').getBoundingClientRect();return r.top<innerHeight&&r.bottom>0})()")
     # Dinero en el mercado
     pg.evaluate("""()=>{const A=LJ.ui.A,e=A.host.e,p=e.jugadores.find(x=>x.id===A.yo);p.dinero=9.5;e.turno.permiso={pos:null,restantes:1,mitad:false};A.host.publicar();LJ.ui.ACC.tab({t:'mercado'})}""")
@@ -50,6 +54,9 @@ with sync_playwright() as p:
             assert r[0] and r[1] and r[2] <= 0, (w, y, r)
             pg.screenshot(path=f'{out}/mercado_{w}_{y}.png')
     assert '9,5M' in pg.inner_text('.saldo') and pg.query_selector('.queda')
+    # Noticias: el fichaje se ve destacado en la Mesa, sin líneas de trámite
+    pg.evaluate("LJ.ui.ACC.tab({t:'mercado'})"); pg.click('.ok [data-a=fichar]'); pg.evaluate("LJ.ui.ACC.tab({t:'mesa'})")
+    assert ' ficha a ' in pg.inner_text('.mesa-log .fichaje >> nth=0') and 'puede fichar' not in pg.inner_text('.mesa-log')
     # Mesa: contraer el bloque de entrenadores
     for w, h in ((360, 740), (1440, 900)):
         pg.set_viewport_size({'width': w, 'height': h}); pg.evaluate("LJ.ui.ACC.tab({t:'mesa'})")
@@ -58,6 +65,16 @@ with sync_playwright() as p:
         pg.evaluate('LJ.ui.A.host.publicar()'); assert not pg.query_selector('.plega .score'), 'sigue contraído tras una jugada'
         pg.screenshot(path=f'{out}/mesa_{w}.png', full_page=True)
         pg.click('[data-a=plegarMarcador]'); assert pg.query_selector('.plega .score')
+    # Dado: grande en Tablero y Mesa; pequeño, en una esquina, en el resto
+    DADO = "(()=>{const A=LJ.ui.A,e=A.host.e;e.dados={seq:e.dados.seq+1,valores:[4],quien:e.jugadores[1].id,motivo:'mover'};A.host.publicar();const r=document.querySelector('.dado-ov').getBoundingClientRect();return r.width*r.height/(innerWidth*innerHeight)})()"
+    pg.evaluate("LJ.ui.ACC.cerrar()")
+    for w, h in ((360, 740), (820, 1180), (1440, 900), (1920, 1080)):
+        pg.set_viewport_size({'width': w, 'height': h})
+        for t in ('tablero', 'mesa', 'mercado', 'equipo', 'rivales', 'registro'):
+            pg.evaluate("t=>LJ.ui.ACC.tab({t})", t); s = pg.evaluate(DADO); assert (s > .9) if t in ('tablero', 'mesa') else (s < .1), (w, t, s)
+            r = pg.evaluate("(()=>{const r=document.querySelector('.dado-ov').getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"); assert r, (w, t)
+            if t in ('equipo', 'registro'): pg.wait_for_timeout(900); pg.screenshot(path=f'{out}/dado_{t}_{w}.png')
+        pg.evaluate("LJ.ui.ACC.tab({t:'tablero'})"); assert not pg.query_selector('.dado-ov.peq'), 'al volver al tablero crece'
     b.close()
 assert not errores, errores
 print('OK carta de acción y dinero en el mercado')

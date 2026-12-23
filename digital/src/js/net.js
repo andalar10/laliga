@@ -102,7 +102,7 @@
       const e = this.e; if (!LJ.bots.decidir(e)) return; // ¿le toca a una máquina o a un rival sin entrenador?
       const esc = /[?&]rapido=1/.test(location.search) ? 0.02 : 1;
       let espJ = null;
-      if (e.fase === 'jornadas') { const rd = e.radio || []; const lr = rd[rd.length - 1]; if (lr && lr.n !== this.radioVista) { this.radioVista = lr.n; espJ = Math.max(3200, Math.min(8000, 2300 + lr.tx.length * 30)); } else espJ = 1500; espJ = Math.max(espJ, 3700); }
+      if (e.fase === 'jornadas') { const rd = e.radio || []; const lr = rd[rd.length - 1]; if (lr && lr.n !== this.radioVista) { this.radioVista = lr.n; espJ = Math.max(3200, Math.min(8000, 2300 + lr.tx.length * 30)); } else espJ = 1500; espJ = Math.max(espJ, 3700); if (e.opciones.narracion === false) espJ = 1900; }
       const demoRapida = e.demo && (e.fase === 'fichajes' || e.fase === 'extra') && !(this.e.turno && this.e.turno.j !== e.demo && false);
       const espera = espJ != null ? espJ * esc : demoRapida ? 40 : (this.ultAcc === 'tirar' || this.ultAcc === 'dado' ? 2800 : this.ultAcc === 'terminar' ? 1400 : 1000) * esc;
       this.timerBot = setTimeout(() => {
