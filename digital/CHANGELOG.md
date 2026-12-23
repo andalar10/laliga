@@ -2,6 +2,19 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.14 — Dinero siempre visible en el mercado y cartas de acción a la vista · 2026-12-23
+
+- **Mesa: bloque de entrenadores contraíble** (dinero, vuelta y plantilla). Al contraerlo suben las últimas jugadas y se ven hasta 20 en lugar de 8. El dispositivo recuerda la elección.
+- **Dinero en el mercado**: «Tienes X M» queda fijo arriba mientras se recorren las cartas. Bajo cada botón «Fichar» se lee cuánto te quedaría o cuánto te falta. En la cabecera, un nombre largo ya no tapa el dinero.
+- **Carta de acción robada**: al pararse el dado se abre en grande, con su efecto, lo que ha provocado y dónde queda. Se puede jugar desde ahí si procede, y volver a verla con «🃏 Ver carta» hasta terminar el turno.
+- **Sigue siendo secreta**: solo la recibe quien la roba. Si juegas desde la pestaña Mesa con más personas, no se abre sola.
+- **Mi equipo** muestra en su pestaña cuántas cartas de acción tienes guardadas, y un botón que lleva hasta ellas.
+- La caché de la app pasa a `lj-v13`.
+
+### Comprobaciones anti-regresión (añadidas)
+32. `tests/test_carta_accion.py`: cada tipo de carta se enseña una vez, no viaja en el estado público, no se abre sola en la Mesa compartida, y el dinero sigue visible al bajar por el mercado en móvil; el bloque de entrenadores de la Mesa se contrae, se recuerda y se vuelve a abrir.
+33. `grep` en `ui.js`: `saldoHTML`, `usoAccion`, `hojaRobada`, `avisarRobada`, `plegarMarcador`; `robada` en `engine.js`.
+
 ## v0.13 — Seguridad de las salas y del editor · 2026-12-22
 
 - **Salas protegidas**: nadie puede hacerse pasar por la mesa ni por otro entrenador, mover a las máquinas, repetir una jugada ajena ni leer las cartas de acción de otro, aunque conozca el código.

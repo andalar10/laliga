@@ -41,6 +41,7 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{out}/10_solo_fin.png')
     E = pg.evaluate("LJ.ui.A.E.jugadores.map(p=>[p.nombre,p.vueltas,p.slots.filter(s=>s.carta).length,p.dinero])"); print(E)
     assert all(x[1] >= 3 for x in E), 'todos completan las vueltas'
+    pg.evaluate("LJ.ui.ACC.cerrar()")  # puede quedar abierta la última carta de acción robada
     # Recolocar: abrir la hoja de un titular y mover a otra casilla de su demarcación (fuera de turno)
     pos = pg.evaluate("""() => { const A=LJ.ui.A, p=A.E.jugadores.find(x=>x.id===A.yo);
       for (const pp of ['MED','DEF','DEL']) { const ss=p.slots.filter(s=>s.pos===pp&&s.carta); const all=p.slots.filter(s=>s.pos===pp); if(ss.length&&all.length>1) return {id:ss[0].carta,pos:pp,slot:ss[0].id}; } return null; }""")
@@ -57,6 +58,7 @@ with sync_playwright() as p:
     pg.evaluate("LJ.ui.A.tab=null; LJ.ui.render()")
     t1 = time.time(); acc2 = set()
     while time.time() - t1 < 420 and pg.evaluate("LJ.ui.A.E.fase") != 'final':
+        if pg.locator('.sheet .robada').count(): pg.evaluate("LJ.ui.ACC.cerrar()")
         for sel in ('[data-a=dado]', '[data-a=var][data-u="0"]', '[data-a=listo]'):
             if pg.locator('.barra ' + sel).count():
                 pg.locator('.barra ' + sel).first.click(); acc2.add(sel); break

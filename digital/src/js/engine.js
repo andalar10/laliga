@@ -167,7 +167,7 @@
   function robarAccion(e, p, rng) {
     if (!e.accionMazo.length) e.accionMazo = barajar(e.accionDescartes.splice(0), rng);
     if (!e.accionMazo.length) { log(e, 'No quedan cartas de acción'); return; }
-    const id = e.accionMazo.pop(); const c = accion(id);
+    const id = e.accionMazo.pop(); const c = accion(id); const n0 = e.logN;
     const secreta = !['contrato', 'sancion7', 'sancion4', 'ingreso7', 'ingreso4'].includes(c.k); // las que se guardan son secretas: solo las ve quien las roba
     log(e, p.nombre + ' roba ' + (secreta ? 'una carta de acción' : '«' + c.nombre + '»'), p.id);
     switch (c.k) {
@@ -179,6 +179,7 @@
       case 'ingreso4': p.dinero += 4; log(e, p.nombre + ' cobra 4M', p.id); descartarAccion(e, id); break;
       default: p.mano.push(id); // elim_fila, elim_mercado, ficha_descartes, gol90, var: se guardan (privadas)
     }
+    p.robada = { n: e.logN, id, tx: e.log.filter((l) => l.n > n0 + 1).map((l) => l.tx) }; // privada: su dueño la ve en grande con lo que ha provocado
   }
 
   /* ---------- clausulazo ---------- */
@@ -239,7 +240,7 @@
     const total = vals.reduce((a, b) => a + b, 0);
     e.dados = { seq: e.dados.seq + 1, valores: vals, quien: p.id, motivo: 'mover' };
     const N = TB().N; const bruto = p.casilla + total; const pasadas = Math.floor(bruto / N); const hasta = bruto % N;
-    p.casilla = hasta;
+    p.casilla = hasta; delete p.robada;
     for (let k = 1; k <= pasadas; k++) {
       p.vueltas++; const exacto = k === pasadas && hasta === 0; const cobro = exacto ? 9 : 6; p.dinero += cobro;
       log(e, p.nombre + (exacto ? ' cae justo en SALIDA' : ' pasa por SALIDA') + ' (vuelta ' + p.vueltas + ') y cobra ' + M(cobro), p.id);
@@ -719,10 +720,10 @@
     const v = JSON.parse(JSON.stringify(e));
     v.pilasN = e.pilas.map((p) => p.length); delete v.pilas;
     v.accionMazoN = e.accionMazo.length; delete v.accionMazo;
-    v.jugadores.forEach((p) => { p.manoN = p.mano.length; delete p.mano; });
+    v.jugadores.forEach((p) => { p.manoN = p.mano.length; delete p.mano; delete p.robada; });
     return v;
   }
-  function vistaPrivada(e, id) { const p = jug(e, id); return { mano: p ? p.mano.slice() : [] }; }
+  function vistaPrivada(e, id) { const p = jug(e, id); const v = { mano: p ? p.mano.slice() : [] }; if (p && p.robada) v.robada = p.robada; return v; }
   function resumen(e) {
     return e.jugadores.map((p) => ({ id: p.id, nombre: p.nombre, color: p.color, formacion: p.formacion, n: cartasDe(p).length, valor: cartasDe(p).reduce((s, id) => s + carta(id).price, 0), dinero: p.dinero, vueltas: p.vueltas }));
   }

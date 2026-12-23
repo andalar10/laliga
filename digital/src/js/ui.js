@@ -221,7 +221,7 @@
   function cabecera(tabs) {
     const E = A.E; const p = yo(); const t = E.turno; const tp = t ? jugador(t.j) : null;
     const col = tp ? colorDe(tp) : '#444';
-    return '<div class="top" style="--tc:' + col + '"><img class="top-logo" src="icon-192.png" alt="LALIGA DE DANI"><div class="tit"><b>' + (p ? esc(p.nombre) + ' · ' + M(p.dinero) : 'Sala ' + esc(E.codigo)) + '</b><span class="mut sm">' +
+    return '<div class="top" style="--tc:' + col + '"><img class="top-logo" src="icon-192.png" alt="LALIGA DE DANI"><div class="tit"><b>' + (p ? '<span class="nm">' + esc(p.nombre) + '</span><span class="din">💶 ' + M(p.dinero) + '</span>' : 'Sala ' + esc(E.codigo)) + '</b><span class="mut sm">' +
       (E.fase === 'fichajes' ? (tp ? 'Turno de ' + esc(tp.nombre) : '') : E.fase === 'extra' ? (tp ? 'Fichajes extra · turno de ' + esc(tp.nombre) : '') : E.fase === 'jornadas' ? 'Jornada ' + (E.liga.j + 1) + ' de ' + E.liga.cal.length : E.fase === 'final' ? 'Liga terminada' : '') +
       (p ? ' · vuelta ' + Math.min(p.vueltas, E.opciones.vueltas) + '/' + E.opciones.vueltas + ' · ' + ET(p.formacion) : '') + '</span></div>' +
       (!A.vivo ? '<span class="pill" style="color:var(--bad)">sin conexión con la mesa</span>' : '') +
@@ -258,10 +258,11 @@
     else if (A.tab === 'rivales') cuerpo = vRivales();
     else cuerpo = vRegistro();
     document.body.classList.toggle('mesa-on', A.tab === 'mesa');
-    const nav = '<nav class="tabs" aria-label="Secciones">' + tabs.map((t) => { const k = t[1].indexOf(' '); return '<button class="' + (A.tab === t[0] ? 'on' : '') + '"' + (A.tab === t[0] ? ' aria-current="page"' : '') + ' data-a="tab" data-t="' + t[0] + '"><i aria-hidden="true">' + t[1].slice(0, k) + '</i> <span>' + t[1].slice(k + 1) + '</span></button>'; }).join('') + '</nav>';
+    const nav = '<nav class="tabs" aria-label="Secciones">' + tabs.map((t) => { const k = t[1].indexOf(' '); return '<button class="' + (A.tab === t[0] ? 'on' : '') + '"' + (A.tab === t[0] ? ' aria-current="page"' : '') + ' data-a="tab" data-t="' + t[0] + '"><i aria-hidden="true">' + t[1].slice(0, k) + '</i> <span>' + t[1].slice(k + 1) + '</span>' + (t[0] === 'equipo' && A.P.mano.length ? '<u class="nb" aria-label="' + A.P.mano.length + ' cartas de acción guardadas">' + A.P.mano.length + '</u>' : '') + '</button>'; }).join('') + '</nav>';
     return cabecera(nav) + '<main class="v-' + A.tab + '">' + cuerpo + '</main>' + barra();
   }
   function vMesa() {
+    const cerrado = !!R.LS.get('lj_marcador_cerrado'); // el bloque de entrenadores se puede contraer para ver más jugadas
     const E = A.E; const log = (n) => '<div class="card-box mesa-log"><h3>Últimas jugadas</h3><div class="log">' + E.log.slice(-n).reverse().map((l) => '<div>' + esc(l.tx) + '</div>').join('') + '</div></div>';
     const clas = '<div class="card-box"><h3>Clasificación</h3>' + tablaLiga(true) + '</div>';
     if (E.fase === 'jornadas' && E.partido) {
@@ -270,13 +271,15 @@
     }
     if (E.fase === 'jornadas' || E.fase === 'final') return '<div class="wrap"><div class="mesa mesa-p"><div>' + panelPartido() + '</div><div>' + clas + log(6) + '</div></div></div>';
     return '<div class="wrap"><div class="mesa"><div>' + anillo(centroTablero(true)) + '</div>' +
-      '<div><div class="card-box">' + marcador() + '</div>' + (E.liga ? clas : '') + log(8) + '</div></div></div>';
+      '<div><div class="card-box plega"><button class="plega-b" data-a="plegarMarcador" aria-expanded="' + !cerrado + '"><span>👥 Entrenadores</span><i aria-hidden="true">' + (cerrado ? '▼' : '▲') + '</i></button>' + (cerrado ? '' : marcador()) + '</div>' + (E.liga ? clas : '') + log(cerrado ? 20 : 8) + '</div></div></div>';
   }
   function pidoFila() { const E = A.E; const p = yo(); const t = E && E.turno; return !!(p && t && t.j === p.id && t.pendiente && t.pendiente.tipo === 'fila'); }
+  /* Dinero disponible, siempre a la vista mientras se recorre el mercado. */
+  const saldoHTML = (p) => (p ? '<div class="saldo"><span>Tienes</span> <b>💶 ' + M(p.dinero) + '</b></div>' : '');
   function vMercado() {
     const E = A.E; const p = yo(); const posibles = p ? Mo.fichajesPosibles(E, p) : [];
     if (pidoFila()) {
-      return '<div class="wrap"><div class="aviso">🔄 <b>Cambio de fila</b>: compara las dos filas y toca la que quieres renovar (se sustituyen sus 4 cartas)</div><div class="mkt fila-pick">' + E.mercado.map((col, c) =>
+      return '<div class="wrap">' + saldoHTML(p) + '<div class="aviso">🔄 <b>Cambio de fila</b>: compara las dos filas y toca la que quieres renovar (se sustituyen sus 4 cartas)</div><div class="mkt fila-pick">' + E.mercado.map((col, c) =>
         '<div class="col"><button class="pri grow" data-a="fila" data-n="' + c + '">🔄 Renovar fila ' + (c + 1) + '</button>' + col.map((id) => '<div>' + cartaHTML(id, { mini: true }) + '</div>').join('') + '</div>').join('') + '</div></div>';
     }
     let info = '';
@@ -284,9 +287,9 @@
       const pm = E.turno.permiso; const bloq = Mo.puedeFicharAhora(E, p);
       info = bloq ? '<div class="aviso">' + esc(bloq) + '</div>' : pm && pm.restantes > 0 ? '<div class="aviso">Puedes fichar ' + (pm.restantes >= 99 ? 'los que quieras' : pm.restantes) + ' ' + (pm.pos ? TB.POSNP[pm.pos] : 'futbolista(s) de cualquier demarcación') + (pm.mitad ? ' a mitad de precio' : '') + '</div>' : '<div class="mut sm">' + (E.turno.paso === 'tirar' ? 'Tira el dado para ver dónde caes' : 'Esta casilla no permite fichar') + '</div>';
     }
-    return '<div class="wrap">' + info + '<div class="mercado">' + E.mercado.map((col, c) => '<section><h3>Fila ' + (c + 1) + ' <small class="mut">quedan ' + E.pilasN[c] + ' en la pila</small></h3><div class="cartas">' + col.map((id) => {
+    return '<div class="wrap">' + saldoHTML(p) + info + '<div class="mercado">' + E.mercado.map((col, c) => '<section><h3>Fila ' + (c + 1) + ' <small class="mut">quedan ' + E.pilasN[c] + ' en la pila</small></h3><div class="cartas">' + col.map((id) => {
       const ok = posibles.includes(id); const precio = p && E.turno && E.turno.permiso ? Mo.precioFichaje(E, p, id) : Mo.carta(id).price;
-      return '<div class="' + (ok ? 'ok' : '') + '">' + cartaHTML(id, { precio, fila: !mqAncha.matches }) + (p && miTurno() && E.turno.permiso ? '<div class="buy"><button class="pri sm" data-a="fichar" data-id="' + esc(id) + '"' + (ok ? '' : ' disabled') + '>Fichar ' + M(precio) + '</button></div>' : '') + '</div>';
+      return '<div class="' + (ok ? 'ok' : '') + '">' + cartaHTML(id, { precio, fila: !mqAncha.matches }) + (p && miTurno() && E.turno.permiso ? '<div class="buy"><button class="pri sm" data-a="fichar" data-id="' + esc(id) + '"' + (ok ? '' : ' disabled') + '>Fichar ' + M(precio) + '</button></div>' + (ok || precio > p.dinero ? '<div class="queda sm' + (ok ? '' : ' no') + '">' + (ok ? 'Te quedarían ' + M(p.dinero - precio) : 'Te faltan ' + M(precio - p.dinero)) + '</div>' : '') : '') + '</div>';
     }).join('') + '</div></section>').join('') + '</div><div class="mut sm c" style="margin-top:10px">Descartes: ' + E.descartes.length + ' cartas</div></div>';
   }
   function campo(p, sel) {
@@ -295,20 +298,25 @@
       return '<div class="linea" style="--n:' + Math.max(3, ss.length) + ';--k:' + ss.length + '">' + ss.map((s) => s.carta ? '<div class="slot on' + (s.cap ? ' cap' : '') + (s.id === sel ? ' now' : '') + '">' + cartaHTML(s.carta, { med: true }) + '</div>' : '<div class="slot' + (s.cap ? ' cap' : '') + (s.id === sel ? ' now' : '') + '"><b>' + pos + '</b><span class="nums">🎲 ' + s.nums.join('·') + '</span></div>').join('') + '</div>';
     }).join('') + '</div>' + (p.suplentes.length ? '<div class="mut sm" style="margin:8px 0 4px">Suplentes</div><div class="mkt s3" style="grid-template-columns:repeat(4,1fr)">' + p.suplentes.map((id) => cartaHTML(id, { med: true })).join('') + '</div>' : '');
   }
+  /* Botones (o aviso) para usar una carta de acción que tengo guardada. */
+  function usoAccion(id) {
+    const E = A.E; if (!A.P.mano.includes(id)) return '';
+    const c = Mo.accion(id); let btn = '';
+    if (miTurno() && !E.turno.pendiente) {
+      if (c.k === 'elim_fila') btn = '<div class="buy"><button class="sm" data-a="jugarCarta" data-id="' + esc(id) + '" data-fila="0">Fila 1</button><button class="sm" data-a="jugarCarta" data-id="' + esc(id) + '" data-fila="1">Fila 2</button></div>';
+      else if (c.k === 'elim_mercado') btn = '<div class="buy"><button class="sm pri" data-a="jugarCarta" data-id="' + esc(id) + '">Jugar</button></div>';
+      else if (c.k === 'ficha_descartes') btn = '<div class="buy"><button class="sm pri" data-a="elegirDescarte" data-id="' + esc(id) + '">Elegir del descarte</button></div>';
+    }
+    if (c.k === 'gol90' || c.k === 'var') btn = '<div class="mut sm" style="padding:0 8px 8px">' + (c.k === 'var' ? 'Se te ofrecerá al encajar un gol que se pueda anular' : 'Se juega al terminar un partido') + '</div>';
+    return btn;
+  }
   function vEquipo() {
     const E = A.E; const p = yo(); if (!p) return '<div class="wrap">No juegas en esta partida</div>';
-    let h = '<div class="wrap"><div class="row"><span class="pill">Sistema <b>' + ET(p.formacion) + '</b></span><span class="pill">💶 ' + M(p.dinero) + '</span><span class="pill">Valor ' + M(Mo.cartasDe(p).reduce((s, id) => s + Mo.carta(id).price, 0)) + '</span></div>';
+    let h = '<div class="wrap"><div class="row"><span class="pill">Sistema <b>' + ET(p.formacion) + '</b></span><span class="pill">💶 ' + M(p.dinero) + '</span><span class="pill">Valor ' + M(Mo.cartasDe(p).reduce((s, id) => s + Mo.carta(id).price, 0)) + '</span>' + (A.P.mano.length ? '<button class="sm" data-a="irCartas">🃏 Mis cartas de acción (' + A.P.mano.length + ')</button>' : '') + '</div>';
     h += '<div class="eq-g"><div>' + campo(p) + '<div class="legend" style="margin-top:6px"><span>🎲 números del dado que activan esa casilla · C = capitán (protegido del clausulazo)</span></div></div>';
-    h += '<div><div class="card-box"><h3>🃏 Mis cartas de acción <span class="pill">solo tú las ves</span></h3>';
+    h += '<div><div class="card-box" id="mis-cartas"><h3>🃏 Mis cartas de acción <span class="pill">solo tú las ves</span></h3>';
     h += A.P.mano.length ? '<div class="mkt" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">' + A.P.mano.map((id) => {
-      const c = Mo.accion(id); let btn = '';
-      if (miTurno() && !E.turno.pendiente) {
-        if (c.k === 'elim_fila') btn = '<div class="buy"><button class="sm" data-a="jugarCarta" data-id="' + esc(id) + '" data-fila="0">Fila 1</button><button class="sm" data-a="jugarCarta" data-id="' + esc(id) + '" data-fila="1">Fila 2</button></div>';
-        else if (c.k === 'elim_mercado') btn = '<div class="buy"><button class="sm pri" data-a="jugarCarta" data-id="' + esc(id) + '">Jugar</button></div>';
-        else if (c.k === 'ficha_descartes') btn = '<div class="buy"><button class="sm pri" data-a="elegirDescarte" data-id="' + esc(id) + '">Elegir del descarte</button></div>';
-      }
-      if (c.k === 'gol90' || c.k === 'var') btn = '<div class="mut sm" style="padding:0 8px 8px">' + (c.k === 'var' ? 'Se te ofrecerá al encajar un gol que se pueda anular' : 'Se juega al terminar un partido') + '</div>';
-      return '<div>' + accionHTML(id, btn) + '</div>';
+      return '<div>' + accionHTML(id, usoAccion(id)) + '</div>';
     }).join('') + '</div>' : vacio('🃏', 'No tienes cartas guardadas', 'Las consigues al caer en una casilla de acción');
     h += '</div>';
     if (p.pendientes.length) h += '<div class="card-box"><h3>Para la próxima jornada</h3><div class="mkt" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">' + p.pendientes.map((id) => '<div>' + accionHTML(id) + '</div>').join('') + '</div></div>';
@@ -451,13 +459,14 @@
     const t = E.turno; const p = yo();
     if (!p || t.j !== p.id) return '<div class="barra"><div class="msg c">⏳ Turno de <b>' + esc(nombreDe(t.j)) + '</b></div></div>';
     let h = '<div class="barra mi">'; const pe = t.pendiente;
+    const rob = t.paso !== 'tirar' && A.P.robada ? '<button class="grow" data-a="verRobada">🃏 Ver carta</button>' : ''; // carta de acción robada en este turno
     if (pe && pe.tipo === 'fila') h += '<div class="msg">🔄 <b>Cambio de fila</b>: elige qué fila del mercado se renueva (4 nuevos)</div><button class="pri grow" data-a="fila" data-n="0">Fila 1</button><button class="pri grow" data-a="fila" data-n="1">Fila 2</button>';
     else if (pe && pe.tipo === 'clausulazo') h += '<div class="msg">📜 <b>Clausulazo</b>: elige un futbolista rival en la pestaña Rivales</div><button class="grow" data-a="tab" data-t="rivales">Ir a Rivales</button><button class="grow" data-a="renunciar">Renunciar</button>';
-    else if (pe && pe.tipo === 'deuda') { h += '<div class="msg">💸 Debes pagar <b>' + M(pe.importe) + '</b> y tienes ' + M(p.dinero) + '. Vende futbolistas a la banca (mitad de lo que pagaste).</div><button class="grow" data-a="tab" data-t="equipo">Ir a Mi equipo</button>'; }
+    else if (pe && pe.tipo === 'deuda') { h += '<div class="msg">💸 Debes pagar <b>' + M(pe.importe) + '</b> y tienes ' + M(p.dinero) + '. Vende futbolistas a la banca (mitad de lo que pagaste).</div><button class="grow" data-a="tab" data-t="equipo">Ir a Mi equipo</button>' + rob; }
     else if (t.paso === 'tirar') h += '<button class="pri grow" data-a="tirar" style="font-size:1.15em">🎲 Tirar ' + (E.opciones.dados === 2 ? 'los dados' : 'el dado') + '</button>';
     else {
       const pm = t.permiso; const bloq = Mo.puedeFicharAhora(E, p);
-      h += '<div class="msg">' + (bloq ? esc(bloq) : pm && pm.restantes > 0 ? '🛒 Puedes fichar ' + (pm.restantes >= 99 ? 'los que quieras' : pm.restantes) + ' ' + (pm.pos ? TB.POSNP[pm.pos] : '') + (pm.mitad ? ' a mitad de precio' : '') : 'Nada más que hacer en esta casilla') + '</div>';
+      h += '<div class="msg">' + (bloq ? esc(bloq) : pm && pm.restantes > 0 ? '🛒 Puedes fichar ' + (pm.restantes >= 99 ? 'los que quieras' : pm.restantes) + ' ' + (pm.pos ? TB.POSNP[pm.pos] : '') + (pm.mitad ? ' a mitad de precio' : '') : rob ? '🃏 Has robado una carta de acción' : 'Nada más que hacer en esta casilla') + '</div>' + rob;
       const ficha = !bloq && pm && pm.restantes > 0; // mientras se pueda fichar, eso es lo principal
       if (ficha && A.tab !== 'mercado') h += '<button class="pri grow" data-a="tab" data-t="mercado">Ir al Mercado</button>';
       h += '<button class="' + (ficha ? '' : 'pri ') + 'grow" data-a="terminar">Terminar turno ➜</button>';
@@ -492,6 +501,15 @@
     }
     return h + '<div class="row">' + acc + '<button class="grow" data-a="cerrar">Cerrar</button></div></div>';
   }
+  /* Carta de acción recién robada: se enseña en grande con lo que ha provocado y dónde queda. */
+  function hojaRobada() {
+    const r = A.P.robada; const c = Mo.accion(r.id); const p = yo();
+    const guardada = A.P.mano.includes(r.id); const espera = c.k === 'baja_forma' || c.k === 'tarjeta_roja';
+    const li = (r.tx || []).map((x) => '<div>' + esc(x) + '</div>').join('');
+    return '<div class="robada"><h3 class="c">🃏 Has robado una carta de acción</h3>' + accionHTML(r.id, usoAccion(r.id)) +
+      '<div class="aviso">' + (guardada ? 'Guardada en <b>Mi equipo</b>. Solo tú la ves.' : espera ? 'Se aplicará en tu próxima jornada. La tienes en <b>Mi equipo</b>.' : (li || 'Carta ya utilizada.')) + '</div>' +
+      '<div class="c">Tienes <b>💶 ' + M(p.dinero) + '</b></div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="cerrar">Entendido</button></div></div>';
+  }
   function hojaDescartes(idCarta) {
     const E = A.E; const p = yo();
     return '<div><h3>♻️ Elige un futbolista de los descartes</h3>' + (E.descartes.length ? '<div class="mkt" style="grid-template-columns:repeat(2,1fr)">' + E.descartes.map((id) => '<div>' + cartaHTML(id, {}) + '<div class="buy"><button class="pri sm" data-a="jugarCarta" data-id="' + esc(idCarta) + '" data-obj="' + esc(id) + '"' + (Mo.carta(id).price > p.dinero ? ' disabled' : '') + '>Fichar ' + M(Mo.carta(id).price) + '</button></div></div>').join('') + '</div>' : vacio('♻️', 'No hay descartes todavía')) + '<div class="row" style="margin-top:10px"><button class="grow" data-a="cerrar">Cerrar</button></div></div>';
@@ -502,7 +520,7 @@
     if (!A.hoja || !A.E) return quitar();
     let h = '';
     try {
-      if (A.hoja.t === 'casilla') h = hojaCasilla(A.hoja.i); else if (A.hoja.t === 'carta') h = hojaCarta(A.hoja.id); else if (A.hoja.t === 'descartes') h = hojaDescartes(A.hoja.id);
+      if (A.hoja.t === 'casilla') h = hojaCasilla(A.hoja.i); else if (A.hoja.t === 'carta') h = hojaCarta(A.hoja.id); else if (A.hoja.t === 'descartes') h = hojaDescartes(A.hoja.id); else if (A.hoja.t === 'robada') h = hojaRobada();
     } catch (_) { A.hoja = null; return quitar(); }
     const firma = JSON.stringify(A.hoja) + h.replace(/cm\d+/g, ''); if (d && d.firma === firma) return; // sin cambios: no se pierde ni el foco ni el desplazamiento
     const nueva = !d; const clave = nueva ? null : claveFoco();
@@ -615,6 +633,19 @@
     m.innerHTML = (A.mezclaAbierta ? '<div class="mz-panel"><div class="mut sm" style="margin-bottom:6px">Sonido</div>' + sw('mus', au.musica, '🎵', 'Música') + sw('fx', au.efectos, '🔊', 'Efectos') + (window.speechSynthesis ? sw('voz', A.voz, '🎙️', 'Voz del comentarista') : '') + '</div>' : '');
     document.querySelectorAll('[data-a="mezcla"]').forEach((x) => { x.textContent = icoSonido(); x.setAttribute('aria-expanded', String(!!A.mezclaAbierta)); });
   }
+  /* Enseña una sola vez cada carta de acción robada, cuando el dado ya se ha parado. */
+  function avisarRobada() {
+    const r = A.P && A.P.robada; if (!r || !A.E || !A.yo) return;
+    const clave = A.E.codigo + ':' + r.n; if (A.robVista === clave || R.LS.get('lj_robada') === clave) return;
+    A.robVista = clave;
+    clearTimeout(A.robT); A.robT = setTimeout(() => {
+      if (!A.enSala || !A.E || !A.P.robada || A.E.codigo + ':' + A.P.robada.n !== clave) return;
+      R.LS.set('lj_robada', clave);
+      const otros = A.E.jugadores.some((p) => !p.bot && p.id !== A.yo);
+      if (A.tab === 'mesa' && otros) { toast('🃏 Has robado una carta de acción: pulsa «Ver carta»'); return; } // la mesa puede estar a la vista de todos
+      A.hoja = { t: 'robada' }; renderHoja();
+    }, rapido ? 0 : 2600);
+  }
   function alEstado() {
     const E = A.E; if (!E) return;
     if (A.dadoVisto < 0) A.dadoVisto = E.dados.seq;
@@ -647,13 +678,13 @@
   const sesion = (o) => (o ? R.LS.set('lj_sesion', o) : R.LS.del('lj_sesion'));
   function conectarHost(codigo, restaurado) {
     A.codigo = codigo; A.rol = 'host'; A.enSala = true; A.E = null; A.yo = restaurado && restaurado.e.jugadores.some((p) => p.id === A.cid) ? A.cid : null;
-    A.host = new R.Host(codigo, A.cid, R.tipoPorDefecto(), (h) => { A.host = h; A.E = Mo.vistaPublica(h.e); A.P = A.yo ? Mo.vistaPrivada(h.e, A.yo) : { mano: [] }; try { alEstado(); } catch (_) { /* se pinta igualmente */ } render(); }, restaurado);
+    A.host = new R.Host(codigo, A.cid, R.tipoPorDefecto(), (h) => { A.host = h; A.E = Mo.vistaPublica(h.e); A.P = A.yo ? Mo.vistaPrivada(h.e, A.yo) : { mano: [] }; try { alEstado(); avisarRobada(); } catch (_) { /* se pinta igualmente */ } render(); }, restaurado);
     sesion({ codigo, rol: 'host' });
   }
   function conectarCliente(codigo, nombre, rol) {
     A.codigo = codigo; A.rol = rol; A.enSala = true; A.E = null; A.yo = rol === 'jugador' ? A.cid : null; A.nombre = nombre;
     A.cli = new R.Cliente(codigo, A.cid, nombre, rol, R.tipoPorDefecto(), {
-      estado: (e) => { A.E = e; try { alEstado(); } catch (_) { /* el estado se pinta igualmente */ } render(); }, priv: (p) => { A.P = p; render(); },
+      estado: (e) => { A.E = e; try { alEstado(); } catch (_) { /* el estado se pinta igualmente */ } render(); }, priv: (p) => { A.P = p; avisarRobada(); render(); },
       error: (m, fatal) => { toast(m); if (fatal) { salirSala(true); } }, red: (s) => { A.red = s; if (!A.E) render(); }, vivo: (v) => { if (v !== A.vivo) { A.vivo = v; render(); } },
     }, deHash().codigo === codigo ? deHash().huella : '');
     sesion({ codigo, rol, nombre });
@@ -751,6 +782,9 @@
     elegirDescarte(d) { A.hoja = { t: 'descartes', id: d.id }; renderHoja(); },
     verCarta(d) { A.hoja = { t: 'carta', id: d.id }; renderHoja(); },
     verCasilla(d) { A.hoja = { t: 'casilla', i: +d.i }; renderHoja(); },
+    verRobada() { A.hoja = { t: 'robada' }; renderHoja(); },
+    plegarMarcador() { if (R.LS.get('lj_marcador_cerrado')) R.LS.del('lj_marcador_cerrado'); else R.LS.set('lj_marcador_cerrado', 1); render(); },
+    irCartas() { const x = $('#mis-cartas'); if (x) x.scrollIntoView({ block: 'center' }); },
     cerrar() { A.hoja = null; renderHoja(); },
     cerrarFondo(d, el, ev) { if (ev.target === el) { A.hoja = null; renderHoja(); } },
   };

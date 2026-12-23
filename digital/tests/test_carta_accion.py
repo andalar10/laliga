@@ -1,0 +1,63 @@
+"""Carta de acción robada (se enseña a su dueño, y solo a él) y dinero visible en el mercado.
+Uso: python3 tests/test_carta_accion.py http://localhost:8765 [carpeta_capturas]"""
+import sys, os
+from playwright.sync_api import sync_playwright
+base = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765'
+out = sys.argv[2] if len(sys.argv) > 2 else '/tmp/shots'
+os.makedirs(out, exist_ok=True)
+errores = []
+# Pone mi ficha a un paso de una casilla de acción, la carta pedida encima del mazo y un dado que siempre saca 1.
+PREP = """(k) => { const A=LJ.ui.A, e=A.host.e, Mo=LJ.motor, p=e.jugadores.find(x=>x.id===A.yo); clearTimeout(A.host.timerBot); A.host.timerBot=1;
+  const todas=LJ.mazo.idsA, id=todas.find(i=>Mo.accion(i).k===k); p.mano=[]; p.pendientes=[]; p.sinFichar=0; p.dinero=60; e.accionMazo=todas.filter(i=>i!==id).concat(id); e.accionDescartes=[];
+  p.casilla=LJ.tablero.CASILLAS.find(c=>c.tipo==='accion').i-1; e.turno={j:p.id,paso:'tirar',permiso:null,pendiente:null,noFichar:false,n:e.turno.n+1}; A.hoja=null; A.host.publicar(); Math.random=()=>0; }"""
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_context(bypass_csp=True, viewport={'width': 360, 'height': 740}, has_touch=True).new_page()
+    pg.on('pageerror', lambda e: errores.append(str(e)))
+    pg.goto(base + '/?red=local&rapido=1&cid=yo')
+    pg.fill('#i-nombre', 'Maximiliano Andr'); pg.click('[data-a=solo]'); pg.wait_for_selector('#n-bots')
+    pg.click('[data-a=iniciar]'); pg.wait_for_selector('.tabs')
+    for k in ['var', 'elim_fila', 'elim_mercado', 'ficha_descartes', 'gol90', 'tarjeta_roja', 'baja_forma', 'contrato', 'sancion7', 'sancion4', 'ingreso7', 'ingreso4']:
+        pg.evaluate(PREP, k); pg.evaluate("LJ.ui.ACC.tab({t:'tablero'})"); pg.click('.barra [data-a=tirar]')
+        pg.wait_for_selector('.sheet .robada .carta.act', timeout=3000)
+        nom = pg.evaluate("LJ.motor.accion(LJ.ui.A.P.robada.id).nombre"); tx = pg.inner_text('.sheet .robada')
+        assert nom.lower() in tx.lower(), (k, tx)
+        assert not pg.evaluate("JSON.stringify(LJ.ui.A.E).includes('robada')"), 'la carta no viaja en el estado público'
+        pg.wait_for_selector('.dado-ov', state='detached')
+        pg.screenshot(path=f'{out}/robada_{k}.png')
+        print(k, '→', pg.inner_text('.robada .aviso').replace('\n', ' / '))
+        pg.click('.sheet [data-a=cerrar]'); pg.evaluate('LJ.ui.A.host.publicar()'); pg.wait_for_timeout(60)
+        assert not pg.query_selector('.sheet'), 'se enseña una sola vez'
+        pg.click('.barra [data-a=verRobada]'); pg.wait_for_selector('.sheet .robada'); pg.click('.sheet [data-a=cerrar]')
+    # Jugarla desde la propia ventana
+    pg.evaluate(PREP, 'elim_fila'); pg.click('.barra [data-a=tirar]'); pg.click('.sheet .robada [data-a=jugarCarta][data-fila="0"]')
+    assert pg.evaluate('LJ.ui.A.P.mano.length') == 0 and not pg.query_selector('.sheet')
+    # Mesa compartida con otra persona: no se abre sola
+    pg.evaluate("LJ.ui.A.host.e.jugadores.find(x=>x.bot).bot=false"); pg.evaluate(PREP, 'var'); pg.evaluate("LJ.ui.ACC.tab({t:'mesa'})")
+    pg.click('.barra [data-a=tirar]'); pg.wait_for_timeout(300); assert not pg.query_selector('.sheet'), 'secreta en la Mesa'
+    pg.wait_for_selector('.barra [data-a=verRobada]')
+    # Aviso en Mi equipo
+    assert pg.inner_text('.tabs .nb') == '1'; pg.evaluate("LJ.ui.ACC.tab({t:'equipo'})"); pg.click('[data-a=irCartas]')
+    assert pg.evaluate("(()=>{const r=document.querySelector('#mis-cartas').getBoundingClientRect();return r.top<innerHeight&&r.bottom>0})()")
+    # Dinero en el mercado
+    pg.evaluate("""()=>{const A=LJ.ui.A,e=A.host.e,p=e.jugadores.find(x=>x.id===A.yo);p.dinero=9.5;e.turno.permiso={pos:null,restantes:1,mitad:false};A.host.publicar();LJ.ui.ACC.tab({t:'mercado'})}""")
+    pg.wait_for_selector('.dado-ov', state='detached')
+    for w, h in ((360, 740), (820, 1180), (1440, 900), (1920, 1080)):
+        pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(120)
+        for y in (0, 500):
+            pg.evaluate(f'scrollTo(0,{y})'); pg.wait_for_timeout(60)
+            r = pg.evaluate("""()=>{const v=q=>{const x=document.querySelector(q),r=x.getBoundingClientRect();(x.closest('.saldo')||x).style.pointerEvents='auto';const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return x===t||x.contains(t)};return [v('.saldo b'),v('.top .din'),document.documentElement.scrollWidth-innerWidth]}""")
+            assert r[0] and r[1] and r[2] <= 0, (w, y, r)
+            pg.screenshot(path=f'{out}/mercado_{w}_{y}.png')
+    assert '9,5M' in pg.inner_text('.saldo') and pg.query_selector('.queda')
+    # Mesa: contraer el bloque de entrenadores
+    for w, h in ((360, 740), (1440, 900)):
+        pg.set_viewport_size({'width': w, 'height': h}); pg.evaluate("LJ.ui.ACC.tab({t:'mesa'})")
+        y = lambda: pg.evaluate("document.querySelector('.mesa-log').getBoundingClientRect().top+scrollY")
+        y0 = y(); pg.screenshot(path=f'{out}/mesa_{w}_abierta.png', full_page=True); pg.click('[data-a=plegarMarcador]'); assert not pg.query_selector('.plega .score') and y() < y0 - 80
+        pg.evaluate('LJ.ui.A.host.publicar()'); assert not pg.query_selector('.plega .score'), 'sigue contraído tras una jugada'
+        pg.screenshot(path=f'{out}/mesa_{w}.png', full_page=True)
+        pg.click('[data-a=plegarMarcador]'); assert pg.query_selector('.plega .score')
+    b.close()
+assert not errores, errores
+print('OK carta de acción y dinero en el mercado')
