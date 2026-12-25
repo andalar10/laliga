@@ -2,6 +2,15 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.16.1 — Cracks mejor diferenciados · 2026-12-25
+
+- **Raphinha muy por encima de Vinícius** en LaLiga y Champions: Raphinha a 36 M con «Killer»; Vinícius a 26 M y sin «Killer».
+- **Porteros escalonados**: Courtois sigue siendo el mejor, pero equilibrado con los grandes cracks de campo («Salvador 1-2»). Oblak y Donnarumma bajan a «Salvador 1»; Unai Simón, sin «Salvador» y a 26 M; Neuer sube a 22 M.
+- La baraja original no cambia. La caché de la app pasa a `lj-v16`.
+
+### Comprobaciones anti-regresión (añadidas)
+42. `tests/test_engine.js`: Courtois es el portero más caro y con mejor «Salvador»; Vinícius no tiene «Killer» y Raphinha cuesta más que él.
+
 ## v0.16 — Baraja «LALIGA 26-27 original» y casillas vacías como en el juego real · 2026-12-25
 
 - **Nueva baraja «LALIGA 26-27 original»**: los 160 futbolistas del juego de mesa (8 por equipo) con su precio, acciones y habilidades reales. Se elige al crear la partida, junto a las otras dos.

@@ -20,6 +20,11 @@ MAZOS.forEach((id) => Object.values(LJ.mazos[id].jug).forEach((c) => {
   const p = { 'Salvador': 'POR', 'Muralla': 'DEF', 'Visión de juego': 'MED', 'Pase de oro': 'MED', 'Killer': 'DEL' }; Object.keys(p).forEach((h) => assert(!c.skill.includes(h) || c.pos === p[h], h + ' en otra posición: ' + c.name));
   if (/Killer|Visión de juego/.test(c.skill)) assert(c.acts.includes('PB'), 'la habilidad necesita alguna cara mala: ' + c.name);
 }));
+['laliga', 'champions'].forEach((id) => { // jerarquía de cracks
+  const J = Object.values(LJ.mazos[id].jug); const de = (n) => J.find((c) => c.name === n); const niv = (c) => ((/Salvador ([\d-]+)/.exec(c.skill) || [])[1] || '').split('-').filter(Boolean).length;
+  assert(J.every((c) => c.pos !== 'POR' || c.name === 'Courtois' || (c.price < de('Courtois').price && niv(c) < niv(de('Courtois')))), 'Courtois, el mejor portero (' + id + ')');
+  assert(!/Killer/.test(de('Vinícius Jr.').skill) && de('Raphinha').price > de('Vinícius Jr.').price, 'Raphinha por encima de Vinícius (' + id + ')');
+});
 { // hojas reales: las seis acciones de una casilla sin futbolista son siempre las mismas
   const REAL = { POR: 'GOL GOL GOL GOL GOL PAR', DEF: 'CO GP GP PB PC PC', MED: 'GP GP LD PB PB PC', DEL: 'PB PB PB PB PC PF' };
   Object.keys(REAL).forEach((p) => { assert.strictEqual(LJ.liga.GENERICAS[p].slice().sort().join(' '), REAL[p], 'casilla vacía ' + p); assert.strictEqual(LJ.liga.carasSin(p, true), LJ.liga.GENERICAS[p]); assert.strictEqual(LJ.liga.carasSin(p, false), LJ.liga.RIVAL[p]); });

@@ -23,7 +23,7 @@ with sync_playwright() as p:
     pg.click('.barra [data-a=listo]'); assert pg.evaluate("LJ.ui.A.E.partido.paso") == 'jugada'
     # Fuerzo que ataque la máquina y que mi portero tenga «Salvador»
     LANCE = """() => { const A=LJ.ui.A,H=A.host,e=H.e,pt=e.partido,yo=A.yo,ri=pt.l===yo?pt.v:pt.l; clearTimeout(H.timerBot); H.timerBot=1; const Mo=LJ.motor;
-      const gk=LJ.mazo.idsJ.find(i=>/Salvador 1-2-3/.test(Mo.carta(i).skill||'')); pt.al[yo].find(s=>s.pos==='POR').carta=gk; pt.jug={eq:ri,linea:'DEF',paso:'portero',quien:yo,slot:null,carta:null,cara:'TP',pasos:0,tipo:'tp',nm:'Un defensa',gol:null,salva:null};
+      const gk=LJ.mazo.idsJ.find(i=>/Salvador/.test(Mo.carta(i).skill||'')); pt.al[yo].find(s=>s.pos==='POR').carta=gk; pt.jug={eq:ri,linea:'DEF',paso:'portero',quien:yo,slot:null,carta:null,cara:'TP',pasos:0,tipo:'tp',nm:'Un defensa',gol:null,salva:null};
       const c=Mo.carta(gk).acts.indexOf('GOL'); Math.random=()=>(c+.5)/6; A.congela=0; A.radioHasta=0; H.publicar(); return pt.marcador[ri]; }"""
     pg.evaluate("Math.r0=Math.random"); antes = pg.evaluate(LANCE)
     pg.wait_for_selector('.barra [data-a=dado]'); pg.click('.barra [data-a=dado]')
