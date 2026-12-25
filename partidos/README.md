@@ -1,0 +1,19 @@
+# Partidos de liga
+
+El calendario en papel del juego de mesa, en una app: se apuntan los goles y la clasificación se calcula sola. Es independiente del juego digital de `digital/` y no comparte código con él. HTML, CSS y JS sin compilación.
+
+## Piezas
+- `js/liga.js`: calendario impreso y clasificación (reglas puras, con tests). `js/app.js`: pantallas. `js/api.js`: sesión y datos. `js/pendientes.js`: resultados anotados sin conexión. `js/ui.js`: elementos y ventanas.
+- `db/001_partidos.sql`: tablas `pl_ligas`, `pl_miembros` y `pl_resultados` en el proyecto de Supabase `andalar-projects` (migración `pl_partidos_init`).
+- `js/vendor/supabase.js`: copia fija de supabase-js, la misma que usa `profe-aleman`. Fuentes Barlow y Big Shoulders Display, licencia OFL.
+
+## Reglas
+- El calendario copia la hoja del juego, incluida su localía: con 4 equipos la vuelta repite local y visitante de la ida.
+- 3 puntos por ganar y 1 por empatar. Desempata la diferencia de goles (manual) y después los goles a favor (añadido). Si todo coincide, comparten puesto.
+- Cualquier cuenta de Google puede entrar, pero solo ve las ligas que crea o a las que se une con su código de 8 caracteres. Quien se une puede apuntar resultados; solo quien la creó cambia nombres o la borra.
+
+## Publicación
+Proyecto de Vercel `partidos-laliga` con directorio raíz `partidos`. Su dirección debe estar en Supabase › Authentication › URL Configuration › Redirect URLs, o Google devolverá a otra app.
+
+## Antes de entregar
+`npm test`, `npm run check` y `python3 tests/test_ui.py`. Si cambia la base de datos, `tests/test_rls.sql` en un Postgres local vacío. Actualizar `CHANGELOG.md`.

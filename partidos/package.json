@@ -1,0 +1,1 @@
+{"name":"partidos-liga","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs","check":"bash scripts/comprobar-regresiones.sh"}}

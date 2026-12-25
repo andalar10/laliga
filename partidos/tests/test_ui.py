@@ -1,0 +1,118 @@
+"""Recorrido completo en un móvil con un Supabase simulado (sesión falsa y datos en memoria).
+Uso: python3 tests/test_ui.py [carpeta_capturas]. Necesita playwright."""
+import functools, http.server, json, os, sys, threading, time, urllib.parse as up
+from playwright.sync_api import sync_playwright, expect
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CAP = sys.argv[1] if len(sys.argv) > 1 else None
+CSP = json.load(open(f'{R}/vercel.json'))['headers'][0]['headers'][0]['value']
+
+class H(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self): self.send_header('Content-Security-Policy', CSP); super().end_headers()
+    def log_message(self, *a): pass
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=R))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+URL = f'http://127.0.0.1:{srv.server_port}'
+YO = '00000000-0000-4000-8000-000000000001'
+ligas, estado = {}, {'red': True}
+
+def api(route):
+    q = route.request; u = up.urlparse(q.url); p = {k: v[0] for k, v in up.parse_qs(u.query).items()}
+    ok = lambda b=None, s=200: route.fulfill(status=s, content_type='application/json', headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}, body='' if b is None else json.dumps(b))
+    if q.method == 'OPTIONS': return ok()
+    if not estado['red']: return route.abort()
+    d = q.post_data_json if q.post_data else None; f = u.path.rsplit('/', 1)[1]
+    sal = lambda l: {**l, 'pl_resultados': [{'partido': k, **v} for k, v in l['r'].items()]}
+    if f == 'pl_crear':
+        i = f'00000000-0000-4000-9000-{len(ligas):012d}'
+        ligas[i] = {'id': i, 'codigo': f'ABCDEFG{len(ligas) + 2}', 'nombre': d['p_nombre'], 'equipos': d['p_equipos'], 'creador': YO, 'creado_en': f'2026-12-25T10:00:{len(ligas):02d}Z', 'r': {}}
+        return ok(i)
+    if f == 'logout': return ok(s=204)
+    if f == 'pl_unirse': return ok(next((l['id'] for l in ligas.values() if l['codigo'] == d['p_codigo'].upper()), None))
+    if f == 'pl_resultados':
+        if q.method == 'POST': ligas[d['liga_id']]['r'][d['partido']] = {'gl': d['gl'], 'gv': d['gv']}
+        else: ligas[p['liga_id'][3:]]['r'].pop(int(p['partido'][3:]), None)
+        return ok(s=201)
+    if f == 'pl_ligas':
+        i = p.get('id', '')[3:]
+        if q.method == 'PATCH': ligas[i].update(d); return ok(s=204)
+        if q.method == 'DELETE': ligas.pop(i); return ok(s=204)
+        return ok([sal(l) for l in ligas.values() if not i or l['id'] == i][::-1])
+    ok({}, 404)
+
+with sync_playwright() as pw:
+    nav = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+    ctx = nav.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, locale='es-ES', service_workers='block')
+    ctx.route('https://fxgjzfpasyxwiegmiwzb.supabase.co/**', api)
+    pg = ctx.new_page(); fallos = []
+    pg.on('pageerror', lambda e: fallos.append(str(e)))
+    pg.on('console', lambda m: fallos.append(m.text) if m.type == 'error' and 'net::ERR_FAILED' not in m.text else None)
+    n = [0]
+    def foto(nombre):
+        assert pg.get_by_text('false', exact=True).count() == 0 and pg.get_by_text('undefined').count() == 0
+        n[0] += 1
+        if CAP: pg.wait_for_timeout(250); pg.screenshot(path=f'{CAP}/{n[0]:02d}-{nombre}.png')
+        sobra = pg.evaluate('document.documentElement.scrollWidth - innerWidth')
+        assert sobra <= 0, f'{nombre}: se desborda {sobra}px'
+    b = lambda t: pg.get_by_role('button', name=t, exact=True)
+    def anota(l, gl, v, gv):
+        pg.get_by_role('button', name=f'{l} contra {v}. Anotar resultado').click()
+        for q, g in ((l, gl), (v, gv)):
+            for _ in range(g): b(f'Sumar un gol a {q}').click()
+        b('Guardar resultado').click()
+
+    pg.goto(URL); expect(b('Entrar con Google')).to_be_visible(); foto('acceso')
+    ses = {'access_token': 'x.' + 'e30' + '.x', 'refresh_token': 'r', 'token_type': 'bearer', 'expires_in': 9999999, 'expires_at': int(time.time()) + 9999999, 'user': {'id': YO, 'email': 'prueba@example.com', 'aud': 'authenticated'}}
+    pg.evaluate('s => localStorage.setItem("pl-auth", s)', json.dumps(ses)); pg.reload()
+    expect(pg.get_by_text('Aún no tienes ninguna')).to_be_visible()
+
+    # Liga de 4 completa
+    b('Nueva liga').click()
+    for i, x in enumerate(['Ana', 'Beto', 'Ana', 'Dani']): pg.get_by_label(f'Nombre del jugador {i + 1}').fill(x)
+    b('Empezar la liga').click(); expect(pg.get_by_text('Hay dos equipos con el mismo nombre')).to_be_visible()
+    pg.get_by_label('Nombre del jugador 3').fill('Carla'); foto('nueva')
+    b('Empezar la liga').click(); expect(pg.get_by_text('1ª jornada')).to_be_visible(); foto('liga-vacia')
+    pg.get_by_role('button', name='Ana contra Beto. Anotar resultado').click(); b('Sumar un gol a Ana').click(); foto('marcador')
+    pg.keyboard.press('Escape'); pg.get_by_role('button', name='Ana contra Beto. Anotar resultado').click()
+    expect(pg.get_by_label('Goles de Ana')).to_have_text('1'); b('Sumar un gol a Ana').click(); b('Guardar resultado').click()
+    # Sin red: se guarda en el dispositivo, aguanta una recarga de datos y se envía al volver
+    estado['red'] = False; anota('Carla', 1, 'Dani', 1)
+    expect(pg.get_by_text('Hay resultados sin enviar')).to_be_visible(); foto('sin-red')
+    assert 1 not in next(iter(ligas.values()))['r']
+    estado['red'] = True; pg.evaluate('dispatchEvent(new Event("online"))')
+    expect(pg.get_by_text('Hay resultados sin enviar')).to_have_count(0)
+    assert next(iter(ligas.values()))['r'] == {0: {'gl': 2, 'gv': 0}, 1: {'gl': 1, 'gv': 1}}
+    fila = lambda i: pg.locator('tbody tr').nth(i).inner_text().split()
+    assert fila(0) == ['1', 'Ana', '1', '1', '0', '0', '+2', '3'], fila(0)
+    b('Ir a la 2ª jornada').click()
+    # Otra persona apunta desde su móvil
+    next(iter(ligas.values()))['r'][2] = {'gl': 0, 'gv': 4}; pg.evaluate('dispatchEvent(new Event("online"))')
+    expect(pg.get_by_role('button', name='Carla 0, Ana 4. Cambiar resultado')).to_be_visible()
+    anota('Dani', 1, 'Beto', 0); b('Ir a la 3ª jornada').click(); anota('Ana', 1, 'Dani', 0); anota('Beto', 2, 'Carla', 2)
+    expect(pg.locator('dd').nth(0)).to_have_text('Ana')
+    # Corregir y borrar un resultado
+    pg.get_by_role('button', name='Beto 2, Carla 2. Cambiar resultado').click(); b('Borrar resultado').click()
+    expect(pg.locator('dd').nth(0)).to_have_text('Al acabar la ida'); anota('Beto', 2, 'Carla', 2)
+    for j, (x, y) in {4: (('Ana', 'Beto'), ('Carla', 'Dani')), 5: (('Carla', 'Ana'), ('Dani', 'Beto')), 6: (('Ana', 'Dani'), ('Beto', 'Carla'))}.items():
+        b(f'Ir a la {j}ª jornada').click(); anota(x[0], 1, x[1], 0); anota(y[0], 0, y[1], 1)
+    expect(pg.get_by_role('heading', name='Ana', exact=True)).to_be_visible(); foto('campeon')
+    b('Ver la clasificación').click(); foto('final')
+    # Repetir con los mismos y borrar
+    b('Opciones').click(); foto('opciones'); b('Otra liga con los mismos').click()
+    expect(pg.get_by_label('Nombre del jugador 4')).to_have_value('Dani'); b('Cancelar').click()
+    expect(pg.get_by_text('Campeón: Ana')).to_be_visible()
+
+    # Liga de 6 con nombres largos
+    b('Nueva liga').click(); pg.get_by_label('6 equipos').check()
+    for i, x in enumerate(['Maximiliano José A.', 'Papá', 'Mamá', 'Rival sin entrenador', 'Lucía', 'Abuelo']): pg.get_by_label(f'Nombre del jugador {i + 1}').fill(x)
+    foto('nueva-6'); b('Empezar la liga').click(); anota('Maximiliano José A.', 12, 'Papá', 10); anota('Mamá', 1, 'Rival sin entrenador', 0); anota('Lucía', 2, 'Abuelo', 2); foto('liga-6')
+    if CAP: pg.screenshot(path=f'{CAP}/liga-6-entera.png', full_page=True)
+    pg.set_viewport_size({'width': 320, 'height': 640}); foto('320'); pg.set_viewport_size({'width': 1280, 'height': 800}); foto('escritorio')
+    pg.set_viewport_size({'width': 390, 'height': 844}); b('Mis ligas').click(); expect(pg.locator('.liga')).to_have_count(2); foto('mis-ligas')
+    # Enlace de invitación
+    cod = next(iter(ligas.values()))['codigo']; pg.goto(f'{URL}/?liga={cod}'); expect(pg.get_by_role('heading', name='Clasificación')).to_be_visible(); assert pg.url == URL + '/'
+    b('Opciones').click(); b('Borrar la liga').click(); b('Borrar la liga').click(); expect(pg.locator('.liga')).to_have_count(1)
+    b('Unirme con un código').click(); pg.get_by_label('Código de la liga').fill('zzzzzzzz'); b('Unirme').click(); expect(pg.get_by_text('No hay ninguna liga con ese código')).to_be_visible()
+    b('Cancelar').click(); b('Cuenta').click(); b('Cerrar sesión').click(); expect(b('Entrar con Google')).to_be_visible()
+    assert not fallos, fallos
+    nav.close()
+print('OK recorrido completo')

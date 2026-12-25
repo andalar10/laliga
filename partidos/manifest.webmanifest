@@ -1,0 +1,8 @@
+{
+  "id": "/", "name": "Partidos de liga", "short_name": "Partidos", "description": "Calendario y clasificación del juego de mesa.",
+  "lang": "es", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#0d4a30", "theme_color": "#0d4a30",
+  "icons": [
+    { "src": "/iconos/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
