@@ -13,7 +13,7 @@ El calendario en papel del juego de mesa, en una app: se apuntan los goles y la 
 - Cualquier cuenta de Google puede entrar, pero solo ve las ligas que crea o a las que se une con su código de 8 caracteres. Quien se une puede apuntar resultados; solo quien la creó cambia nombres o la borra.
 
 ## Publicación
-Proyecto de Vercel `partidos-laliga` con directorio raíz `partidos`. Su dirección debe estar en Supabase › Authentication › URL Configuration › Redirect URLs, o Google devolverá a otra app.
+https://partidos-laliga-sandy.vercel.app. Proyecto de Vercel `partidos-laliga` con directorio raíz `partidos`, publicado desde la rama `partidos-app` con un despliegue manual (no está enlazado al repositorio). Su dirección debe estar en Supabase › Authentication › URL Configuration › Redirect URLs, o Google devolverá a otra app.
 
 ## Antes de entregar
 `npm test`, `npm run check` y `python3 tests/test_ui.py`. Si cambia la base de datos, `tests/test_rls.sql` en un Postgres local vacío. Actualizar `CHANGELOG.md`.
