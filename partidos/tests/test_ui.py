@@ -1,9 +1,11 @@
 """Recorrido completo en un móvil con un Supabase simulado (sesión falsa y datos en memoria).
-Uso: python3 tests/test_ui.py [carpeta_capturas]. Necesita playwright."""
+Uso: python3 tests/test_ui.py [carpeta_capturas]. Necesita playwright.
+Con SIN_002=1 imita una base de datos sin db/002: debe funcionar todo menos «Personas y código»."""
 import functools, http.server, json, os, sys, threading, time, urllib.parse as up
 from playwright.sync_api import sync_playwright, expect
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAP = sys.argv[1] if len(sys.argv) > 1 else None
+SIN_002 = bool(os.environ.get('SIN_002'))
 CSP = json.load(open(f'{R}/vercel.json'))['headers'][0]['headers'][0]['value']
 
 class H(http.server.SimpleHTTPRequestHandler):
@@ -27,6 +29,13 @@ def api(route):
         ligas[i] = {'id': i, 'codigo': f'ABCDEFG{len(ligas) + 2}', 'nombre': d['p_nombre'], 'equipos': d['p_equipos'], 'creador': YO, 'creado_en': f'2026-12-25T10:00:{len(ligas):02d}Z', 'r': {}}
         miembro.add(i); return ok(i)
     if f == 'logout': return ok(s=204)
+    if SIN_002 and f in ('pl_anotar', 'pl_ver_invitacion', 'pl_personas', 'pl_expulsar', 'pl_cambiar_codigo'):
+        return ok({'code': 'PGRST202', 'message': f'Could not find the function public.{f} in the schema cache'}, 404)
+    if f == 'pl_resultados' and SIN_002:
+        if q.method == 'POST': ligas[d['liga_id']]['r'][d['partido']] = {'gl': d['gl'], 'gv': d['gv']}; return ok(s=201)
+        r, k = ligas[p['liga_id'][3:]]['r'], int(p['partido'][3:])
+        if q.method == 'DELETE': r.pop(k, None); return ok(s=204)
+        return ok([r[k]] if k in r else [])
     if f == 'pl_ver_invitacion': return ok([{'id': l['id'], 'nombre': l['nombre'], 'miembro': l['id'] in miembro} for l in ligas.values() if l['codigo'] == d['p_codigo'].upper()])
     if f == 'pl_personas': return ok([{'id': YO, 'nombre': 'Andrea', 'creador': True}] + [{'id': k, 'nombre': v, 'creador': False} for k, v in gente.items()])
     if f in ('pl_expulsar', 'pl_cambiar_codigo'):
@@ -53,7 +62,7 @@ with sync_playwright() as pw:
     ctx.route('https://fxgjzfpasyxwiegmiwzb.supabase.co/**', api)
     pg = ctx.new_page(); fallos = []
     pg.on('pageerror', lambda e: fallos.append(str(e)))
-    pg.on('console', lambda m: fallos.append(m.text) if m.type == 'error' and 'net::ERR_FAILED' not in m.text else None)
+    pg.on('console', lambda m: fallos.append(m.text) if m.type == 'error' and 'net::ERR_FAILED' not in m.text and not (SIN_002 and '404' in m.text) else None)
     n = [0]
     def foto(nombre):
         assert pg.get_by_text('false', exact=True).count() == 0 and pg.get_by_text('undefined').count() == 0
@@ -101,19 +110,20 @@ with sync_playwright() as pw:
     pg.get_by_role('button', name='Beto 2, Carla 2. Cambiar resultado').click(); b('Borrar resultado').click()
     expect(pg.locator('dd').nth(0)).to_have_text('Al acabar la ida'); anota('Beto', 2, 'Carla', 2)
     for j, (x, y) in {4: (('Ana', 'Beto'), ('Carla', 'Dani')), 5: (('Carla', 'Ana'), ('Dani', 'Beto')), 6: (('Ana', 'Dani'), ('Beto', 'Carla'))}.items():
-        b(f'Ir a la {j}ª jornada').click(); anota(x[0], 1, x[1], 0); anota(y[0], 0, y[1], 1)
+        b(f'Ir a la {j}ª jornada').click(); anota(x[1], 0, x[0], 1); anota(y[1], 1, y[0], 0) # la vuelta, girada
     expect(pg.get_by_role('heading', name='Ana', exact=True)).to_be_visible(); foto('campeon')
     b('Ver la clasificación').click(); foto('final')
     # Choque: sin red se corrige un partido que otra persona ha cambiado mientras tanto
     liga = next(iter(ligas.values())); estado['red'] = False
-    pg.get_by_role('button', name='Ana 1, Dani 0. Cambiar resultado').click(); b('Sumar un gol a Ana').click(); b('Guardar resultado').click()
+    pg.get_by_role('button', name='Dani 0, Ana 1. Cambiar resultado').click(); b('Sumar un gol a Ana').click(); b('Guardar resultado').click()
     expect(pg.get_by_text('Hay resultados sin enviar')).to_be_visible(); liga['r'][10] = {'gl': 5, 'gv': 0}
     estado['red'] = True; pg.evaluate('dispatchEvent(new Event("online"))')
-    expect(pg.get_by_text('Ana 5 – 0 Dani')).to_be_visible(); expect(pg.get_by_text('Ana 2 – 0 Dani')).to_be_visible(); foto('choque'); assert liga['r'][10]['gl'] == 5
-    b('Poner el mío').click(); expect(pg.get_by_role('button', name='Ana 2, Dani 0. Cambiar resultado')).to_be_visible(); pg.wait_for_timeout(200); assert liga['r'][10] == {'gl': 2, 'gv': 0}
+    expect(pg.get_by_text('Dani 0 – 5 Ana')).to_be_visible(); expect(pg.get_by_text('Dani 0 – 2 Ana')).to_be_visible(); foto('choque'); assert liga['r'][10]['gl'] == 5
+    b('Poner el mío').click(); expect(pg.get_by_role('button', name='Dani 0, Ana 2. Cambiar resultado')).to_be_visible(); pg.wait_for_timeout(200); assert liga['r'][10] == {'gl': 2, 'gv': 0}
     # Quién ha entrado y código
-    b('Opciones').click(); b('Personas y código').click(); expect(pg.get_by_text('Beto García')).to_be_visible(); foto('personas')
-    b('Quitar a Beto García').click(); b('Quitar').click(); expect(pg.get_by_text('NEWCDE23')).to_be_visible(); expect(pg.get_by_text('Beto García')).to_have_count(0); b('Volver').click()
+    b('Opciones').click(); b('Personas y código').click(); expect(pg.get_by_text('necesita una actualización' if SIN_002 else 'Beto García')).to_be_visible(); foto('personas')
+    if not SIN_002: b('Quitar a Beto García').click(); b('Quitar').click(); expect(pg.get_by_text('NEWCDE23')).to_be_visible(); expect(pg.get_by_text('Beto García')).to_have_count(0)
+    b('Volver').click()
     # Repetir con los mismos y borrar
     b('Opciones').click(); foto('opciones'); b('Otra liga con los mismos').click()
     expect(pg.get_by_label('Nombre del jugador 4')).to_have_value('Dani'); b('Cancelar').click()

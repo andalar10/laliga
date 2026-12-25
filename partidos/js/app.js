@@ -4,7 +4,7 @@ import { leerCopia, guardarCopia, actualizarCopia, borrarCopias } from './copia.
 import { botonInstalar } from './instalar.js';
 import './flechas.js';
 import { CONFIG } from './config.js';
-import { jornadas, clasificacion, palmares, jornadaActual, completa, barajar } from './liga.js';
+import { jornadas, orden, clasificacion, palmares, jornadaActual, completa, barajar } from './liga.js';
 import { el, boton, pintar, titulo, error, decir, hoja, cerrarHojas, conEspera } from './ui.js';
 
 let usuario;            // undefined: aún no se sabe; null: sin sesión
@@ -184,7 +184,7 @@ function verJornada() {
 }
 
 function partido(m) {
-  const { equipos, resultados } = abierta, r = resultados[m.id], a = equipos[m.l], b = equipos[m.v];
+  const { equipos, resultados } = abierta, r = orden(m, resultados[m.id]), a = equipos[m.l], b = equipos[m.v];
   return el('button', { type: 'button', clase: 'partido', 'data-foco': `p${m.id}`, onclick: () => marcador(m),
     'aria-label': r ? `${a.n} ${r.gl}, ${b.n} ${r.gv}. Cambiar resultado` : `${a.n} contra ${b.n}. Anotar resultado` },
   el('span', { clase: `lado ${r && r.gl > r.gv ? 'gana' : ''}` }, ficha(a), el('span', { clase: 'nombre' }, a.n), el('b', { clase: 'gol' }, r ? r.gl : '')),
@@ -193,7 +193,7 @@ function partido(m) {
 }
 
 function marcador(m) {
-  const liga = abierta, previo = liga.resultados[m.id], clave = `${liga.id}|${m.id}`;
+  const liga = abierta, previo = orden(m, liga.resultados[m.id]), clave = `${liga.id}|${m.id}`;
   const r = { ...(borradores[clave] || previo || { gl: 0, gv: 0 }) };
   const columna = (campo, e, donde) => {
     const cifra = el('output', { clase: 'cifra', 'aria-live': 'polite', 'aria-label': `Goles de ${e.n}` }, r[campo]);
@@ -214,7 +214,7 @@ function marcador(m) {
   hoja('Resultado', cerrar => [
     el('h2', {}, 'Resultado'),
     el('div', { clase: 'columnas' }, columna('gl', liga.equipos[m.l], 'Local'), columna('gv', liga.equipos[m.v], 'Visitante')),
-    boton('Guardar resultado', () => { cerrar(); poner({ gl: r.gl, gv: r.gv }); }, 'principal'),
+    boton('Guardar resultado', () => { cerrar(); poner(orden(m, { gl: r.gl, gv: r.gv })); }, 'principal'),
     previo && boton('Borrar resultado', () => { cerrar(); poner(null); }),
     boton('Cancelar', () => { delete borradores[clave]; cerrar(); }, 'texto'),
   ]);
@@ -329,7 +329,7 @@ function preguntarChoque({ liga: id, partido: n, mio, suyo }) {
   if (suyo) liga.resultados[n] = suyo; else delete liga.resultados[n];
   actualizarCopia(usuario.id, liga);
   const m = jornadas(liga.equipos.length).flatMap(j => j.partidos).find(x => x.id === n);
-  const ver = r => (r ? `${liga.equipos[m.l].n} ${r.gl} – ${r.gv} ${liga.equipos[m.v].n}` : 'Sin resultado');
+  const ver = guardado => { const r = orden(m, guardado); return r ? `${liga.equipos[m.l].n} ${r.gl} – ${r.gv} ${liga.equipos[m.v].n}` : 'Sin resultado'; };
   hoja('Dos resultados distintos', cerrar => [
     el('h2', {}, 'Hay dos resultados'), el('p', {}, `Otra persona cambió este partido de «${liga.nombre}» antes de que se enviara el tuyo.`),
     el('p', {}, 'Guardado ahora: ', el('strong', {}, ver(suyo))), el('p', {}, 'El tuyo: ', el('strong', {}, ver(mio))),
@@ -363,7 +363,7 @@ async function invitar(codigo) {
     const i = await api.verInvitacion(codigo);
     if (!i) return decir('Ese enlace ya no vale');
     if (i.miembro) return await abrirId(i.id);
-    hoja('Invitación', cerrar => [el('h2', {}, `¿Unirte a «${i.nombre}»?`),
+    hoja('Invitación', cerrar => [el('h2', {}, i.nombre ? `¿Unirte a «${i.nombre}»?` : '¿Unirte a esta liga?'),
       el('p', {}, 'Podrás ver la liga y apuntar resultados. Quien la creó verá tu nombre de Google.'),
       boton('Unirme', conEspera(async () => { await abrirId(await api.unirse(codigo)); cerrar(); }, 'Entrando…'), 'principal'), boton('Ahora no', cerrar, 'texto')]);
   } catch (e) { decir(e.message); }

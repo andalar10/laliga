@@ -1,5 +1,9 @@
 # Historial de funciones
 
+## 1.2 (25-12-2026)
+- Segunda vuelta girada: quien jugó en casa en la ida juega fuera en la vuelta. La hoja impresa repetía algunos partidos. Lo ya apuntado sigue siendo de los mismos equipos.
+- Los resultados se guardan en el servidor y se ven en otros dispositivos aunque la base de datos no tenga aún el cambio de la 1.1. La 1.1 los dejaba solo en el móvil.
+
 ## 1.1 (25-12-2026)
 - Botón «Instalar app» en el acceso y en «Mis ligas», con instrucciones si el navegador no la instala solo.
 - Icono propio elegido por Andrés, adaptado a Android, iPhone y ordenador.

@@ -5,11 +5,11 @@ El calendario en papel del juego de mesa, en una app: se apuntan los goles y la 
 ## Piezas
 - `js/liga.js`: calendario impreso y clasificación (reglas puras, con tests). `js/app.js`: pantallas. `js/api.js`: sesión y datos. `js/pendientes.js`: resultados anotados sin conexión y choques entre personas. `js/copia.js`: última copia de las ligas. `js/instalar.js`: instalar la app. `js/flechas.js`: foco con flechas o mando. `js/ui.js`: elementos y ventanas.
 - `sw.js`: guarda la app para abrirla sin conexión. Al añadir un fichero, sumarlo a `FICHEROS` y subir el número de `CACHE`.
-- `db/`, en orden: tablas `pl_ligas`, `pl_miembros` y `pl_resultados` en el proyecto de Supabase `andalar-projects` (migraciones `pl_partidos_init` y `pl_control_y_conflictos`). Los resultados se escriben solo con `pl_anotar`.
+- `db/`, en orden: tablas `pl_ligas`, `pl_miembros` y `pl_resultados` en el proyecto de Supabase `andalar-projects` (migraciones `pl_partidos_init` y `pl_control_y_conflictos`). Los resultados se escriben con `pl_anotar`; si la 002 no está aplicada, `js/api.js` escribe directamente en la tabla.
 - `js/vendor/supabase.js`: copia fija de supabase-js, la misma que usa `profe-aleman`. Fuentes Barlow y Big Shoulders Display, licencia OFL.
 
 ## Reglas
-- El calendario copia la hoja del juego, incluida su localía: con 4 equipos la vuelta repite local y visitante de la ida.
+- El calendario copia la hoja del juego, pero gira la vuelta entera: quien jugó en casa en la ida juega fuera. La base de datos guarda siempre el orden de la hoja; `orden()` en `js/liga.js` lo traduce.
 - 3 puntos por ganar y 1 por empatar. Desempata la diferencia de goles (manual) y después los goles a favor (añadido). Si todo coincide, comparten puesto.
 - Cualquier cuenta de Google puede entrar, pero solo ve las ligas que crea o a las que se une con su código de 8 caracteres. Quien se une puede apuntar resultados; solo quien la creó cambia nombres o la borra.
 
