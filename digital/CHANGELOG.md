@@ -2,6 +2,17 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.21 — Dorso propio para la baraja original · 2026-12-25
+
+- **La baraja «26-27 original» estrena dorso**: verde césped, con líneas de campo y el rótulo «FUTBOLISTAS» a lo largo, en la línea de las cartas del juego de mesa. Antes era igual que el de LaLiga salvo una palabra.
+- Se ve al elegir mazo, en la sala, en las pilas de la mesa y en la etiqueta del mazo en juego.
+- Los dorsos de LaLiga, de Champions y de las cartas de acción no cambian.
+- La caché de la app pasa a `lj-v22`.
+
+### Comprobaciones anti-regresión (añadidas)
+51. `tests/test_dorso.py`: un dorso distinto por mazo y el de acción igual en todos.
+52. `grep`: `tema === 'original'` en `visual.js`; `.dorso.th-original` en `app.css`.
+
 ## v0.20 — Acceso directo para la tele · 2026-12-25
 
 - **Dirección directa a la Mesa**: `https://laliga-one.vercel.app/?tele` abre la Mesa sin pasar por el inicio, para ponerla como página de inicio del navegador de la tele.

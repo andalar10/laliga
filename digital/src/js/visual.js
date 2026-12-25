@@ -42,9 +42,15 @@
     } else if (tema === 'champions') {
       m = '<svg class="d-bg" viewBox="0 0 60 84" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,0 60,0 0,38" fill="#2a5bff" opacity=".55"/><polygon points="60,84 0,84 60,46" fill="#2a5bff" opacity=".55"/><polygon points="0,0 26,0 0,17" fill="#fff" opacity=".13"/><polygon points="60,84 34,84 60,67" fill="#fff" opacity=".13"/><circle cx="30" cy="42" r="26" fill="none" stroke="#9db9ff" stroke-width=".5" stroke-dasharray="2 2" opacity=".6"/></svg>' +
         anilloEstrellas(60, 84, 22, 31, 12, 2.7) + '<div class="d-ico">🏆</div><div class="d-logo">CHAMPIONS<small>26-27</small></div><div class="d-line"></div>';
+    } else if (tema === 'original') { // verde césped con el rótulo a lo largo, para distinguirla de LaLiga (roja) y Champions (azul)
+      let siega = ''; for (let y = 0; y < 84; y += 14) siega += '<rect y="' + y + '" width="60" height="7" fill="#fff" opacity=".07"/>';
+      const rotulo = (x, tam, largo, txt, col) => '<text transform="translate(' + x + ' 42) rotate(90)" text-anchor="middle" font-family="Arial Black,Roboto,system-ui,sans-serif" font-weight="900" font-size="' + tam + '" textLength="' + largo + '" lengthAdjust="spacingAndGlyphs" fill="' + col + '">' + txt + '</text>';
+      m = '<svg class="d-bg" viewBox="0 0 60 84" preserveAspectRatio="none" aria-hidden="true">' + siega +
+        '<g fill="none" stroke="#fff" stroke-width=".7" opacity=".5"><rect x="3.5" y="3.5" width="53" height="77" rx="2"/><path d="M3.5 42H56.5"/><circle cx="30" cy="42" r="13"/><path d="M17 3.5V13H43V3.5M17 80.5V71H43V80.5"/></g>' +
+        '<rect x="19" y="6" width="22" height="72" rx="3" fill="#0d5c2b"/>' + rotulo(27.2, 11, 66, 'FUTBOLISTAS', '#fff') + rotulo(22, 4, 44, 'ORIGINAL · 26-27', '#d8f7a8') + '</svg>';
     } else {
       m = '<svg class="d-bg" viewBox="0 0 60 84" preserveAspectRatio="none" aria-hidden="true"><polygon points="-5,60 40,-5 62,-5 62,8 8,84 -5,84" fill="#e8112d" opacity=".9"/><polygon points="22,84 62,28 62,50 40,84" fill="#e8112d" opacity=".75"/><polygon points="-5,30 22,-5 34,-5 -5,48" fill="#fff" opacity=".1"/><circle cx="30" cy="40" r="25" fill="none" stroke="#f2c14e" stroke-width=".7" opacity=".7"/><circle cx="30" cy="40" r="21" fill="none" stroke="#fff" stroke-width=".3" stroke-dasharray="1.5 1.5" opacity=".5"/></svg>' +
-        '<div class="d-ico">⚽</div><div class="d-logo">LALIGA<small>' + (tema === 'original' ? 'ORIGINAL' : 'EL JUEGO') + ' · 26-27</small></div><div class="d-line"></div>';
+        '<div class="d-ico">⚽</div><div class="d-logo">LALIGA<small>EL JUEGO · 26-27</small></div><div class="d-line"></div>';
     }
     return '<div class="carta dorso th-' + esc(tema) + (o.cls ? ' ' + o.cls : '') + '"' + (o.attr ? ' ' + o.attr : '') + '><div class="in">' + m + '</div></div>';
   }
