@@ -2,6 +2,18 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.18 — Habilidades de crack por niveles · 2026-12-25
+
+- **Killer, Muralla, Visión de juego y Pase de oro van por niveles**, como Salvador: 1, 1-2 o 1-2-3. Cuando toca, se tira el dado y actúan si sale uno de sus números.
+- **Killer** marca de rechace si el portero para el tiro, o repite una acción mala. **Pase de oro** deja al delantero solo ante el portero. **Muralla** puede actuar en todos los tiros, no solo en uno por partido.
+- **Niveles según lo determinante que es cada uno**: Courtois recupera Salvador 1-2-3 y tiene las mismas paradas que Oblak y Donnarumma (Salvador 1-2); Mbappé y Haaland, Killer 1-2-3; Van Dijk, Muralla 1-2-3.
+- El **editor** ofrece los tres niveles de las habilidades de cada posición y no deja mezclar dos niveles de la misma.
+- La baraja original sigue sin habilidades de crack. La caché de la app pasa a `lj-v19`.
+
+### Comprobaciones anti-regresión (añadidas)
+45. `tests/test_engine.js`: cada habilidad, en cada nivel y con cada número del dado; todas las cartas con habilidad de crack llevan nivel.
+46. `grep`: `nivel(`, `pideCrack`, `murallaDe` en `engine.js`; `case 'crack'` en `engine.js` y `ui.js`. (Sustituye a `rechace` de la comprobación 40.)
+
 ## v0.17 — Música propia para la fase 1 · 2026-12-25
 
 - **Música de fondo en la fase 1**: mientras se forman los equipos suena «Funked Up», de Joth (funk instrumental, licencia CC0, [OpenGameArt](https://opengameart.org/content/funked-up)), con las tres barajas. Suena más baja que las otras, para oír bien el dado y los efectos, y se repite sin corte.

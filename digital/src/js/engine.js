@@ -281,7 +281,7 @@
   /* ====================== FASE 2: LIGA ======================
    * e.liga = { equipos[{id,nombre,color,relleno}], cal (jornadas), j, m, tabla, res[], sanc{} }
    * e.partido = { l, v, orden, marcador, al (alineaciones), exp, ronda 0-2, k 0/1, paso 'jugada'|'mas90', jug, listos }
-   * jug (una jugada) = { eq, linea, paso 'jugador'|'accion'|'extra'|'muralla'|'portero'|'salvador'|'var', quien, slot, carta, cara, pasos, tipo, gol, salva }
+   * jug (una jugada) = { eq, linea, paso 'jugador'|'accion'|'extra'|'crack'|'muralla'|'portero'|'salvador'|'var', quien, slot, carta, cara, pasos, tipo, gol, salva }
    * Quien tira el dado en cada momento es siempre j.quien. Los equipos sin entrenador (rellenos) y las máquinas
    * los mueve la mesa con autoAccion().
    */
@@ -401,15 +401,26 @@
     radio(e, '🏁 ¡Final del partido! ' + nomEq(e, pt.l) + ' ' + gl + ', ' + nomEq(e, pt.v) + ' ' + gv + (gl === gv ? '. Reparto de puntos.' : '. Victoria de ' + nomEq(e, gl > gv ? pt.l : pt.v) + '.'), 'fin');
     e.partido = null; L.m++;
   }
-  /* «Muralla» de un defensa alineado: una vez por partido, puede tapar un tiro a puerta antes de que llegue a su portero. Devuelve su carta o null. */
+  /* Habilidades de crack. Todas van por niveles, como «Salvador»: «Killer 1-2» actúa si en la tirada de habilidad sale 1 o 2.
+     Devuelve los números de la carta o null. Sin números escritos vale solo el 1. */
+  function nivel(e, id, hab) {
+    if (!e.opciones.reglasPropias) return null;
+    const m = new RegExp(hab + '(?:\\s+([1-6](?:-[1-6])*))?').exec(skillDe(id)); return m ? (m[1] || '1').split('-').map(Number) : null;
+  }
+  const HAB = { killer: '🎯 Killer', vision: '👁️ Visión de juego', oro: '✨ Pase de oro' };
+  const lista = (n) => (n.length > 1 ? n.slice(0, -1).join(', ') + ' o ' + n[n.length - 1] : String(n[0]));
+  /* Abre la tirada de habilidad del atacante (paso 'crack'). Una vez por jugada cada habilidad. */
+  function pideCrack(e, j, hab, nums, texto) {
+    j.usadas = (j.usadas || []).concat(hab); j.hab = hab; j.nums = nums; j.paso = 'crack'; j.quien = j.eq;
+    log(e, HAB[hab] + ': ' + texto + ' si saca ' + lista(nums));
+  }
+  /* Defensa alineado con la mejor «Muralla», o null. */
   function murallaDe(e, pt, eq) {
-    if (!e.opciones.reglasPropias || !pt.al[eq] || (pt.muro || []).includes(eq)) return null;
-    const s = pt.al[eq].find((x) => x.pos === 'DEF' && /Muralla/.test(skillDe(x.carta))); return s ? s.carta : null;
+    return (pt.al[eq] || []).filter((x) => x.pos === 'DEF').map((x) => ({ id: x.carta, n: nivel(e, x.carta, 'Muralla') })).filter((x) => x.n).sort((a, b) => b.n.length - a.n.length)[0] || null;
   }
   /* «Salvador» del portero que va a encajar: números con los que lo salva, o null. No sirve para goles en propia. */
   function salvadorDe(e, pt, contra) {
-    const g = e.opciones.reglasPropias && portero(pt, contra); const m = g && /Salvador ([\d-]+)/.exec(g.skill || '');
-    return m ? m[1].split('-').map(Number) : null;
+    const sl = (pt.al[contra] || []).find((x) => x.pos === 'POR'); return sl ? nivel(e, sl.carta, 'Salvador') : null;
   }
   /* El balón va dentro: si el portero tiene «Salvador», antes de cantar gol tira el dado para salvarlo in extremis. */
   function marcar(e, pt, j, anotador, contra, tipo) {
@@ -466,7 +477,10 @@
         break;
       case 'AM': redirigir(e, pt, j, 'MED', 'Asistencia: pase al medio'); break;
       case 'AD':
-        if (e.opciones.reglasPropias && j.linea === 'MED' && /Pase de oro/.test(skillDe(j.carta))) { j.oro = 1; log(e, '✨ Pase de oro: si la primera tirada del delantero es mala, la repite'); }
+        {
+          const n = j.linea === 'MED' && !(j.usadas || []).includes('oro') && nivel(e, j.carta, 'Pase de oro');
+          if (n) { pideCrack(e, j, 'oro', n, j.nm + ' deja solo al delantero ante el portero'); break; }
+        }
         redirigir(e, pt, j, 'DEL', 'Asistencia: pase al delantero'); break;
       case 'PB': log(e, '❌ Pérdida de balón: pasa el turno'); terminarJugada(e, pt); break;
       case 'TR':
@@ -476,7 +490,7 @@
       case 'GP': log(e, '🙈 Gol en propia puerta'); marcar(e, pt, j, rv, j.eq, 'gp'); break;
       case 'TP': {
         j.tipo = 'tp'; j.quien = rv; const m = murallaDe(e, pt, rv);
-        if (m) { (pt.muro = pt.muro || []).push(rv); j.muralla = m; j.paso = 'muralla'; log(e, '🧱 Tiro a puerta, pero se cruza ' + carta(m).name + ' («Muralla»): lo tapa con 5 o 6'); radio(e, '🧱 ¡Se lanza al suelo ' + carta(m).name + ' para tapar el disparo!', 'tiro'); }
+        if (m) { j.muralla = m.id; j.nums = m.n; j.paso = 'muralla'; log(e, '🧱 Tiro a puerta, pero se cruza ' + carta(m.id).name + ' («Muralla»): lo tapa si saca ' + lista(m.n)); radio(e, '🧱 ¡Se lanza al suelo ' + carta(m.id).name + ' para tapar el disparo!', 'tiro'); }
         else { j.paso = 'portero'; log(e, '🥅 Tiro a puerta: tira el portero de ' + nomEq(e, rv)); }
         break;
       }
@@ -497,23 +511,29 @@
         log(e, nom + ' saca ' + d + ' → ' + (j.carta ? carta(j.carta).name + ' (' + j.linea + ')' : 'casilla sin futbolista: valen las acciones del sistema')); j.paso = 'accion';
         j.nm = j.carta ? carta(j.carta).name : ({ DEF: 'un defensa', MED: 'un centrocampista', DEL: 'un delantero' })[j.linea] || 'un jugador'; const pv = j.prev;
         radio(e, pv && pv.nm === j.nm ? j.nm + ' sigue con el balón, lo protege y mira a ver qué hace.' : pv ? (pv.cara === 'PA' ? var3(e, [pv.nm + ' retrasa el balón y lo recibe ' + j.nm + '.', pv.nm + ' se la devuelve atrás a ' + j.nm + '.']) : pv.cara === 'AM' ? var3(e, [pv.nm + ' abre el juego y el balón llega a ' + j.nm + ' en el medio campo.', pv.nm + ' toca en corto para ' + j.nm + '.']) : var3(e, [pv.nm + ' filtra un pase al ataque y lo recibe ' + j.nm + '.', 'Gran pase de ' + pv.nm + ' que deja a ' + j.nm + ' con espacio.'])) : var3(e, ['Saca ' + nomEq(e, j.eq) + ': ' + j.nm + ' controla el balón.', 'Toca ' + nomEq(e, j.eq) + '. ' + j.nm + ' tiene el balón.']));
+        if (j.oro) { j.oro = 0; j.cara = 'TP'; log(e, '✨ ' + j.nm + ' se queda solo: tiro a puerta directo'); resolverCara(e, pt, j, 'TP'); }
         break;
       }
       case 'accion': {
         const c = j.carta ? carta(j.carta) : null; const caras = c ? c.acts : LI().carasSin(j.linea, !!al);
         let cara = caras[d - 1]; let txt = nom + ' saca ' + d + (c ? ' con ' + c.name : '') + ' → ' + (LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara);
-        const otra = []; // repeticiones de una primera tirada mala, en orden
-        if (c && e.opciones.reglasPropias) {
-          if (j.linea === 'DEL' && /Killer/.test(c.skill)) otra.push('Killer');
-          if (j.linea === 'MED' && /Visión de juego/.test(c.skill)) otra.push('Visión de juego');
-          if (j.linea === 'DEL' && j.oro) otra.push('Pase de oro');
-        }
-        j.oro = 0;
-        while (otra.length && MALAS.includes(cara)) {
-          const h = otra.shift(); const d2 = dado(rng); e.dados.valores = [d, d2]; cara = caras[d2 - 1];
-          txt += ' (mala: repite por «' + h + '» y saca ' + d2 + ' → ' + (LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara) + ')';
-        }
-        j.cara = cara; e.dados.sig = LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara; log(e, txt); if (!j.nm) j.nm = c ? c.name : ({ DEF: 'un defensa', MED: 'un centrocampista', DEL: 'un delantero' })[j.linea] || 'un jugador'; radioCara(e, pt, j, cara); resolverCara(e, pt, j, cara); break;
+        j.cara = cara; e.dados.sig = LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara; log(e, txt); if (!j.nm) j.nm = c ? c.name : ({ DEF: 'un defensa', MED: 'un centrocampista', DEL: 'un delantero' })[j.linea] || 'un jugador'; 
+        const hab = j.linea === 'DEL' ? 'killer' : j.linea === 'MED' ? 'vision' : null;
+        const n = hab && MALAS.includes(cara) && !(j.usadas || []).includes(hab) && nivel(e, j.carta, hab === 'killer' ? 'Killer' : 'Visión de juego');
+        if (n) { j.motivo = 'mala'; pideCrack(e, j, hab, n, j.nm + ' repite la acción'); break; }
+        radioCara(e, pt, j, cara); resolverCara(e, pt, j, cara); break;
+      }
+      case 'crack': { // tirada de habilidad del atacante
+        const si = j.nums.includes(d); const h = HAB[j.hab]; e.dados.sig = si ? '¡' + h.replace(/^\S+ /, '') + '!' : 'no sale';
+        log(e, nom + ' saca ' + d + ': ' + (si ? '¡' + h + '!' : h + ' no actúa'));
+        if (j.hab === 'oro') {
+          if (si) { j.oro = 1; radio(e, '✨ ¡Pase de oro de ' + j.nm + '! Deja al delantero solo ante el portero.', 'tiro'); }
+          redirigir(e, pt, j, 'DEL', si ? 'Asistencia de lujo: el delantero que la reciba tira a puerta' : 'Asistencia: pase al delantero');
+        } else if (j.motivo === 'mala') {
+          if (si) { j.paso = 'accion'; radio(e, h + ': ' + j.nm + ' se rehace y vuelve a intentarlo.', 'n'); } else { radioCara(e, pt, j, j.cara); resolverCara(e, pt, j, j.cara); }
+        } else if (si) { radio(e, '🎯 ¡' + j.nm + ' caza el rechace como un auténtico killer!', 'tiro'); marcar(e, pt, j, j.eq, rivalDe(pt, j.eq), 'tp'); }
+        else { log(e, 'El rechace se pierde'); terminarJugada(e, pt); }
+        break;
       }
       case 'extra': {
         const c = j.carta ? carta(j.carta) : null; let lim;
@@ -526,7 +546,7 @@
       }
       case 'muralla': {
         const df = carta(j.muralla).name;
-        if (d >= 5) { e.dados.sig = '¡tapado!'; radio(e, '🧱 ¡Muralla! ' + df + ' tapa el disparo de ' + (j.nm || 'su rival') + '.', 'parada'); log(e, '🧱 ' + nom + ' saca ' + d + ': ' + df + ' tapa el tiro'); terminarJugada(e, pt); }
+        if ((j.nums || [1]).includes(d)) { e.dados.sig = '¡tapado!'; radio(e, '🧱 ¡Muralla! ' + df + ' tapa el disparo de ' + (j.nm || 'su rival') + '.', 'parada'); log(e, '🧱 ' + nom + ' saca ' + d + ': ' + df + ' tapa el tiro'); terminarJugada(e, pt); }
         else { e.dados.sig = 'el tiro pasa'; j.paso = 'portero'; log(e, nom + ' saca ' + d + ': el tiro supera a ' + df + ' y tiene que responder el portero'); }
         break;
       }
@@ -534,9 +554,9 @@
         const g = portero(pt, quien);
         if (j.tipo === 'tp') {
           const cara = (g ? g.acts : LI().carasSin('POR', !!pt.al[quien]))[d - 1];
-          e.dados.sig = LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara; if (cara === 'PAR' && e.opciones.reglasPropias && j.linea === 'DEL' && /Killer/.test(skillDe(j.carta)) && !(pt.rechace || []).includes(j.eq)) { // Killer: caza un rechace por partido y el portero vuelve a tirar
-            (pt.rechace = pt.rechace || []).push(j.eq); e.dados.sig = '¡rechace!'; radio(e, '🎯 ¡Para ' + (g ? g.name : 'el portero') + ', pero ' + j.nm + ' caza el rechace y vuelve a disparar!', 'tiro'); log(e, '🧤 ' + nom + ' saca ' + d + ': parada… 🎯 ¡y ' + j.nm + ' («Killer») caza el rechace! El portero vuelve a tirar');
-          } else if (cara === 'PAR') { radio(e, '🧤 ¡Paradón de ' + (g ? g.name : 'el portero') + '! Le niega el gol a ' + (j.nm || 'su rival') + '.', 'parada'); log(e, '🧤 ' + nom + ' saca ' + d + ': ¡parada' + (g ? ' de ' + g.name : '') + '!'); terminarJugada(e, pt); }
+          e.dados.sig = LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara; const kn = cara === 'PAR' && j.linea === 'DEL' && !(j.usadas || []).includes('killer') && nivel(e, j.carta, 'Killer');
+          if (kn) { radio(e, '🧤 ¡Para ' + (g ? g.name : 'el portero') + ', pero deja el balón suelto y llega ' + j.nm + '…!', 'tiro'); log(e, '🧤 ' + nom + ' saca ' + d + ': ¡parada' + (g ? ' de ' + g.name : '') + '! Pero hay rechace'); j.motivo = 'rechace'; pideCrack(e, j, 'killer', kn, j.nm + ' marca de rechace'); }
+          else if (cara === 'PAR') { radio(e, '🧤 ¡Paradón de ' + (g ? g.name : 'el portero') + '! Le niega el gol a ' + (j.nm || 'su rival') + '.', 'parada'); log(e, '🧤 ' + nom + ' saca ' + d + ': ¡parada' + (g ? ' de ' + g.name : '') + '!'); terminarJugada(e, pt); }
           else { log(e, nom + ' saca ' + d + ': el portero no llega'); marcar(e, pt, j, j.eq, quien, 'tp'); }
         } else {
           const lim = g && /Experto en penaltis/.test(g.skill || '') ? 3 : 2;

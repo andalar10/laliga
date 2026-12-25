@@ -85,15 +85,17 @@ Pase atrás · Asistencia medio · Asistencia delantero · Tarjeta roja (sale de
 - Rivales sin entrenador (provisional ❓): portero GOL/PAR alternos; defensa AM,AD,AM,AM,PB,PB; medio PA,AM,AD,AM,PB,TP; delantero TP,TP,AM,PA,PB,CO.
 - Pase atrás: retrocede una línea (delantero → medio, medio → defensa). Los defensas no tienen esta cara en sus cartas (se sustituyó por sus otras acciones), así que nunca la dan.
 - Tras un gol, una parada o un fallo, la jugada acaba y pasa el turno (como la pérdida de balón).
-- Salvador salva cualquier gol salvo en propia. VAR no se usa contra goles +90'. Baja forma y Tarjeta roja se aplican en el siguiente partido del entrenador. Killer, Visión de juego y Pase de oro repiten solo una primera tirada mala (PB, PC, GP o TR).
+- Salvador salva cualquier gol salvo en propia. VAR no se usa contra goles +90'. Baja forma y Tarjeta roja se aplican en el siguiente partido del entrenador. Killer y Visión de juego repiten solo una tirada mala (PB, PC, GP o TR).
 - Antes de tu partido hay un paso de alineación: puedes recolocar la plantilla hasta que los dos entrenadores confirmen. Durante el partido ya no se puede.
 - Entre jornadas hay 2 turnos de fichajes extra por entrenador. Campeón: más puntos, desempate por diferencia de goles y luego goles a favor.
 
 ## 5. Módulo opcional: reglas propias de Andrés
 - **Salvador** (porteros): cuando el balón va dentro y antes de cantar gol, tira el dado; si sale uno de los números indicados lo salva in extremis y no llega a ser gol. Si falla, sube el gol al marcador (y entonces se puede usar el VAR). Salvador 1-2-3 salva con 1, 2 o 3; Salvador 1-2 con 1 o 2; Salvador 1 solo con 1.
-- **Killer** (delanteros cracks) y **Visión de juego** (medios cracks): si la primera tirada con ese futbolista sale mala, se repite una vez y vale la segunda. Killer, además, caza un rechace por partido: si el portero para su tiro, el portero vuelve a tirar.
-- **Muralla** (defensas cracks): una vez por partido, si está alineado, se cruza en un tiro a puerta rival y lo tapa con 5 o 6; si no, responde el portero.
-- **Pase de oro** (medios cracks): si asiste a un delantero, este repite su primera tirada si es mala (se suma a Killer).
+- Todas las habilidades de crack van por niveles, igual que Salvador: cuando toca, su entrenador tira el dado y actúan con los números de la carta (1, 1-2 o 1-2-3).
+- **Muralla** (defensas): si el rival tira a puerta y él está alineado, tapa el tiro antes de que llegue al portero. Con varios, actúa el de más nivel.
+- **Visión de juego** (medios): si su acción sale mala, la repite. Una vez por jugada.
+- **Pase de oro** (medios): si asiste a un delantero, lo deja solo: el que la reciba tira a puerta directamente.
+- **Killer** (delanteros): si el portero para su tiro, marca de rechace; si su acción sale mala, la repite. Una vez por jugada.
 - Se activan al crear la partida.
 
 ## 6. Huecos pendientes (necesito fotos o texto)

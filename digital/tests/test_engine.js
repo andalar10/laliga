@@ -18,6 +18,7 @@ assert(!LJ.liga.GENERICAS.DEF.includes('PA'), 'caras genéricas de defensa sin p
 MAZOS.forEach((id) => Object.values(LJ.mazos[id].jug).forEach((c) => {
   assert(c.price >= 6 && c.price <= 40, 'precio entre 6 y 40: ' + c.name + ' (' + id + ')');
   const p = { 'Salvador': 'POR', 'Muralla': 'DEF', 'Visión de juego': 'MED', 'Pase de oro': 'MED', 'Killer': 'DEL' }; Object.keys(p).forEach((h) => assert(!c.skill.includes(h) || c.pos === p[h], h + ' en otra posición: ' + c.name));
+  (c.skill || '').split(' | ').filter((t) => Object.keys(p).some((h) => t.startsWith(h))).forEach((t) => assert(/ (1|1-2|1-2-3)$/.test(t), 'habilidad de crack con nivel: ' + c.name + ' ' + t)); if (id === 'original') assert(!Object.keys(p).some((h) => c.skill.includes(h)), 'la original no lleva habilidades de crack');
   if (/Killer|Visión de juego/.test(c.skill)) assert(c.acts.includes('PB'), 'la habilidad necesita alguna cara mala: ' + c.name);
 }));
 ['laliga', 'champions'].forEach((id) => { // jerarquía de cracks
@@ -379,31 +380,32 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
     assert(Mo.aplicar(e, { t: 'opciones', j: 'host', opciones: { narracion: false } }).ok); assert.strictEqual(e.opciones.narracion, false);
     assert(!Mo.aplicar(e, { t: 'opciones', j: 'a', opciones: { narracion: true } }).ok); assert(!Mo.aplicar(e, { t: 'opciones', j: 'host', opciones: { dados: 2 } }).ok);
   }
-  { // Killer: una mala primera tirada se repite una vez (con las reglas propias activadas)
-    const caso = (reglas) => {
-      const e = montar({ reglasPropias: reglas }); guion(e, { a: { DEL: crear('DEL', 'PB', 'Killer') }, ronda: 2 });
-      assert(dado(e, 'a', 1).ok); assert(Mo.aplicar(e, { t: 'dado', j: 'a' }, dados(1, 2)).ok);
-      return e.log.some((l) => /repite/.test(l.tx));
-    };
-    assert(caso(true), 'repite la tirada'); assert(!caso(false), 'sin reglas propias no repite');
-  }
-  { // Killer: una vez por partido caza el rechace y el portero vuelve a tirar
-    const monta = (reglas) => { const e = montar({ reglasPropias: reglas }); return [e, guion(e, { a: { DEL: crear('DEL', 'TP', 'Killer') }, b: { POR: crear('POR', 'PAR') }, ronda: 2 })]; };
-    let [e, pt] = monta(true); assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 1).ok); assert.strictEqual(pt.jug.paso, 'portero'); assert.strictEqual(pt.jug.eq, 'a', 'rechace');
-    assert(dado(e, 'b', 1).ok); assert.strictEqual(pt.jug.eq, 'b', 'la segunda parada acaba la jugada');
-    [e, pt] = monta(false); assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 1).ok); assert.strictEqual(pt.jug.eq, 'b', 'sin habilidades de crack no hay rechace');
-  }
-  { // Muralla (defensas): tapa con 5-6 un tiro a puerta, una vez por partido y solo si está alineado
-    const monta = (reglas) => { const e = montar({ reglasPropias: reglas }); return [e, guion(e, { a: { DEF: crear('DEF', 'TP') }, b: { DEF: crear('DEF', 'PB', 'Muralla'), POR: crear('POR', 'GOL') } })]; };
-    let [e, pt] = monta(true); assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'muralla'); assert.strictEqual(pt.jug.quien, 'b');
-    assert(dado(e, 'b', 5).ok); assert.strictEqual(pt.marcador.a, 0); assert.strictEqual(pt.jug.eq, 'b', 'tapado: turno del rival');
-    pt.jug = nueva('a', 'DEF'); pt.k = 0; assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'portero', 'solo una vez por partido');
-    [e, pt] = monta(true); assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 4).ok); assert.strictEqual(pt.jug.paso, 'portero'); assert(dado(e, 'b', 1).ok); assert.strictEqual(pt.marcador.a, 1);
-    [e, pt] = monta(false); assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'portero', 'sin habilidades de crack no actúa');
-  }
-  { // Pase de oro (medios): el delantero que recibe repite una mala primera tirada; se suma a Killer
-    const veces = (reglas, sk) => { const e = montar({ reglasPropias: reglas }); guion(e, { a: { MED: crear('MED', 'AD', 'Pase de oro'), DEL: crear('DEL', 'PB', sk) }, ronda: 1 }); assert(dado(e, 'a', 1, 1, 1).ok); assert(Mo.aplicar(e, { t: 'dado', j: 'a' }, dados(1, 2, 3)).ok); return (e.log.map((l) => l.tx).join().match(/repite por/g) || []).length; };
-    assert.strictEqual(veces(true), 1); assert.strictEqual(veces(true, 'Killer'), 2); assert.strictEqual(veces(false), 0);
+  { // habilidades de crack por niveles: con los números de la carta actúan, con el resto no
+    const DADOS = [1, 2, 3, 4, 5, 6]; const NIV = { '1': 1, '1-2': 2, '1-2-3': 3 };
+    const caso = (cartas, ronda, reglas) => { const e = montar({ reglasPropias: reglas !== false }); return [e, guion(e, Object.assign({ ronda }, cartas))]; };
+    Object.keys(NIV).forEach((n) => DADOS.forEach((d) => {
+      const si = d <= NIV[n]; const q = n + ' d=' + d; let e, pt;
+      // Killer: rechace tras la parada
+      [e, pt] = caso({ a: { DEL: crear('DEL', 'TP', 'Killer ' + n) }, b: { POR: crear('POR', 'PAR') } }, 2);
+      assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 1).ok); assert.strictEqual(pt.jug.paso, 'crack'); assert.strictEqual(pt.jug.quien, 'a'); assert(!dado(e, 'b', 1).ok, 'tira el dueño');
+      assert(dado(e, 'a', d).ok); assert.strictEqual(pt.marcador.a, si ? 1 : 0, 'Killer rechace ' + q);
+      // Killer y Visión de juego: repetir una acción mala
+      [['DEL', 'Killer', 2], ['MED', 'Visión de juego', 1]].forEach(([pos, hab, r]) => {
+        const [e2, p2] = caso({ a: { [pos]: crear(pos, 'PB', hab + ' ' + n) } }, r); assert(dado(e2, 'a', 1, 1).ok); assert.strictEqual(p2.jug.paso, 'crack', hab);
+        assert(dado(e2, 'a', d).ok); if (si) { assert.strictEqual(p2.jug.paso, 'accion', hab + ' ' + q); assert(dado(e2, 'a', 1).ok); } assert(p2.jug.eq === 'b' || p2.k > 0, 'una sola vez por jugada: ' + hab + ' ' + q);
+      });
+      // Pase de oro: el delantero que recibe tira directo a puerta
+      [e, pt] = caso({ a: { MED: crear('MED', 'AD', 'Pase de oro ' + n), DEL: crear('DEL', 'PB') }, b: { POR: crear('POR', 'GOL') } }, 1);
+      assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'crack'); assert(dado(e, 'a', d, 1).ok); assert.strictEqual(pt.jug.paso, si ? 'portero' : 'accion', 'Pase de oro ' + q);
+      // Muralla: tapa el tiro antes que el portero, en todos los tiros
+      [e, pt] = caso({ a: { DEF: crear('DEF', 'TP') }, b: { DEF: crear('DEF', 'PB', 'Muralla ' + n), POR: crear('POR', 'GOL') } });
+      assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'muralla'); assert.strictEqual(pt.jug.quien, 'b'); assert(dado(e, 'b', d).ok);
+      if (si) assert.strictEqual(pt.marcador.a, 0); else { assert.strictEqual(pt.jug.paso, 'portero', 'Muralla ' + q); assert(dado(e, 'b', 1).ok); assert.strictEqual(pt.marcador.a, 1); }
+    }));
+    let [e, pt] = caso({ a: { DEL: crear('DEL', 'TP', 'Killer 1-2-3') }, b: { DEF: crear('DEF', 'PB', 'Muralla 1-2-3'), POR: crear('POR', 'PAR') } }, 2, false);
+    assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'portero', 'desactivadas: sin Muralla'); assert(dado(e, 'b', 1).ok); assert.strictEqual(pt.jug.eq, 'b', 'desactivadas: sin Killer');
+    [e, pt] = caso({ a: { DEL: crear('DEL', 'TP', 'Killer 1') }, b: { POR: crear('POR', 'PAR', 'Salvador 1') } }, 2); // un rechace también se puede salvar
+    assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 1).ok && dado(e, 'a', 1).ok); assert.strictEqual(pt.jug.paso, 'salvador'); assert(dado(e, 'b', 1).ok); assert.strictEqual(pt.marcador.a, 0);
   }
   { // GOL +90': se juega al acabar el partido, antes del recuento
     const e = montar(); const g = accionId('gol90'); Mo.jug(e, 'a').mano.push(g); const pt = guion(e, { b: { DEL: crear('DEL', 'PB') }, ronda: 2 });

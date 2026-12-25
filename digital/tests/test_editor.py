@@ -61,6 +61,11 @@ with sync_playwright() as p:
     assert '61' in pg.inner_text('#ed-prev'), 'la vista previa se actualiza'
     pg.screenshot(path=f'{out}/ed_hoja_sin_sesion.png')
     pg.click('[data-a=edCerrar]')
+    # habilidades de crack: tres niveles por posición y solo uno a la vez
+    pg.locator('.ed-it').first.click(); pg.wait_for_selector('.ed-hoja'); assert pg.locator('.ed-hab [data-h^="Killer"]').count() == 3 and pg.locator('.ed-hab [data-h^="Salvador"]').count() == 0
+    for n in ('Killer 1', 'Killer 1-2'):
+        if 'on' not in (pg.get_attribute(f'.ed-hab [data-h="{n}"]', 'class') or '').split(): pg.click(f'.ed-hab [data-h="{n}"]')
+    assert pg.locator('.ed-hab [data-h^="Killer"].on').count() == 1 and pg.input_value('#ed-skill').count('Killer') == 1; pg.click('[data-a=edCerrar]')
     # el defensa no ofrece «pase atrás»
     pg.select_option('[data-change=edPos]', 'DEF'); pg.locator('.ed-it').first.click(); pg.wait_for_selector('.ed-hoja')
     ops = pg.eval_on_selector_all('[data-ed=cara][data-i="0"] option', 'o=>o.map(x=>x.value)'); assert 'PA' not in ops and 'PAR' not in ops and 'GOL' not in ops, ops

@@ -66,9 +66,11 @@
 
   /* ---------- hoja de edición ---------- */
   const caras = (pos) => { const k = Object.keys(LJ.mazo.acts); return pos === 'POR' ? ['PAR', 'GOL'] : k.filter((a) => a !== 'PAR' && a !== 'GOL' && !(pos === 'DEF' && a === 'PA')); };
-  function habilidadesDelMazo() {
+  const CRACK = { POR: ['Salvador'], DEF: ['Muralla'], MED: ['Visión de juego', 'Pase de oro'], DEL: ['Killer'] }; // van por niveles
+  const esCrack = (t) => { const h = Object.values(CRACK).flat().find((x) => t.startsWith(x)); return h || null; };
+  function habilidadesDelMazo(pos) {
     const s = new Set(); mazos().forEach((m) => m.idsJ.forEach((id) => String(m.jug[id].skill || '').split('|').forEach((t) => { t = t.trim(); if (t) s.add(t); })));
-    return Array.from(s).sort((a, b) => a.localeCompare(b, 'es'));
+    return Array.from(s).filter((t) => !esCrack(t)).sort((a, b) => a.localeCompare(b, 'es')).concat((CRACK[pos] || []).flatMap((h) => ['1', '1-2', '1-2-3'].map((n) => h + ' ' + n)));
   }
   const tokens = (s) => String(s || '').split('|').map((x) => x.trim()).filter(Boolean);
   function hojaHTML() {
@@ -77,7 +79,7 @@
     const op = (arr, sel) => arr.map((x) => '<option value="' + x[0] + '"' + (x[0] === sel ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('');
     const fld = (t, h) => '<label class="ed-f"><span>' + t + '</span>' + h + '</label>';
     const permitidas = caras(d.pos);
-    const habs = habilidadesDelMazo(); const mias = tokens(d.skill);
+    const habs = habilidadesDelMazo(d.pos); const mias = tokens(d.skill);
     return '<div class="ed-hoja"><div class="ed-prev" id="ed-prev">' + UI.cartaHTML('__ed', { plano: true }) + '</div><div class="ed-form">' +
       '<h3 style="margin:0 0 6px">✏️ ' + esc(m.jug[E.edit].name) + ' <small class="mut">· ' + esc(m.nombre) + ' · ' + E.edit + '</small></h3>' +
       '<div class="ed-g">' + fld('Nombre', '<input data-ed="name" value="' + esc(d.name) + '" maxlength="40">') + fld('Camiseta', '<input data-ed="shirt" value="' + esc(d.shirt) + '" maxlength="22">') +
@@ -119,8 +121,9 @@
     edCerrar() { cerrarHoja(); },
     edRestablecer() { E.draft = copia(LJ.mazos[E.mazo].jug[E.edit]); E.aviso = ''; abrirHoja(); },
     edHab(d, el) {
-      const t = tokens(E.draft.skill); const i = t.indexOf(d.h); if (i >= 0) t.splice(i, 1); else t.push(d.h);
-      E.draft.skill = t.join(' | '); el.classList.toggle('on'); const inp = $('#ed-skill'); if (inp) inp.value = E.draft.skill; pintarPrevia();
+      let t = tokens(E.draft.skill); const h = esCrack(d.h); // un solo nivel de cada habilidad de crack
+      if (t.includes(d.h)) t = t.filter((x) => x !== d.h); else { if (h) t = t.filter((x) => esCrack(x) !== h); t.push(d.h); }
+      E.draft.skill = t.join(' | '); document.querySelectorAll('.ed-hab button').forEach((b) => b.classList.toggle('on', t.includes(b.dataset.h))); const inp = $('#ed-skill'); if (inp) inp.value = E.draft.skill; pintarPrevia();
     },
     edEntrar() {
       const mail = ($('#ed-mail') || {}).value, clave = ($('#ed-clave') || {}).value; if (!mail || !clave) return toast('Escribe el correo y la contraseña');

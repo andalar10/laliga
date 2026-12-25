@@ -210,7 +210,7 @@
         '<div class="row" style="margin-top:10px"><span class="grow">Sistema de juego de cada entrenador</span><button class="sm' + (o.tacticas !== 'elegir' ? ' on' : '') + '" data-a="optTacticas" data-v="azar">al azar</button><button class="sm' + (o.tacticas === 'elegir' ? ' on' : '') + '" data-a="optTacticas" data-v="elegir">lo elige cada uno</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Liga: rivales sin entrenador</span><button class="sm' + (o.relleno !== 'no' ? ' on' : '') + '" data-a="optRelleno" data-v="auto">completar a 4, 6 u 8</button><button class="sm' + (o.relleno === 'no' ? ' on' : '') + '" data-a="optRelleno" data-v="no">solo entrenadores</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Habilidades de crack</span><button class="sm' + (o.reglasPropias ? ' on' : '') + '" data-a="optReglas">' + (o.reglasPropias ? 'Activadas' : 'Desactivadas') + '</button></div>' +
-        '<details class="mut sm" style="margin-top:6px"><summary>¿Qué hace cada una?</summary>' + HAB_CRACK.map((x) => '<div style="margin-top:4px"><b>' + x[0] + '</b> (' + x[1] + '): ' + x[2] + '</div>').join('') + '</details>' +
+        '<details class="mut sm" style="margin-top:6px"><summary>¿Qué hace cada una?</summary>' + '<div style="margin-top:4px">Van por niveles: cuando toca, se tira el dado y actúan con los números de la carta. <b>1</b> es buena, <b>1-2</b> muy buena y <b>1-2-3</b> la mejor.</div>' + HAB_CRACK.map((x) => '<div style="margin-top:4px"><b>' + x[0] + '</b> (' + x[1] + '): ' + x[2] + '</div>').join('') + '</details>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Narración de los partidos</span><button class="sm' + (narra() ? ' on' : '') + '" data-a="narrar">' + (narra() ? 'Con narración' : 'Sin narración (más rápido)') + '</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Al completar las vueltas…</span><button class="sm' + (o.finVueltas === 'detener' ? ' on' : '') + '" data-a="optFin" data-v="detener">deja de jugar</button><button class="sm' + (o.finVueltas === 'seguir' ? ' on' : '') + '" data-a="optFin" data-v="seguir">sigue hasta el final</button></div></div>';
       h += '<div class="row">' + (!yoP ? '<button class="grow" data-a="jugarAqui">🎮 Jugar también desde este dispositivo</button>' : '') + '<button class="pri grow" data-a="iniciar"' + (E.jugadores.length < 2 ? ' disabled' : '') + '>▶ Empezar partida</button></div>' + (E.jugadores.length < 2 ? '<div class="mut sm c" style="margin-top:6px">Hacen falta al menos 2 entrenadores</div>' : '');
@@ -360,12 +360,13 @@
     }).join('');
   }
   const HAB_CRACK = [
-    ['🧤 Salvador', 'porteros', 'cuando el balón va dentro, tira otra vez y lo salva con los números de su carta.'],
-    ['🧱 Muralla', 'defensas', 'una vez por partido se cruza en un tiro a puerta rival y lo tapa con 5 o 6.'],
-    ['👁️ Visión de juego', 'medios', 'si su primera tirada es mala, la repite una vez.'],
-    ['✨ Pase de oro', 'medios', 'si asiste a un delantero, este repite su primera tirada si es mala.'],
-    ['🎯 Killer', 'delanteros', 'si su primera tirada es mala, la repite una vez. Además, una vez por partido caza el rechace si el portero para su tiro.'],
+    ['🧤 Salvador', 'porteros', 'si el balón va dentro, lo salva in extremis.'],
+    ['🧱 Muralla', 'defensas', 'si el rival tira a puerta, tapa el tiro antes de que llegue al portero.'],
+    ['👁️ Visión de juego', 'medios', 'si su acción sale mala, la repite.'],
+    ['✨ Pase de oro', 'medios', 'si asiste a un delantero, lo deja solo: tiro a puerta directo.'],
+    ['🎯 Killer', 'delanteros', 'si el portero para su tiro, marca de rechace; si su acción sale mala, la repite.'],
   ];
+  const nums = (n) => (n || [1]).join(', ');
   function textoPaso(pt) {
     if (pt.paso === 'alineacion') { const f = Mo.pendientesPartido(A.E).map((x) => nombreDe(x.eq)); return '📋 ' + f.join(' y ') + (f.length > 1 ? ' preparan' : ' prepara') + ' la alineación'; }
     if (pt.paso === 'mas90') return "⏱️ Fin del partido: se pueden jugar cartas «GOL +90'»";
@@ -375,6 +376,7 @@
       case 'accion': return '🎲 ' + nom + ' tira el dado: acción ' + (j.carta ? 'de ' + Mo.carta(j.carta).name : 'del sistema (' + (j.slot ? 'casilla sin futbolista' : 'sin entrenador') + ')');
       case 'extra': return '🎯 ' + nom + ' tira el dado para ' + ({ pf: 'el penalti', ld: 'el libre directo', co: 'el córner' })[j.tipo];
       case 'portero': return '🧤 ' + nom + ' tira con su portero (' + (j.tipo === 'pc' ? 'penalti en contra' : 'tiro a puerta') + ')';
+      case 'crack': return ({ killer: '🎯 ', vision: '👁️ ', oro: '✨ ' })[j.hab] + nom + ' tira el dado: ' + ({ killer: '¿actúa el «Killer» de ', vision: '¿actúa la «Visión de juego» de ', oro: '¿sale el «Pase de oro» de ' })[j.hab] + Mo.carta(j.carta).name + '?';
       case 'muralla': return '🧱 ' + nom + ' tira el dado: ¿tapa el tiro ' + Mo.carta(j.muralla).name + '?';
       case 'salvador': return '🧤 ¡Va dentro! ' + nom + ' tira el dado: ¿lo salva in extremis?';
       case 'var': return '📺 ' + nom + ' puede usar el VAR';
@@ -429,7 +431,8 @@
       return '<div class="mut sm c" style="margin:8px 0 4px">Número del dado → futbolista de ' + LJ.liga.NOM_LINEA[j.linea] + ' de ' + esc(nombreDe(j.eq)) + '</div><div class="lin-jug">' + ss.map((x) =>
         '<div class="fila-j' + (x.carta ? '' : ' vacio') + '"><span class="nums">' + x.nums.map((n) => '<i>' + n + '</i>').join('') + '</span>' + (x.carta ? cartaHTML(x.carta, { mini: true }) : '<span class="sin">Sin futbolista · valen las acciones del sistema</span>') + '</div>').join('') + '</div>';
     }
-    if (j.paso === 'muralla') return '<div class="act-mini" style="margin-top:8px">' + cartaHTML(j.muralla, { mini: true }) + '</div><div class="mut sm c" style="margin:6px 0">Con <b>5–6</b> tapa el tiro; con 1–4 tiene que responder su portero.</div>';
+    if (j.paso === 'crack') return '<div class="act-mini" style="margin-top:8px">' + cartaHTML(j.carta, { mini: true }) + '</div><div class="mut sm c" style="margin:6px 0">Con <b>' + nums(j.nums) + '</b> ' + (j.hab === 'oro' ? 'deja solo al delantero: tiro a puerta directo. Con otro número es una asistencia normal.' : j.motivo === 'mala' ? 'repite la acción. Con otro número vale «' + esc((LJ.mazo.acts[j.cara] || {}).n || '') + '».' : 'marca de rechace. Con otro número acaba la jugada.') + '</div>';
+    if (j.paso === 'muralla') return '<div class="act-mini" style="margin-top:8px">' + cartaHTML(j.muralla, { mini: true }) + '</div><div class="mut sm c" style="margin:6px 0">Con <b>' + nums(j.nums) + '</b> tapa el tiro; con otro número tiene que responder su portero.</div>';
     if (j.paso === 'portero' || j.paso === 'salvador') {
       const al2 = pt.al[j.quien]; const sl = al2 && al2.find((x) => x.pos === 'POR'); const gk = sl && sl.carta ? Mo.carta(sl.carta) : null;
       const hab = gk && gk.skill ? '<div class="mut sm c">Habilidad: <b>' + esc(gk.skill) + '</b></div>' : '';
