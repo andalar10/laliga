@@ -2,6 +2,16 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.18 — Compartir el juego · 2026-12-25
+
+- **Compartir el juego** desde la pantalla de inicio: muestra la dirección de la app (también si está instalada), y permite copiarla, enviarla por WhatsApp o abrir el menú de compartir del dispositivo.
+- **Compartir la sala**: las mismas opciones con el enlace de la partida, junto a «Copiar enlace», que sigue igual.
+- La caché de la app pasa a `lj-v19`.
+
+### Comprobaciones anti-regresión (añadidas)
+45. `tests/test_compartir.py`: enlace del juego y de la sala (con código y huella), copiar, WhatsApp, menú del dispositivo, Escape y sin scroll horizontal en móvil, tableta, ordenador y TV.
+46. `grep` en `ui.js`: `compartir`, `compartirJuego`, `compartirSala`, `copiarLink`, `enlaceSala`.
+
 ## v0.17 — Música propia para la fase 1 · 2026-12-25
 
 - **Música de fondo en la fase 1**: mientras se forman los equipos suena «Funked Up», de Joth (funk instrumental, licencia CC0, [OpenGameArt](https://opengameart.org/content/funked-up)), con las tres barajas. Suena más baja que las otras, para oír bien el dado y los efectos, y se repite sin corte.
