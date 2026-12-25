@@ -31,6 +31,7 @@ function tomarInvitacion() { try { const c = sessionStorage.getItem(INVITA); ses
 function pantallaAcceso() {
   turno++; abierta = null; cerrarHojas();
   pintar(el('main', { clase: 'acceso' }, el('div', { clase: 'papel' },
+    el('img', { clase: 'logo', src: '/iconos/app-192.png', alt: '', width: '96', height: '96' }),
     titulo('Partidos de liga'),
     el('p', {}, 'El calendario del juego de mesa, sin gastar hojas. Apuntas los goles y la clasificación se calcula sola.'),
     boton('Entrar con Google', conEspera(api.entrar, 'Abriendo Google…'), 'principal'), botonInstalar())));

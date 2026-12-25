@@ -4,7 +4,7 @@
 const CACHE = 'partidos-v2';
 const FICHEROS = ['/', '/css/estilos.css', '/css/fuentes/barlow-latin-500-normal.woff2', '/css/fuentes/barlow-latin-700-normal.woff2',
   '/css/fuentes/big-shoulders-display-latin-900-normal.woff2', '/js/vendor/supabase.js', '/js/config.js', '/js/app.js', '/js/api.js', '/js/liga.js',
-  '/js/ui.js', '/js/pendientes.js', '/js/copia.js', '/js/instalar.js', '/js/flechas.js', '/manifest.webmanifest', '/iconos/icono.svg', '/iconos/app-192.png'];
+  '/js/ui.js', '/js/pendientes.js', '/js/copia.js', '/js/instalar.js', '/js/flechas.js', '/manifest.webmanifest', '/iconos/app-48.png', '/iconos/app-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHEROS))); });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

@@ -2,6 +2,7 @@
 
 ## 1.1 (25-12-2026)
 - Botón «Instalar app» en el acceso y en «Mis ligas», con instrucciones si el navegador no la instala solo.
+- Icono propio elegido por Andrés, adaptado a Android, iPhone y ordenador.
 - Sin conexión también se abren las ligas ya vistas, aunque la sesión haya caducado, y se sigue apuntando.
 - Si dos personas apuntan distinto el mismo partido, la app lo enseña y pregunta en vez de pisar el resultado.
 - Quien crea la liga ve quién ha entrado, puede quitar a alguien y cambiar el código.

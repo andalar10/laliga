@@ -15,6 +15,6 @@ const pasos = () => (esIos()
 
 export const botonInstalar = clase => !instalada() && boton('Instalar app', async () => {
   if (evento) { const e = evento; evento = null; await e.prompt(); return; } // cada aviso del navegador vale una sola vez
-  hoja('Instalar la app', cerrar => [el('h2', {}, 'Instalar la app'), el('p', {}, 'Tendrás su icono y se abrirá a pantalla completa.'),
+  hoja('Instalar la app', cerrar => [el('img', { clase: 'logo', src: '/iconos/app-192.png', alt: '', width: '96', height: '96' }), el('h2', {}, 'Instalar la app'), el('p', {}, 'Tendrás su icono y se abrirá a pantalla completa.'),
     el('ol', { clase: 'pasos' }, pasos().map(p => el('li', {}, p))), boton('Entendido', cerrar, 'principal')]);
 }, `instalar ${clase || ''}`);

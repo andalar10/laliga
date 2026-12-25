@@ -35,6 +35,7 @@ label,legend{font-weight:700}
 .ficha{flex:none;width:1.15rem;height:1.15rem;border-radius:50%;box-shadow:inset 0 0 0 2px rgb(0 0 0/.35);display:inline-block}
 .ficha.grande{width:2rem;height:2rem}
 .c0{background:#d9281f}.c1{background:#1f63c9}.c2{background:#ffcf1f}.c3{background:#23a455}.c4{background:#f47a16}.c5{background:#7b3fb5}
+.logo{width:6rem;height:6rem}.hoja .logo{justify-self:center}
 .fichas{display:flex;gap:.3rem;justify-content:center}
 
 .acceso{min-height:100dvh;display:grid;align-content:center;max-width:26rem}
