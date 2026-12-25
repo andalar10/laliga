@@ -1,5 +1,15 @@
 # Historial de funciones
 
+## 1.1 (25-12-2026)
+- Botón «Instalar app» en el acceso y en «Mis ligas», con instrucciones si el navegador no la instala solo.
+- Sin conexión también se abren las ligas ya vistas, aunque la sesión haya caducado, y se sigue apuntando.
+- Si dos personas apuntan distinto el mismo partido, la app lo enseña y pregunta en vez de pisar el resultado.
+- Quien crea la liga ve quién ha entrado, puede quitar a alguien y cambiar el código.
+- Los enlaces de invitación preguntan antes de unirte. Máximo de 30 ligas creadas por cuenta.
+- El marcador cabe entero con el móvil apaisado; dos columnas en tableta; letra grande y manejo con flechas en la tele.
+- Goles a favor visibles en el móvil. «Mis ligas» enseña quién juega y no repite nombres.
+- Los botones dicen qué están haciendo y los errores desaparecen al corregirlos.
+
 ## 1.0 (25-12-2026)
 - Entrar con Google.
 - Crear ligas de 4 o 6 equipos con nombre, color de ficha y sorteo del orden.

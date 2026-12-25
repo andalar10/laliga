@@ -3,13 +3,14 @@
 -- Imita lo justo de Supabase, aplica la migración y comprueba quién puede hacer qué.
 create role anon; create role authenticated;
 create schema auth; grant usage on schema auth to anon, authenticated;
-create table auth.users (id uuid primary key);
+create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
 create table auth.identities (user_id uuid, provider text);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant execute on functions to anon, authenticated;
 \ir ../db/001_partidos.sql
-insert into auth.users values ('00000000-0000-4000-8000-0000000000a1'), ('00000000-0000-4000-8000-0000000000a2'), ('00000000-0000-4000-8000-0000000000a3');
+\ir ../db/002_control_y_conflictos.sql
+insert into auth.users values ('00000000-0000-4000-8000-0000000000a1', 'a@x.es', '{"full_name":"Ana"}'), ('00000000-0000-4000-8000-0000000000a2', 'beto@x.es', null), ('00000000-0000-4000-8000-0000000000a3', 'c@x.es', null);
 insert into auth.identities values ('00000000-0000-4000-8000-0000000000a1', 'google'), ('00000000-0000-4000-8000-0000000000a2', 'google'), ('00000000-0000-4000-8000-0000000000a3', 'email');
 create table public.t (id uuid, cod text); grant all on public.t to authenticated;
 
@@ -27,13 +28,22 @@ set role authenticated;
 set app.uid = '00000000-0000-4000-8000-0000000000a1';
 insert into public.t select public.pl_crear('Prueba', '[{"n":"A","c":0},{"n":"B","c":1},{"n":"C","c":2},{"n":"D","c":3}]'), null;
 update public.t set cod = (select codigo from public.pl_ligas);
-insert into public.pl_resultados select id, 0, 2, 1 from public.t;
-insert into public.pl_resultados as r (liga_id, partido, gl, gv) select id, 0, 3, 1 from public.t
-  on conflict (liga_id, partido) do update set liga_id = excluded.liga_id, partido = excluded.partido, gl = excluded.gl, gv = excluded.gv;
+select filas('select 1 from public.t where (public.pl_anotar(id, 0, 2, 1, null, null) ->> ''ok'')::boolean = true', 1);
+select filas('select 1 from public.t where (public.pl_anotar(id, 0, 3, 1, 2, 1) ->> ''ok'')::boolean = true', 1);
+-- Con una base vieja no pisa y devuelve lo que hay; repetir lo mismo no es un choque
+select filas('select 1 from public.t where (public.pl_anotar(id, 0, 9, 9, 2, 1) ->> ''ok'')::boolean = false', 1);
+select filas('select 1 from public.t where (public.pl_anotar(id, 0, 3, 1, 2, 1) ->> ''ok'')::boolean = true', 1);
+select filas('select 1 from public.t where (public.pl_anotar(id, 0, null, null, null, null) ->> ''ok'')::boolean = false', 1);
+select filas('select 1 from public.t where (public.pl_anotar(id, 5, 0, 0, null, null) ->> ''ok'')::boolean = true', 1);
+select filas('select 1 from public.t where (public.pl_anotar(id, 5, null, null, 0, 0) ->> ''ok'')::boolean = true', 1);
+select debe_fallar('insert into public.pl_resultados select id, 1, 0, 0 from public.t');
+select debe_fallar('delete from public.pl_resultados');
+select debe_fallar('update public.pl_resultados set gl = 9');
+select debe_fallar('select public.pl_anotar(id, 1, 0, null, null, null) from public.t');
 select filas('select 1 from public.pl_resultados where gl = 3', 1);
 select filas('update public.pl_ligas set nombre = ''Otra''', 1);
-select debe_fallar('insert into public.pl_resultados select id, 12, 0, 0 from public.t');
-select debe_fallar('insert into public.pl_resultados select id, 1, -1, 0 from public.t');
+select debe_fallar('select public.pl_anotar(id, 12, 0, 0, null, null) from public.t');
+select debe_fallar('select public.pl_anotar(id, 1, -1, 0, null, null) from public.t');
 select debe_fallar('select public.pl_crear(''x'', ''[{"n":"A","c":9}]'')');
 select debe_fallar('update public.pl_ligas set creador = ''00000000-0000-4000-8000-0000000000a2''');
 select debe_fallar('update public.pl_ligas set equipos = equipos || ''[{"n":"E","c":4},{"n":"F","c":5}]''');
@@ -43,27 +53,45 @@ select filas('delete from public.pl_miembros', 0);
 set app.uid = '00000000-0000-4000-8000-0000000000a2';
 select filas('select 1 from public.pl_ligas', 0);
 select filas('select 1 from public.pl_resultados', 0);
-select filas('update public.pl_resultados set gl = 9', 0);
-select debe_fallar('insert into public.pl_resultados select id, 1, 0, 0 from public.t');
+select debe_fallar('select public.pl_anotar(id, 1, 0, 0, null, null) from public.t');
+select filas('select 1 from public.t, public.pl_ver_invitacion(cod) v where v.nombre = ''Otra'' and not v.miembro', 1);
 select filas('select 1 where public.pl_unirse(''ZZZZZZZZ'') is null', 1);
 select filas('select 1 from public.t where public.pl_unirse(lower(cod)) = id', 1);
-insert into public.pl_resultados select id, 1, 0, 0 from public.t;
+select filas('select public.pl_anotar(id, 1, 0, 0, null, null) from public.t', 1);
+select filas('select 1 from public.t, public.pl_personas(id)', 0);
+select debe_fallar('select public.pl_cambiar_codigo(id) from public.t');
+select debe_fallar('select public.pl_expulsar(id, ''00000000-0000-4000-8000-0000000000a1'') from public.t');
 select filas('select 1 from public.pl_resultados', 2);
 select filas('update public.pl_ligas set nombre = ''hack''', 0);
 select filas('delete from public.pl_ligas', 0);
+-- A lo ve por su nombre, lo quita y el código viejo deja de valer
+set app.uid = '00000000-0000-4000-8000-0000000000a1';
+select filas('select 1 from public.t, public.pl_personas(id) p where p.nombre in (''Ana'', ''beto'')', 2);
+select debe_fallar('select public.pl_expulsar(id, ''00000000-0000-4000-8000-0000000000a1'') from public.t');
+select filas('select public.pl_expulsar(id, ''00000000-0000-4000-8000-0000000000a2'') from public.t', 1);
+set app.uid = '00000000-0000-4000-8000-0000000000a2';
+select filas('select 1 from public.pl_ligas', 0);
+select filas('select 1 from public.t where public.pl_unirse(cod) is null', 1);
+-- Con el nuevo entra, y puede salirse
+set app.uid = '00000000-0000-4000-8000-0000000000a1'; update public.t set cod = (select codigo from public.pl_ligas);
+set app.uid = '00000000-0000-4000-8000-0000000000a2';
+select filas('select 1 from public.t where public.pl_unirse(cod) = id', 1);
 select filas('delete from public.pl_miembros', 1);
 select filas('select 1 from public.pl_ligas', 0);
 -- C no entró con Google
 set app.uid = '00000000-0000-4000-8000-0000000000a3';
 select debe_fallar('select public.pl_crear(''x'', ''[{"n":"A","c":0},{"n":"B","c":1},{"n":"C","c":2},{"n":"D","c":3}]'')');
 select debe_fallar('select public.pl_unirse(cod) from public.t');
+select filas('select 1 from public.t, public.pl_ver_invitacion(cod)', 0);
 -- Sin sesión
 set role anon; set app.uid = '';
 select debe_fallar('select 1 from public.pl_ligas');
 select debe_fallar('select public.pl_unirse(''ZZZZZZZZ'')');
 select debe_fallar('select public.pl_es_miembro(null)');
+select debe_fallar('select public.pl_ver_invitacion(''ZZZZZZZZ'')');
 -- A borra: desaparece todo
 set role authenticated; set app.uid = '00000000-0000-4000-8000-0000000000a1';
+select debe_fallar('select public.pl_crear(''L'' || g, ''[{"n":"A","c":0},{"n":"B","c":1},{"n":"C","c":2},{"n":"D","c":3}]'') from generate_series(1, 30) g');
 select filas('delete from public.pl_ligas', 1);
 reset role;
 select filas('select 1 from public.pl_resultados', 0);

@@ -13,7 +13,7 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, dir
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f'http://127.0.0.1:{srv.server_port}'
 YO = '00000000-0000-4000-8000-000000000001'
-ligas, estado = {}, {'red': True}
+ligas, estado, miembro, gente = {}, {'red': True}, set(), {'00000000-0000-4000-8000-000000000002': 'Beto García'}
 
 def api(route):
     q = route.request; u = up.urlparse(q.url); p = {k: v[0] for k, v in up.parse_qs(u.query).items()}
@@ -25,13 +25,21 @@ def api(route):
     if f == 'pl_crear':
         i = f'00000000-0000-4000-9000-{len(ligas):012d}'
         ligas[i] = {'id': i, 'codigo': f'ABCDEFG{len(ligas) + 2}', 'nombre': d['p_nombre'], 'equipos': d['p_equipos'], 'creador': YO, 'creado_en': f'2026-12-25T10:00:{len(ligas):02d}Z', 'r': {}}
-        return ok(i)
+        miembro.add(i); return ok(i)
     if f == 'logout': return ok(s=204)
+    if f == 'pl_ver_invitacion': return ok([{'id': l['id'], 'nombre': l['nombre'], 'miembro': l['id'] in miembro} for l in ligas.values() if l['codigo'] == d['p_codigo'].upper()])
+    if f == 'pl_personas': return ok([{'id': YO, 'nombre': 'Andrea', 'creador': True}] + [{'id': k, 'nombre': v, 'creador': False} for k, v in gente.items()])
+    if f in ('pl_expulsar', 'pl_cambiar_codigo'):
+        if f == 'pl_expulsar': gente.pop(d['p_persona'])
+        ligas[d['p_liga']]['codigo'] = 'NEWCDE23'; return ok('NEWCDE23')
+    if f == 'pl_anotar':
+        r = ligas[d['p_liga']]['r']; par = lambda a: None if d[f'p_{a}gl'] is None else {'gl': d[f'p_{a}gl'], 'gv': d[f'p_{a}gv']}
+        hay, nuevo = r.get(d['p_partido']), par('')
+        if hay != nuevo and hay != par('base_'): return ok({'ok': False, 'gl': (hay or {}).get('gl'), 'gv': (hay or {}).get('gv')})
+        if nuevo: r[d['p_partido']] = nuevo
+        else: r.pop(d['p_partido'], None)
+        return ok({'ok': True})
     if f == 'pl_unirse': return ok(next((l['id'] for l in ligas.values() if l['codigo'] == d['p_codigo'].upper()), None))
-    if f == 'pl_resultados':
-        if q.method == 'POST': ligas[d['liga_id']]['r'][d['partido']] = {'gl': d['gl'], 'gv': d['gv']}
-        else: ligas[p['liga_id'][3:]]['r'].pop(int(p['partido'][3:]), None)
-        return ok(s=201)
     if f == 'pl_ligas':
         i = p.get('id', '')[3:]
         if q.method == 'PATCH': ligas[i].update(d); return ok(s=204)
@@ -69,7 +77,7 @@ with sync_playwright() as pw:
     b('Nueva liga').click()
     for i, x in enumerate(['Ana', 'Beto', 'Ana', 'Dani']): pg.get_by_label(f'Nombre del jugador {i + 1}').fill(x)
     b('Empezar la liga').click(); expect(pg.get_by_text('Hay dos equipos con el mismo nombre')).to_be_visible()
-    pg.get_by_label('Nombre del jugador 3').fill('Carla'); foto('nueva')
+    pg.get_by_label('Nombre del jugador 3').fill('Carla'); expect(pg.get_by_text('Hay dos equipos con el mismo nombre')).to_have_count(0); foto('nueva')
     b('Empezar la liga').click(); expect(pg.get_by_text('1ª jornada')).to_be_visible(); foto('liga-vacia')
     pg.get_by_role('button', name='Ana contra Beto. Anotar resultado').click(); b('Sumar un gol a Ana').click(); foto('marcador')
     pg.keyboard.press('Escape'); pg.get_by_role('button', name='Ana contra Beto. Anotar resultado').click()
@@ -82,7 +90,7 @@ with sync_playwright() as pw:
     expect(pg.get_by_text('Hay resultados sin enviar')).to_have_count(0)
     assert next(iter(ligas.values()))['r'] == {0: {'gl': 2, 'gv': 0}, 1: {'gl': 1, 'gv': 1}}
     fila = lambda i: pg.locator('tbody tr').nth(i).inner_text().split()
-    assert fila(0) == ['1', 'Ana', '1', '1', '0', '0', '+2', '3'], fila(0)
+    assert fila(0) == ['1', 'Ana', '1', '0', '0', '2', '+2', '3'], fila(0)
     b('Ir a la 2ª jornada').click()
     # Otra persona apunta desde su móvil
     next(iter(ligas.values()))['r'][2] = {'gl': 0, 'gv': 4}; pg.evaluate('dispatchEvent(new Event("online"))')
@@ -96,6 +104,16 @@ with sync_playwright() as pw:
         b(f'Ir a la {j}ª jornada').click(); anota(x[0], 1, x[1], 0); anota(y[0], 0, y[1], 1)
     expect(pg.get_by_role('heading', name='Ana', exact=True)).to_be_visible(); foto('campeon')
     b('Ver la clasificación').click(); foto('final')
+    # Choque: sin red se corrige un partido que otra persona ha cambiado mientras tanto
+    liga = next(iter(ligas.values())); estado['red'] = False
+    pg.get_by_role('button', name='Ana 1, Dani 0. Cambiar resultado').click(); b('Sumar un gol a Ana').click(); b('Guardar resultado').click()
+    expect(pg.get_by_text('Hay resultados sin enviar')).to_be_visible(); liga['r'][10] = {'gl': 5, 'gv': 0}
+    estado['red'] = True; pg.evaluate('dispatchEvent(new Event("online"))')
+    expect(pg.get_by_text('Ana 5 – 0 Dani')).to_be_visible(); expect(pg.get_by_text('Ana 2 – 0 Dani')).to_be_visible(); foto('choque'); assert liga['r'][10]['gl'] == 5
+    b('Poner el mío').click(); expect(pg.get_by_role('button', name='Ana 2, Dani 0. Cambiar resultado')).to_be_visible(); pg.wait_for_timeout(200); assert liga['r'][10] == {'gl': 2, 'gv': 0}
+    # Quién ha entrado y código
+    b('Opciones').click(); b('Personas y código').click(); expect(pg.get_by_text('Beto García')).to_be_visible(); foto('personas')
+    b('Quitar a Beto García').click(); b('Quitar').click(); expect(pg.get_by_text('NEWCDE23')).to_be_visible(); expect(pg.get_by_text('Beto García')).to_have_count(0); b('Volver').click()
     # Repetir con los mismos y borrar
     b('Opciones').click(); foto('opciones'); b('Otra liga con los mismos').click()
     expect(pg.get_by_label('Nombre del jugador 4')).to_have_value('Dani'); b('Cancelar').click()
@@ -106,10 +124,32 @@ with sync_playwright() as pw:
     for i, x in enumerate(['Maximiliano José A.', 'Papá', 'Mamá', 'Rival sin entrenador', 'Lucía', 'Abuelo']): pg.get_by_label(f'Nombre del jugador {i + 1}').fill(x)
     foto('nueva-6'); b('Empezar la liga').click(); anota('Maximiliano José A.', 12, 'Papá', 10); anota('Mamá', 1, 'Rival sin entrenador', 0); anota('Lucía', 2, 'Abuelo', 2); foto('liga-6')
     if CAP: pg.screenshot(path=f'{CAP}/liga-6-entera.png', full_page=True)
-    pg.set_viewport_size({'width': 320, 'height': 640}); foto('320'); pg.set_viewport_size({'width': 1280, 'height': 800}); foto('escritorio')
+    pg.set_viewport_size({'width': 320, 'height': 640}); foto('320'); 
+    for w, h, nom in ((768, 1024, 'tableta'), (1280, 800, 'escritorio'), (1920, 1080, 'tele'), (3840, 2160, 'tele-4k'), (844, 390, 'apaisado')): pg.set_viewport_size({'width': w, 'height': h}); foto(nom)
+    pg.get_by_role('button', name='Mamá 1, Rival sin entrenador 0. Cambiar resultado').click(); foto('apaisado-marcador')
+    for w, h in ((844, 390), (667, 375), (568, 320)):
+        pg.set_viewport_size({'width': w, 'height': h})
+        for t in ('Guardar resultado', 'Cancelar', 'Borrar resultado', 'Sumar un gol a Mamá', 'Quitar un gol a Rival sin entrenador'):
+            c = b(t).bounding_box(); assert c['y'] >= 0 and c['y'] + c['height'] <= h and c['height'] >= 40, (w, h, t, c)
+    b('Cancelar').click()
+    # Mando de la tele: flechas y Aceptar bastan para apuntar
+    pg.set_viewport_size({'width': 1920, 'height': 1080}); pg.evaluate('document.activeElement.blur()'); pg.keyboard.press('ArrowDown')
+    foco = lambda: pg.evaluate('document.activeElement.getAttribute("aria-label") || document.activeElement.textContent')
+    assert foco().startswith('Maximiliano'), foco()
+    pg.keyboard.press('ArrowDown'); pg.keyboard.press('ArrowDown'); assert foco().startswith('Lucía 2'), foco()
+    pg.keyboard.press('Enter'); b('Sumar un gol a Lucía').focus(); pg.keyboard.press('Enter'); pg.keyboard.press('ArrowRight'); assert foco() == 'Sumar un gol a Abuelo', foco()
+    for _ in range(5):
+        if foco() == 'Guardar resultado': break
+        pg.keyboard.press('ArrowDown')
+    assert foco() == 'Guardar resultado', foco(); foto('tele-marcador'); pg.keyboard.press('Enter'); expect(pg.get_by_role('button', name='Lucía 3, Abuelo 2. Cambiar resultado')).to_be_visible()
     pg.set_viewport_size({'width': 390, 'height': 844}); b('Mis ligas').click(); expect(pg.locator('.liga')).to_have_count(2); foto('mis-ligas')
-    # Enlace de invitación
-    cod = next(iter(ligas.values()))['codigo']; pg.goto(f'{URL}/?liga={cod}'); expect(pg.get_by_role('heading', name='Clasificación')).to_be_visible(); assert pg.url == URL + '/'
+    assert len(set(l['nombre'] for l in ligas.values())) == 2
+    # Instalar: explicación si el navegador no ofrece instalador; instalador propio si lo ofrece
+    b('Instalar app').click(); expect(pg.get_by_role('heading', name='Instalar la app')).to_be_visible(); foto('instalar'); b('Entendido').click()
+    pg.evaluate('() => { const e = new Event("beforeinstallprompt"); e.prompt = async () => { window.ofrecido = true; }; dispatchEvent(e); }'); b('Instalar app').click(); assert pg.evaluate('window.ofrecido')
+    pg.evaluate('dispatchEvent(new Event("appinstalled"))'); expect(b('Instalar app')).to_have_count(0)
+    # Enlace de invitación: pregunta antes de unir; si ya estás dentro, abre
+    x = next(iter(ligas.values())); cod = x['codigo']; miembro.discard(x['id']); pg.goto(f'{URL}/?liga={cod}'); expect(pg.get_by_role('heading', name='¿Unirte a')).to_be_visible(); foto('invitacion'); b('Unirme').click(); expect(pg.get_by_role('heading', name='Clasificación')).to_be_visible(); assert pg.url == URL + '/'
     b('Opciones').click(); b('Borrar la liga').click(); b('Borrar la liga').click(); expect(pg.locator('.liga')).to_have_count(1)
     b('Unirme con un código').click(); pg.get_by_label('Código de la liga').fill('zzzzzzzz'); b('Unirme').click(); expect(pg.get_by_text('No hay ninguna liga con ese código')).to_be_visible()
     b('Cancelar').click(); b('Cuenta').click(); b('Cerrar sesión').click(); expect(b('Entrar con Google')).to_be_visible()

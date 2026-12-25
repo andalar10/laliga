@@ -34,10 +34,14 @@ export function hoja(nombre, montar) {
 }
 export const cerrarHojas = () => document.querySelectorAll('dialog').forEach(d => d.close());
 
-// Evita dobles pulsaciones y enseña el error junto al botón que ha fallado.
-export const conEspera = fn => async e => {
-  const b = e.currentTarget, previo = b.parentElement.querySelector(':scope > .fallo');
-  previo?.remove(); b.disabled = true;
+// Evita dobles pulsaciones, dice qué está pasando y enseña el error junto al botón que ha fallado.
+export const conEspera = (fn, ocupado) => async e => {
+  const b = e.currentTarget, texto = b.textContent;
+  b.parentElement.querySelector(':scope > .fallo')?.remove();
+  b.disabled = true; b.setAttribute('aria-busy', 'true');
+  if (ocupado) b.textContent = ocupado;
   try { await fn(); } catch (err) { if (!err.codigo) console.error(err); if (b.isConnected) b.before(error(err.codigo ? err.message : 'Algo ha fallado. Vuelve a intentarlo.')); }
-  finally { b.disabled = false; }
+  finally { b.disabled = false; b.removeAttribute('aria-busy'); b.textContent = texto; }
 };
+// Al corregir un campo, el error anterior deja de tener sentido.
+document.addEventListener('input', e => e.target.closest('.papel, .hoja')?.querySelectorAll('.fallo').forEach(f => f.remove()));

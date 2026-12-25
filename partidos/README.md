@@ -3,8 +3,9 @@
 El calendario en papel del juego de mesa, en una app: se apuntan los goles y la clasificación se calcula sola. Es independiente del juego digital de `digital/` y no comparte código con él. HTML, CSS y JS sin compilación.
 
 ## Piezas
-- `js/liga.js`: calendario impreso y clasificación (reglas puras, con tests). `js/app.js`: pantallas. `js/api.js`: sesión y datos. `js/pendientes.js`: resultados anotados sin conexión. `js/ui.js`: elementos y ventanas.
-- `db/001_partidos.sql`: tablas `pl_ligas`, `pl_miembros` y `pl_resultados` en el proyecto de Supabase `andalar-projects` (migración `pl_partidos_init`).
+- `js/liga.js`: calendario impreso y clasificación (reglas puras, con tests). `js/app.js`: pantallas. `js/api.js`: sesión y datos. `js/pendientes.js`: resultados anotados sin conexión y choques entre personas. `js/copia.js`: última copia de las ligas. `js/instalar.js`: instalar la app. `js/flechas.js`: foco con flechas o mando. `js/ui.js`: elementos y ventanas.
+- `sw.js`: guarda la app para abrirla sin conexión. Al añadir un fichero, sumarlo a `FICHEROS` y subir el número de `CACHE`.
+- `db/`, en orden: tablas `pl_ligas`, `pl_miembros` y `pl_resultados` en el proyecto de Supabase `andalar-projects` (migraciones `pl_partidos_init` y `pl_control_y_conflictos`). Los resultados se escriben solo con `pl_anotar`.
 - `js/vendor/supabase.js`: copia fija de supabase-js, la misma que usa `profe-aleman`. Fuentes Barlow y Big Shoulders Display, licencia OFL.
 
 ## Reglas
@@ -16,4 +17,4 @@ El calendario en papel del juego de mesa, en una app: se apuntan los goles y la 
 https://partidos-laliga-sandy.vercel.app. Proyecto de Vercel `partidos-laliga` con directorio raíz `partidos`, publicado desde la rama `partidos-app` con un despliegue manual (no está enlazado al repositorio). Su dirección debe estar en Supabase › Authentication › URL Configuration › Redirect URLs, o Google devolverá a otra app.
 
 ## Antes de entregar
-`npm test`, `npm run check` y `python3 tests/test_ui.py`. Si cambia la base de datos, `tests/test_rls.sql` en un Postgres local vacío. Actualizar `CHANGELOG.md`.
+`npm test`, `npm run check` `python3 tests/test_ui.py` y `python3 tests/test_sin_red.py`. Si cambia la base de datos, `tests/test_rls.sql` en un Postgres local vacío. Actualizar `CHANGELOG.md`.
