@@ -44,7 +44,7 @@
         anilloEstrellas(60, 84, 22, 31, 12, 2.7) + '<div class="d-ico">🏆</div><div class="d-logo">CHAMPIONS<small>26-27</small></div><div class="d-line"></div>';
     } else {
       m = '<svg class="d-bg" viewBox="0 0 60 84" preserveAspectRatio="none" aria-hidden="true"><polygon points="-5,60 40,-5 62,-5 62,8 8,84 -5,84" fill="#e8112d" opacity=".9"/><polygon points="22,84 62,28 62,50 40,84" fill="#e8112d" opacity=".75"/><polygon points="-5,30 22,-5 34,-5 -5,48" fill="#fff" opacity=".1"/><circle cx="30" cy="40" r="25" fill="none" stroke="#f2c14e" stroke-width=".7" opacity=".7"/><circle cx="30" cy="40" r="21" fill="none" stroke="#fff" stroke-width=".3" stroke-dasharray="1.5 1.5" opacity=".5"/></svg>' +
-        '<div class="d-ico">⚽</div><div class="d-logo">LALIGA<small>EL JUEGO · 26-27</small></div><div class="d-line"></div>';
+        '<div class="d-ico">⚽</div><div class="d-logo">LALIGA<small>' + (tema === 'original' ? 'ORIGINAL' : 'EL JUEGO') + ' · 26-27</small></div><div class="d-line"></div>';
     }
     return '<div class="carta dorso th-' + esc(tema) + (o.cls ? ' ' + o.cls : '') + '"' + (o.attr ? ' ' + o.attr : '') + '><div class="in">' + m + '</div></div>';
   }

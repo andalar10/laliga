@@ -1,19 +1,28 @@
 /* Datos y utilidades puras de la fase 2 (liga): calendario ida y vuelta, clasificación y acciones «impresas en el
  * sistema de juego» que usan los casilleros vacíos y los rivales sin entrenador.
- * Las acciones genéricas son una decisión provisional (el manual no las detalla): se editan en GENERICAS.
+ * GENERICAS son las impresas en las hojas reales de sistemas de juego (iguales en todas). RIVAL son las de los equipos
+ * sin entrenador (decisión provisional: el manual no las detalla).
  */
 (function (G) {
   'use strict';
   const LJ = (G.LJ = G.LJ || {});
   const LINEAS = ['DEF', 'MED', 'DEL'];
   const NOM_LINEA = { DEF: 'defensas', MED: 'medios', DEL: 'delanteros', POR: 'portero' };
-  /* Caras 1-6 que se usan cuando no hay carta de futbolista (casilla vacía o rival sin entrenador). */
+  /* Casilla vacía de un entrenador: caras 1-6 impresas en la hoja del sistema. Se puede variar el orden, no las seis acciones. */
   const GENERICAS = {
+    POR: ['GOL', 'GOL', 'GOL', 'GOL', 'GOL', 'PAR'],
+    DEF: ['PB', 'PC', 'GP', 'PC', 'GP', 'CO'],
+    MED: ['GP', 'LD', 'PB', 'PB', 'PC', 'GP'],
+    DEL: ['PB', 'PB', 'PB', 'PB', 'PF', 'PC'],
+  };
+  /* Rival sin entrenador. */
+  const RIVAL = {
     POR: ['GOL', 'PAR', 'GOL', 'PAR', 'GOL', 'PAR'],
     DEF: ['AM', 'AD', 'AM', 'AM', 'PB', 'PB'],
     MED: ['PA', 'AM', 'AD', 'AM', 'PB', 'TP'],
     DEL: ['TP', 'TP', 'AM', 'PA', 'PB', 'CO'],
   };
+  const carasSin = (linea, conEntrenador) => (conEntrenador ? GENERICAS : RIVAL)[linea];
   /* Nº de equipos de la competición: con relleno 'auto' se completa hasta 4, 6 u 8; con 'no' solo juegan los entrenadores. */
   function tamano(n, relleno) { if (relleno === 'no') return n; return n <= 4 ? 4 : n <= 6 ? 6 : 8; }
   /* Todos contra todos, ida y vuelta (método del círculo). Devuelve jornadas: [[[local, visitante], …], …]. */
@@ -39,6 +48,6 @@
       return (y.pts - x.pts) || ((y.gf - y.gc) - (x.gf - x.gc)) || (y.gf - x.gf) || (ids.indexOf(a) - ids.indexOf(b));
     });
   }
-  LJ.liga = { LINEAS, NOM_LINEA, GENERICAS, tamano, calendario, tablaVacia, ordenar };
+  LJ.liga = { LINEAS, NOM_LINEA, GENERICAS, RIVAL, carasSin, tamano, calendario, tablaVacia, ordenar };
   if (typeof module !== 'undefined') module.exports = LJ.liga;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -488,7 +488,7 @@
         break;
       }
       case 'accion': {
-        const c = j.carta ? carta(j.carta) : null; const caras = c ? c.acts : LI().GENERICAS[j.linea];
+        const c = j.carta ? carta(j.carta) : null; const caras = c ? c.acts : LI().carasSin(j.linea, !!al);
         let cara = caras[d - 1]; let txt = nom + ' saca ' + d + (c ? ' con ' + c.name : '') + ' → ' + (LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara);
         if (c && e.opciones.reglasPropias && MALAS.includes(cara) && ((j.linea === 'DEL' && /Killer/.test(c.skill)) || (j.linea === 'MED' && /Visión de juego/.test(c.skill)))) {
           const d2 = dado(rng); e.dados.valores = [d, d2]; cara = caras[d2 - 1];
@@ -508,7 +508,7 @@
       case 'portero': {
         const g = portero(pt, quien);
         if (j.tipo === 'tp') {
-          const cara = (g ? g.acts : LI().GENERICAS.POR)[d - 1];
+          const cara = (g ? g.acts : LI().carasSin('POR', !!pt.al[quien]))[d - 1];
           e.dados.sig = LJ.mazo.acts[cara] ? LJ.mazo.acts[cara].n : cara; if (cara === 'PAR') { radio(e, '🧤 ¡Paradón de ' + (g ? g.name : 'el portero') + '! Le niega el gol a ' + (j.nm || 'su rival') + '.', 'parada'); log(e, '🧤 ' + nom + ' saca ' + d + ': ¡parada' + (g ? ' de ' + g.name : '') + '!'); terminarJugada(e, pt); }
           else { log(e, nom + ' saca ' + d + ': el portero no llega'); marcar(e, pt, j, j.eq, quien, 'tp'); }
         } else {

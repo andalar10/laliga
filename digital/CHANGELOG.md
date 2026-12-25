@@ -2,6 +2,19 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.16 — Baraja «LALIGA 26-27 original» y casillas vacías como en el juego real · 2026-12-25
+
+- **Nueva baraja «LALIGA 26-27 original»**: los 160 futbolistas del juego de mesa (8 por equipo) con su precio, acciones y habilidades reales. Se elige al crear la partida, junto a las otras dos.
+- **Courtois corregido**: su carta impresa trae acciones de delantero; aquí es el mejor portero de la baraja (5 paradas y experto en penaltis).
+- **Casillas sin futbolista mucho más flojas**: usan las seis acciones impresas en las hojas de sistemas de juego. Antes eran mejores que muchos fichajes.
+- Los rivales sin entrenador juegan como hasta ahora.
+- La caché de la app pasa a `lj-v15`.
+
+### Comprobaciones anti-regresión (añadidas)
+38. `tests/test_engine.js`: las seis acciones de cada casilla vacía, el reparto 20/47/49/44 de la original y Courtois como mejor portero; las simulaciones alternan las tres barajas.
+39. `python3 -I tools/mazo_original.py`: 160 cartas, 8 por club, sin dorsales repetidos y sin pase atrás en defensas.
+40. `grep`: `carasSin` en `liga.js`, `engine.js` y `ui.js`.
+
 ## v0.15 — Alineación antes del partido, fichajes en las noticias y filas a la vista · 2026-12-23
 
 - **Alineación antes de cada partido**: el partido no arranca hasta que cada entrenador pulsa «Alineación lista». Mientras, ve su campo y sus suplentes, los cambia de sitio tocándolos y recibe aviso de sancionados, «Tarjeta roja» y «Baja forma física». Las máquinas confirman solas.

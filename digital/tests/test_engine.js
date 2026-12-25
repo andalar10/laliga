@@ -7,14 +7,22 @@ const src = path.join(__dirname, '..', 'src');
 require(path.join(src, 'js/board.js')); require(path.join(src, 'js/formations.js')); require(path.join(src, 'js/liga.js'));
 const Mo = require(path.join(src, 'js/engine.js'));
 const LJ = globalThis.LJ;
-['laliga', 'champions'].forEach((id) => Mo.cargarMazo(JSON.parse(fs.readFileSync(path.join(src, 'data/' + id + '.json'), 'utf8'))));
-const MAZOS = ['laliga', 'champions']; // las simulaciones alternan los dos mazos
+['laliga', 'champions', 'original'].forEach((id) => Mo.cargarMazo(JSON.parse(fs.readFileSync(path.join(src, 'data/' + id + '.json'), 'utf8'))));
+const MAZOS = ['laliga', 'champions', 'original']; // las simulaciones alternan los mazos
 
 function mulberry(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /* ---- comprobaciones estáticas ---- */
 MAZOS.forEach((id) => Object.values(LJ.mazos[id].jug).filter((c) => c.pos === 'DEF').forEach((c) => assert(!c.acts.includes('PA'), 'los defensas no tienen pase atrás: ' + c.name + ' (' + id + ')')));
 assert(!LJ.liga.GENERICAS.DEF.includes('PA'), 'caras genéricas de defensa sin pase atrás');
+{ // hojas reales: las seis acciones de una casilla sin futbolista son siempre las mismas
+  const REAL = { POR: 'GOL GOL GOL GOL GOL PAR', DEF: 'CO GP GP PB PC PC', MED: 'GP GP LD PB PB PC', DEL: 'PB PB PB PB PC PF' };
+  Object.keys(REAL).forEach((p) => { assert.strictEqual(LJ.liga.GENERICAS[p].slice().sort().join(' '), REAL[p], 'casilla vacía ' + p); assert.strictEqual(LJ.liga.carasSin(p, true), LJ.liga.GENERICAS[p]); assert.strictEqual(LJ.liga.carasSin(p, false), LJ.liga.RIVAL[p]); });
+  const o = Object.values(LJ.mazos.original.jug); const n = {}; o.forEach((c) => { n[c.pos] = (n[c.pos] || 0) + 1; });
+  assert.deepStrictEqual(n, { DEF: 47, DEL: 44, MED: 49, POR: 20 }, 'baraja original: reparto por posición');
+  const par = (c) => c.acts.filter((a) => a === 'PAR').length; const co = o.find((c) => c.name === 'Courtois');
+  assert(co.acts.every((a) => a === 'PAR' || a === 'GOL') && o.every((c) => c === co || par(c) < par(co)), 'Courtois es el mejor portero de la original');
+}
 assert.strictEqual(LJ.tablero.N, 44, 'el tablero debe tener 44 casillas');
 const celdas = new Set(LJ.tablero.CASILLAS.map((c) => { const q = LJ.tablero.celda(c.i); return q.x + ',' + q.y; }));
 assert.strictEqual(celdas.size, 44, 'cada casilla ocupa una celda distinta');
@@ -135,7 +143,7 @@ const stats = { acciones: {}, clausulazos: 0, deudas: 0, rechazos: 0, turnos: 0 
 let k = 0;
 for (let s = 1; s <= N; s++) {
   const nJug = 2 + (s % 5); const dados = s % 2 ? 1 : 2; const finVueltas = s % 3 ? 'detener' : 'seguir';
-  partida(s * 7919, nJug, { dados, finVueltas, mazo: MAZOS[s % 2] }, stats); k++;
+  partida(s * 7919, nJug, { dados, finVueltas, mazo: MAZOS[s % MAZOS.length] }, stats); k++;
 }
 console.log('OK:', k, 'partidas completas de la fase 1 sin violar ningún invariante');
 console.log('Acciones:', JSON.stringify(stats.acciones));
@@ -201,7 +209,7 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
   let jugadas = 0, medias = [];
   for (let s = 1; s <= Math.max(10, Math.min(N, 40)); s++) {
     const rng = mulberry(s * 104729); const nb = 1 + (s % 7);
-    const e = Mo.nuevaPartida('BOT' + s, 'host', { dados: s % 2 ? 1 : 2, mazo: MAZOS[(s >> 1) % 2] });
+    const e = Mo.nuevaPartida('BOT' + s, 'host', { dados: s % 2 ? 1 : 2, mazo: MAZOS[(s >> 1) % MAZOS.length] });
     assert(Mo.aplicar(e, { t: 'unirse', j: 'h1', nombre: 'Humano' }, rng).ok);
     assert(Mo.aplicar(e, { t: 'bots', j: 'host', n: nb }, rng).ok, 'configurar ' + nb + ' bots');
     assert.strictEqual(e.jugadores.length, 1 + nb);
@@ -413,7 +421,7 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
   const LIGAS = Math.max(8, Math.min(N, 24)); let nPart = 0, nExtra = 0, nPaso = 0;
   for (let s = 1; s <= LIGAS; s++) {
     const rng = mulberry(s * 15485863); const n = 2 + (s % 7); const relleno = s % 3 === 0 ? 'no' : 'auto';
-    const e = Mo.nuevaPartida('LIG' + s, 'host', { dados: 1 + (s % 2), mazo: MAZOS[s % 2], relleno, vueltas: 1 + (s % 2), reglasPropias: s % 4 !== 0, finVueltas: s % 3 ? 'detener' : 'seguir' });
+    const e = Mo.nuevaPartida('LIG' + s, 'host', { dados: 1 + (s % 2), mazo: MAZOS[s % MAZOS.length], relleno, vueltas: 1 + (s % 2), reglasPropias: s % 4 !== 0, finVueltas: s % 3 ? 'detener' : 'seguir' });
     for (let i = 0; i < n; i++) assert(Mo.aplicar(e, { t: 'unirse', j: 'h' + i, nombre: 'H' + i }, rng).ok);
     assert(Mo.aplicar(e, { t: 'iniciar', j: 'host' }, rng).ok);
     e.jugadores.forEach((p) => { p.bot = !(s % 2 && p.id === 'h0'); });

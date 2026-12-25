@@ -43,13 +43,14 @@ Ninguna: la 15 y la 26 son «Ficha defensas». Corregir cualquier casilla es cam
 `?red=local` fuerza BroadcastChannel; `&cid=nombre` fija el id del dispositivo para probar varias pestañas en un mismo navegador. Con Supabase hay que rellenar `src/config.js` (URL + clave publicable). La partida va por Realtime Broadcast sin tablas; la única tabla es `lj_jugadores` (cartas, ver abajo).
 
 ## Fase 2: liga (v0.9)
-- `src/js/liga.js` (`LJ.liga`): calendario por círculo, tamaño con relleno, orden de la tabla y caras genéricas.
+- `src/js/liga.js` (`LJ.liga`): calendario por círculo, tamaño con relleno, orden de la tabla y caras sin futbolista: `GENERICAS` (casilla vacía de un entrenador, según las hojas reales) y `RIVAL` (equipo sin entrenador); se piden con `carasSin(linea, conEntrenador)`.
 - Estado: `e.liga` {equipos, cal, j, m, tabla, res, sanc} y `e.partido` {l, v, al, marcador, ronda, k, paso, jug}. Fases: `fichajes → jornadas ⇄ extra → final`.
 - Acciones nuevas: `dado`, `var`, `jugar_gol90`, `listo`. El actor `'sistema'` mueve a los rivales sin entrenador (solo la mesa; se rechaza de clientes remotos).
 - `pendientesPartido(e)` dice quién debe actuar; `autoAccion(e)` lo resuelve para máquinas; si los dos equipos son automáticos, `simular` juega el partido sin registro (`e.mudo`).
 
 ## Cartas en la BBDD (v0.11)
 - `db/001_esquema.sql` (tablas `lj_jugadores` y `lj_editores`, RLS, trigger de `updated_at`), `db/002_carga_laliga.sql` y `db/003_carga_champions.sql` (carga inicial desde los JSON). Los `src/data/*.json` siguen siendo el respaldo sin conexión y la fuente de la carga inicial.
+- Baraja `original` (juego de mesa real): la fuente es `tools/mazo_original.py`, que genera `src/data/original.json` y `db/005_carga_original.sql`; ahí están anotadas las cartas impresas con error y cómo se han traducido. Comparte colores y música con `laliga`.
 - `mazodb.js`: `refrescar()` baja las filas por REST con la clave publicable, las guarda en `localStorage` (`lj_mazodb_v1`) y las aplica sobre `LJ_MAZOS` antes de `cargarMazo`; solo actualiza cartas existentes y descarta filas inválidas. `guardar()` usa el cliente de Supabase con sesión (`storageKey lj-editor-auth`, en `sessionStorage`: dura hasta cerrar la pestaña).
 - `editor.js`: vista `LJ.ui.vistas.editor`; lista, filtros, hoja de edición con vista previa (carta temporal `__ed` en el mazo activo).
 - Acceso: Google (OAuth con PKCE, vuelve a la misma página con `?code=`, sin tocar el hash de las salas) o invitado (`lj_invitado` en localStorage). Requiere el proveedor Google activado en Supabase Auth y la URL de la app en las URLs de redirección permitidas.

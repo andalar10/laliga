@@ -426,7 +426,7 @@
       const cab = '<div class="mut sm c" style="margin:8px 0 4px">🧤 Portero de ' + esc(nombreDe(j.quien)) + (gk ? ': ' + esc(gk.name) : ' (sin portero: acciones del sistema)') + '</div>' + (gk ? '<div class="act-mini">' + cartaHTML(sl.carta, { mini: true }) + '</div>' : '') + hab;
       if (j.paso === 'salvador') return cab + '<div class="mut sm c" style="margin:6px 0">Con ' + (j.salva || []).join(', ') + ' lo salva in extremis; con cualquier otro número es gol.</div>';
       if (j.tipo === 'pc') { const lim = gk && /Experto en penaltis/.test(gk.skill || '') ? 3 : 2; return cab + '<div class="mut sm c" style="margin:6px 0">Penalti: lo para con <b>1' + (lim > 1 ? '–' + lim : '') + '</b>; con ' + (lim + 1) + '–6 es gol.</div>'; }
-      return cab + '<div class="mut sm c" style="margin:6px 0 4px">Número del dado → acción del portero</div>' + carasHTML(gk ? gk.acts : LJ.liga.GENERICAS.POR);
+      return cab + '<div class="mut sm c" style="margin:6px 0 4px">Número del dado → acción del portero</div>' + carasHTML(gk ? gk.acts : LJ.liga.carasSin('POR', !!pt.al[j.quien]));
     }
     if (j.paso === 'extra') {
       const c0 = j.carta ? Mo.carta(j.carta) : null; const al3 = pt.al[j.eq]; let lim;
@@ -437,7 +437,7 @@
     }
     if (j.paso === 'accion') {
       const c = j.carta ? Mo.carta(j.carta) : null;
-      return '<div class="mut sm c" style="margin:8px 0 4px">' + (c ? 'Número del dado → acción de ' + esc(c.name) : 'Acciones del sistema (casilla sin futbolista)') + '</div>' + (c ? '<div class="act-mini">' + cartaHTML(j.carta, { mini: true }) + '</div>' : '') + carasHTML(c ? c.acts : LJ.liga.GENERICAS[j.linea]);
+      return '<div class="mut sm c" style="margin:8px 0 4px">' + (c ? 'Número del dado → acción de ' + esc(c.name) : 'Acciones del sistema (casilla sin futbolista)') + '</div>' + (c ? '<div class="act-mini">' + cartaHTML(j.carta, { mini: true }) + '</div>' : '') + carasHTML(c ? c.acts : LJ.liga.carasSin(j.linea, !!pt.al[j.eq]));
     }
     return '';
   }
@@ -663,7 +663,7 @@
     try { Mo.activarMazo(A.E.opciones.mazo); } catch (_) { /* mazo no cargado */ }
     document.body.className = document.body.className.replace(/\bth-\S+/g, '').trim() + ' th-' + A.E.opciones.mazo;
     app.innerHTML = A.E.fase === 'lobby' ? vLobby() : vJuego();
-    try { LJ.audio.pista((A.E.fase === 'lobby' ? 'lobby-' : A.E.fase === 'fichajes' ? 'juego-' : 'liga-') + A.E.opciones.mazo); } catch (_) { /* sin audio */ }
+    try { LJ.audio.pista((A.E.fase === 'lobby' ? 'lobby-' : A.E.fase === 'fichajes' ? 'juego-' : 'liga-') + (A.E.opciones.mazo === 'original' ? 'laliga' : A.E.opciones.mazo)); } catch (_) { /* sin audio */ }
     renderHoja(); pintarMezcla();
   }
   function pintarMezcla() {
