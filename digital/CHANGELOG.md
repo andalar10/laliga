@@ -2,6 +2,20 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.22 — Baraja «Leyendas del fútbol» y tácticas de leyenda · 2026-12-25
+
+- **Cuarta baraja: «Leyendas del fútbol»**, con 160 futbolistas históricos de 32 selecciones (de Zamora y Meazza a Messi y Modrić). Cada carta lleva su selección y su época.
+- **Mismo equilibrio que la original**: 20 porteros, 47 defensas, 49 medios y 44 delanteros, la misma suma de precios en cada posición y la misma fórmula de acciones por precio. Maradona, Di Stéfano, Cruyff, Zico y otros organizadores van de medios.
+- **Habilidades de crack por niveles**, como en LaLiga y Champions: Yashin, Salvador 1-2-3; Maldini, Muralla 1-2-3; Pelé, Messi y Cristiano, Killer 1-2-3.
+- **Dos tácticas de leyenda**, solo con esta baraja: **La WM (3-2-5)** y **Jogo Bonito (4-2-4)**. Salen al azar o se eligen, como las demás. Si se cambia de baraja en la sala, se sueltan.
+- **Aspecto propio**: cromos de papel crema con camisetas de cordones, dorso de cuero con laurel, tablero de madera con casillas de papel y balón antiguo en el centro. Las tácticas de leyenda se enseñan en una pizarra con su dibujo a tiza y su historia.
+- La música es la de LaLiga. Las otras tres barajas y los seis sistemas de siempre no cambian. La caché de la app pasa a `lj-v23`.
+
+### Comprobaciones anti-regresión (añadidas)
+53. `tests/test_engine.js`: reparto y dinero por posición iguales a los de la original, tácticas de leyenda solo con su baraja (elegidas y al azar), y partidas y ligas completas también con ella.
+54. `tests/test_leyendas.py`: elegir la baraja y La WM, pizarra en la sala y en «Mi equipo», cinco delanteros, y sin scroll horizontal en móvil, tableta, ordenador y TV.
+55. `grep`: `paraMazo` en `formations.js` y `engine.js`; `placaTactica`, `balonCuero` en `visual.js`; `.carta.ley` y `.placa` en `app.css`.
+
 ## v0.21 — Dorso propio para la baraja original · 2026-12-25
 
 - **La baraja «26-27 original» estrena dorso**: verde césped, con líneas de campo y el rótulo «FUTBOLISTAS» a lo largo, en la línea de las cartas del juego de mesa. Antes era igual que el de LaLiga salvo una palabra.

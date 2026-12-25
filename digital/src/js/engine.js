@@ -104,7 +104,7 @@
     if (e.jugadores.length < 2) fallo('Hacen falta al menos 2 entrenadores');
     activarMazo(e.opciones.mazo);
     // Quien no haya elegido sistema recibe uno al azar: primero los que nadie usa, luego cualquiera (se pueden repetir).
-    const libres = () => { const u = e.jugadores.map((p) => p.formacion); const l = FM().DEFS.filter((d) => !u.includes(d.id)); return l.length ? l : FM().DEFS; };
+    const libres = () => { const u = e.jugadores.map((p) => p.formacion); const T = FM().paraMazo(e.opciones.mazo); const l = T.filter((d) => !u.includes(d.id)); return l.length ? l : T; };
     e.jugadores.forEach((p) => { if (!p.formacion) p.formacion = barajar(libres().slice(), rng)[0].id; });
     e.jugadores.forEach((p) => {
       const d = FM().porId(p.formacion);
@@ -666,7 +666,7 @@
           if (e.fase !== 'lobby') fallo('La partida ya ha empezado');
           if (e.opciones.tacticas !== 'elegir') fallo('En esta partida el sistema se asigna al azar');
           const p = jug(e, a.j); if (!p) fallo('No estás en la partida');
-          if (a.id !== '' && a.id != null && !FM().porId(a.id)) fallo('Sistema desconocido');
+          if (a.id !== '' && a.id != null && !FM().paraMazo(e.opciones.mazo).some((d) => d.id === a.id)) fallo(FM().porId(a.id) ? 'Ese sistema solo se usa con la baraja de leyendas' : 'Sistema desconocido');
           p.formacion = a.id || null; break; // varios entrenadores pueden elegir el mismo sistema
         }
         case 'salir': {
@@ -679,7 +679,7 @@
           const o = a.opciones || {};
           if (o.narracion != null) e.opciones.narracion = !!o.narracion; // se puede cambiar en cualquier momento
           if (e.fase !== 'lobby') { if (Object.keys(o).some((k) => k !== 'narracion')) fallo('La partida ya ha empezado'); break; }
-          if (o.mazo != null) { if (!LJ.mazos[o.mazo]) fallo('Mazo no disponible'); e.opciones.mazo = o.mazo; }
+          if (o.mazo != null) { if (!LJ.mazos[o.mazo]) fallo('Mazo no disponible'); e.opciones.mazo = o.mazo; const T = FM().paraMazo(o.mazo); e.jugadores.forEach((q) => { if (q.formacion && !T.some((d) => d.id === q.formacion)) q.formacion = null; }); } // las tácticas de leyenda se quedan en su baraja
           if (o.dados != null) e.opciones.dados = o.dados === 2 ? 2 : 1;
           if (o.reglasPropias != null) e.opciones.reglasPropias = !!o.reglasPropias;
           if (o.tacticas != null) { e.opciones.tacticas = o.tacticas === 'elegir' ? 'elegir' : 'azar'; if (e.opciones.tacticas === 'azar') e.jugadores.forEach((q) => { q.formacion = null; }); }

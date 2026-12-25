@@ -16,6 +16,8 @@ html{font-size:93.75%;font-size:max(93.75%,min(1.05vw,1.9vh));-webkit-text-size-
 .th-laliga,.th-original{--th:#e8112d;--frame-n:linear-gradient(135deg,#1a1030 0%,#e8112d 40%,#ffd9de 50%,#9c0b20 58%,#1a1030 74%)}
 .th-champions{--th:#2a5bff;--frame-n:linear-gradient(135deg,#040824 0%,#0b1c6b 40%,#e8eeff 50%,#2a5bff 56%,#040824 72%)}
 body.th-champions{--bg:#050a24;--bg2:#0c1546;--line:#223a99;--in:#060c33;--barra:#040820;--btn:#1d2f86;--sel:#16307f;--ringbg:#0b1a5c}
+.th-leyendas{--th:#a4431f;--frame-n:linear-gradient(135deg,#4a2611,#8a5228 30%,#b97a42 48%,#6b3a1a 66%,#3c1d0c)}
+body.th-leyendas{--ink:#f8eeda;--mut:#cdb58f;--bg:#1b110a;--bg2:#2c1c10;--line:#6e4b28;--in:#150c06;--barra:#170d07;--btn:#58391e;--sel:#4e2c15;--ringbg:#3a2010}
 
 /* ===== base ===== */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -138,6 +140,7 @@ main{flex:1 0 auto;min-width:0}
 .dorso .in{align-items:center;justify-content:center;text-align:center;background:radial-gradient(90% 70% at 50% 45%,#1d1a3f 0%,#0b0a22 62%,#04030f 100%)}
 .dorso.th-champions .in{background:radial-gradient(90% 70% at 50% 45%,#12297f 0%,#07123d 60%,#030620 100%)}
 .dorso.th-original{background:linear-gradient(135deg,#e9ffd0,#4fae3a 45%,#1f7a35)}.dorso.th-original .in{background:linear-gradient(200deg,#4fb53c 0%,#6cc24a 55%,#a5d56a 100%)}
+.dorso.th-leyendas{background:var(--frame-g)}.dorso.th-leyendas .in{background:radial-gradient(90% 70% at 50% 42%,#8a3a1c 0%,#5a2210 58%,#2f1007 100%)}
 .dorso.acc .in{background:#10131c}.dorso.acc{background:var(--frame-g)}
 .dorso .in::before{display:none}
 .d-bg{position:absolute;inset:0;width:100%;height:100%}
@@ -345,6 +348,50 @@ table.liga td,table.liga th{padding:4px 5px}
 .ed-f{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-xs);color:var(--mut)}
 .ed-hab{display:flex;flex-wrap:wrap;gap:6px}
 @media (max-width:560px){.ed-hoja{grid-template-columns:1fr}.ed-prev{position:static;--cw:200px;max-width:200px;margin:0 auto}}
+
+/* ---------- Baraja «Leyendas»: cromo antiguo (papel crema, tinta sepia, letra de palo grueso) ---------- */
+.carta.ley{--slab:Rockwell,"Roboto Slab","Bookman Old Style",Georgia,serif;--tinta:#33200f;color:var(--tinta)}
+.carta.ley.pos-POR{--pt:#7a5200}.carta.ley.pos-DEF{--pt:#1c4a8c}.carta.ley.pos-MED{--pt:#17663a}.carta.ley.pos-DEL{--pt:#a3241b}
+.carta.ley.r-n{background:linear-gradient(135deg,#4a2611,#8a5228 30%,#b97a42 48%,#6b3a1a 66%,#3c1d0c)}
+.carta.ley .in{background:radial-gradient(120% 60% at 50% 30%,#fbf2da 0%,#efdeb6 60%,#d8bd88 100%)}
+.carta.ley:not(.act) .in{box-shadow:inset 0 0 0 .12em #7a4f22,inset 0 0 1.6em #8a5a2b55}
+.carta.ley .in::before{background:repeating-conic-gradient(from 0deg at 50% 31%,color-mix(in srgb,var(--pc) 24%,transparent) 0 9deg,transparent 9deg 18deg);-webkit-mask:linear-gradient(#000 45%,transparent 58%);mask:linear-gradient(#000 45%,transparent 58%)}
+.ley .c-pr{background:#4a1f10;border-color:#d9ae4f;color:#fbe6b0!important}
+.ley .c-ptag b{font-family:var(--slab)}.ley .c-ptag i{opacity:1}
+.ley .c-nm{font-family:var(--slab);font-size:2em;letter-spacing:0}.ley .c-nm.s{font-size:1.6em}.ley .c-nm.xs{font-size:1.25em}
+.ley .c-cl{opacity:1;font-weight:700;letter-spacing:.08em}.ley .c-cl u{color:#8c2f14}
+.ley .c-sk span{background:#4a1f10;border-color:#d9ae4f;color:#fbe0a0}
+.ley .c-acts{background:#fffaeccc;border-color:#7a4f22}
+.ley .af{background:#7a4f2214}.ley .af em{opacity:.85}.ley .af.g span{color:#0f5c30}.ley .af.b span{color:#a01d16}.ley .af.n span{color:var(--tinta)}
+.ley.med .c-nm{font-size:1.4em}.ley.med .c-nm.s{font-size:1.12em}.ley.med .c-nm.xs{font-size:.9em}
+.ley .c-star{color:#8c2f14;text-shadow:none}.ley .m-pr{color:#8c2f14}.ley .m-dots i.g{background:#1f8a4c}.ley .m-dots i.b{background:#c23a2e}
+.carta.ley.mini .in{box-shadow:none;background:linear-gradient(90deg,#fbf2da,#ead5a6)}
+.carta.ley.fila .in{background:linear-gradient(100deg,#fbf2da,#ead5a6);box-shadow:none}
+.ley .f-nm b{font-family:var(--slab)}.ley .f-nm small{font-weight:700}
+.ley .f-caras span{background:#fffaecb3;color:var(--tinta)}.ley .f-caras em{color:#6b4a2b}.ley .f-caras .g{color:#0f5c30}.ley .f-caras .b{color:#a01d16}.ley .f-hab{color:#8c2f14;font-weight:700}
+.act.ley .in{background:radial-gradient(110% 80% at 50% 25%,#fbf2da,#e6cf9d)}.act.ley.neg .in{background:radial-gradient(110% 80% at 50% 25%,#f8e3cf,#dca789)}.act.ley.pos .in{background:radial-gradient(110% 80% at 50% 25%,#f4f1d6,#bccb98)}
+.act.ley .in::before{display:none}.act.ley .a-tag{color:#7a3317}.act.ley .a-nm{font-family:var(--slab);font-size:2em}.act.ley p{color:#3d2815}
+.ley:not(.med) .c-art{flex:1 1 5.6em;min-height:4.4em;max-height:9.4em}.ley.med .c-art{flex:1 1 6.2em;min-height:0;max-height:10em}
+.ley .c-cl,.ley .af span,.ley .c-sk span,.ley .m-nm b{line-height:1.3}.ley .c-sk span{font-size:.94em;letter-spacing:0}.ley .c-cl{margin-top:.1em}
+.carta.ley:not(.med):not(.fila):not(.mini):not(.act) .c-nm{margin-top:.12em}
+/* tablero de madera y casillas de papel */
+.ring.th-leyendas{background:repeating-linear-gradient(92deg,#0002 0 2px,transparent 2px 9px),linear-gradient(135deg,#5a3519,#3a2010 55%,#553016);border-color:#b98a3e}
+.ring.th-leyendas .sq{--papel:#f6e9c9;background:linear-gradient(180deg,var(--sc,#999) 0 24%,var(--papel) 24%);color:#33200f}
+.ring.th-leyendas .sq.salida{background:radial-gradient(circle at 50% 35%,#a4431f,#56200f)}
+.ring.th-leyendas .centro{background:#dcc08a;box-shadow:inset 0 0 0 3px #7a4f22,inset 0 0 0 5px #e9d3a1}
+.emb-leyendas{background:radial-gradient(80% 80% at 50% 42%,#f3e2b8,#d9ba80 70%,#b98f54)}
+.emb-ley{position:absolute;inset:4%;width:92%;height:92%;transition:opacity .3s}.ring.mk .emb-ley{opacity:.3}
+.ring.th-leyendas .casilla-big{background:linear-gradient(180deg,var(--sc) 0 25%,#f8edd0 25%)}
+body.th-leyendas .prox{background:#f6e9c9;color:#33200f}
+.ring.th-leyendas .cb-nm{font-family:Rockwell,"Roboto Slab",Georgia,serif}
+.th-leyendas .campo{background:repeating-linear-gradient(0deg,#4b6335 0 3rem,#536c3b 3rem 6rem)}
+/* táctica de leyenda: pizarra de vestuario */
+.placa{display:flex;align-items:center;gap:var(--sp-3);width:100%;padding:var(--sp-3);margin:var(--sp-2) 0;border-radius:var(--r-m);background:linear-gradient(135deg,#6b3a1a,#3c1d0c);border:2px solid #d9ae4f;color:#fbf0d4;text-align:left}
+.pl-piz{flex:none;width:clamp(6.5rem,30%,10rem);height:auto}.pl-tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.pl-tx small{color:#efc96f;font-size:var(--fs-xs);font-weight:700}.pl-tx b{font:900 var(--fs-l)/1.15 Rockwell,"Roboto Slab",Georgia,serif}.pl-tx i{font-style:normal;color:#efc96f;white-space:nowrap}.pl-tx span{font-size:var(--fs-s);line-height:1.35}
+.th-leyendas .campo.pizarra{background:linear-gradient(#f4ecd822,#f4ecd822) 50% 50%/100% 1px no-repeat,radial-gradient(circle at 30% 20%,#ffffff12,transparent 45%),#24382d;border:4px solid #8a5a2b}
+.pizarra .slot:not(.on){border-color:#f4ecd8aa}.pizarra .slot.cap::after{background:#e9bd55}
+@media(max-width:699px){.ring.th-leyendas .sq{background:linear-gradient(180deg,var(--sc,#999) 0 32%,var(--papel) 32%)}}
 
 /* ============================================================
    RESOLUCIONES

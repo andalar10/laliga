@@ -28,7 +28,7 @@
 Ninguna: la 15 y la 26 son «Ficha defensas». Corregir cualquier casilla es cambiar una línea en `board.js`.
 
 ## Sistemas de juego
-`formations.js` contiene los 6 sistemas reales como datos (líneas de izquierda a derecha como en la hoja, números de dado y marca `'C'` del capitán). Varios entrenadores pueden compartir sistema. La tabla de jugadas (penalti, libre directo, córner) y las consecuencias por cara de cada futbolista son de la fase 2 y aún no están modeladas.
+`formations.js` contiene los 6 sistemas reales como datos (líneas de izquierda a derecha como en la hoja, números de dado y marca `'C'` del capitán). Los marcados con `leyenda: true` (La WM y Jogo Bonito) solo están disponibles con la baraja `leyendas`: usar siempre `paraMazo(mazo)` para ofrecer sistemas. Varios entrenadores pueden compartir sistema. La tabla de jugadas (penalti, libre directo, córner) y las consecuencias por cara de cada futbolista son de la fase 2 y aún no están modeladas.
 
 ## Decisiones provisionales (❓)
 - Reparto de las dos pilas de mercado: mitades al azar.
@@ -51,6 +51,7 @@ Ninguna: la 15 y la 26 son «Ficha defensas». Corregir cualquier casilla es cam
 ## Cartas en la BBDD (v0.11)
 - `db/001_esquema.sql` (tablas `lj_jugadores` y `lj_editores`, RLS, trigger de `updated_at`), `db/002_carga_laliga.sql` y `db/003_carga_champions.sql` (carga inicial desde los JSON). Los `src/data/*.json` siguen siendo el respaldo sin conexión y la fuente de la carga inicial.
 - Baraja `original` (juego de mesa real): la fuente es `tools/mazo_original.py`, que genera `src/data/original.json` y `db/005_carga_original.sql`; ahí están anotadas las cartas impresas con error y cómo se han traducido. Comparte colores y música con `laliga`.
+- Baraja `leyendas`: la fuente es `tools/mazo_leyendas.py`, que genera `src/data/leyendas.json` y `db/008_carga_leyendas.sql`. Sus cartas llevan además `era` (época), que no está en la BBDD, y sus selecciones `r:1` (camiseta de época). Las cartas se pintan con la clase `ley`.
 - `db/006_reequilibrio.sql` sale de `tools/reequilibrar.py` (fórmula de puntos por cara y precio, documentada en el propio fichero) y `db/007_ajustes_cracks.sql` de `tools/ajustes_cracks.py` (retoques a mano de cracks, encima de lo anterior). `002` y `003` son la carga inicial histórica: en una BBDD nueva hay que ejecutar todos en orden.
 - `mazodb.js`: `refrescar()` baja las filas por REST con la clave publicable, las guarda en `localStorage` (`lj_mazodb_v1`) y las aplica sobre `LJ_MAZOS` antes de `cargarMazo`; solo actualiza cartas existentes y descarta filas inválidas. `guardar()` usa el cliente de Supabase con sesión (`storageKey lj-editor-auth`, en `sessionStorage`: dura hasta cerrar la pestaña).
 - `editor.js`: vista `LJ.ui.vistas.editor`; lista, filtros, hoja de edición con vista previa (carta temporal `__ed` en el mazo activo).

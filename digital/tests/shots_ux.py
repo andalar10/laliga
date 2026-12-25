@@ -1,4 +1,4 @@
-"""Capturas de la interfaz para revisar el aspecto (no es un test). Uso: python3 tests/shots_ux.py http://localhost:8765 /tmp/ux [laliga|champions]"""
+"""Capturas de la interfaz para revisar el aspecto (no es un test). Uso: python3 tests/shots_ux.py http://localhost:8765 /tmp/ux [laliga|champions|original|leyendas]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 base = sys.argv[1]; out = sys.argv[2]; mazo = sys.argv[3] if len(sys.argv) > 3 else 'laliga'

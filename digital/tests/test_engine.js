@@ -7,8 +7,8 @@ const src = path.join(__dirname, '..', 'src');
 require(path.join(src, 'js/board.js')); require(path.join(src, 'js/formations.js')); require(path.join(src, 'js/liga.js'));
 const Mo = require(path.join(src, 'js/engine.js'));
 const LJ = globalThis.LJ;
-['laliga', 'champions', 'original'].forEach((id) => Mo.cargarMazo(JSON.parse(fs.readFileSync(path.join(src, 'data/' + id + '.json'), 'utf8'))));
-const MAZOS = ['laliga', 'champions', 'original']; // las simulaciones alternan los mazos
+['laliga', 'champions', 'original', 'leyendas'].forEach((id) => Mo.cargarMazo(JSON.parse(fs.readFileSync(path.join(src, 'data/' + id + '.json'), 'utf8'))));
+const MAZOS = ['laliga', 'champions', 'original', 'leyendas']; // las simulaciones alternan los mazos
 
 function mulberry(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -33,6 +33,20 @@ MAZOS.forEach((id) => Object.values(LJ.mazos[id].jug).forEach((c) => {
   assert.deepStrictEqual(n, { DEF: 47, DEL: 44, MED: 49, POR: 20 }, 'baraja original: reparto por posición');
   const par = (c) => c.acts.filter((a) => a === 'PAR').length; const co = o.find((c) => c.name === 'Courtois');
   assert(co.acts.every((a) => a === 'PAR' || a === 'GOL') && o.every((c) => c === co || par(c) < par(co)), 'Courtois es el mejor portero de la original');
+}
+{ // baraja de leyendas: mismo molde que la original y tácticas propias
+  const L = Object.values(LJ.mazos.leyendas.jug), O = Object.values(LJ.mazos.original.jug); const F = LJ.formaciones;
+  ['POR', 'DEF', 'MED', 'DEL'].forEach((p) => { const l = L.filter((c) => c.pos === p), o = O.filter((c) => c.pos === p); const s = (x) => x.reduce((a, c) => a + c.price, 0);
+    assert.strictEqual(l.length, o.length, 'leyendas: mismos futbolistas por posición ' + p); assert.strictEqual(s(l), s(o), 'leyendas: mismo dinero por posición ' + p); });
+  assert(L.every((c) => c.era && LJ.mazos.leyendas.clubs[c.club]), 'época y selección en todas');
+  assert.deepStrictEqual(F.DEFS.filter((d) => d.leyenda).map((d) => d.esq), ['3-2-5', '4-2-4']); assert.strictEqual(F.paraMazo('leyendas').length, 8); ['laliga', 'champions', 'original'].forEach((m) => assert.strictEqual(F.paraMazo(m).length, 6));
+  const rng = () => 0.5; const e = Mo.nuevaPartida('LEY', 'host', { mazo: 'laliga', tacticas: 'elegir' }); Mo.aplicar(e, { t: 'unirse', j: 'a', nombre: 'A' }, rng); Mo.aplicar(e, { t: 'unirse', j: 'b', nombre: 'B' }, rng);
+  const tac = (id) => Mo.aplicar(e, { t: 'tactica', j: 'a', id }, rng).ok; const mz = (mazo) => assert(Mo.aplicar(e, { t: 'opciones', j: 'host', opciones: { mazo } }, rng).ok);
+  assert(!tac('la-wm'), 'La WM no se usa en LaLiga'); mz('leyendas'); assert(tac('la-wm')); mz('champions'); assert.strictEqual(e.jugadores[0].formacion, null, 'al cambiar de baraja se suelta la táctica de leyenda');
+  mz('leyendas'); assert(tac('la-wm')); assert(Mo.aplicar(e, { t: 'iniciar', j: 'host' }, rng).ok); assert.strictEqual(e.jugadores[0].slots.filter((s) => s.pos === 'DEL').length, 5);
+  for (let s = 1; s <= 60; s++) { const m = MAZOS[s % 4]; const q = Mo.nuevaPartida('AZ', 'host', { mazo: m }); const r = mulberry(s); for (let i = 0; i < 8; i++) Mo.aplicar(q, { t: 'unirse', j: 'j' + i, nombre: 'N' + i }, r); assert(Mo.aplicar(q, { t: 'iniciar', j: 'host' }, r).ok);
+    const u = new Set(q.jugadores.map((p) => p.formacion)); assert.strictEqual(u.size, m === 'leyendas' ? 8 : 6); assert(m === 'leyendas' || !u.has('la-wm') && !u.has('jogo-bonito'), 'al azar, las de leyenda solo con su baraja'); }
+  console.log('OK: baraja de leyendas (reparto, precios y tácticas propias)'); Mo.activarMazo('laliga');
 }
 assert.strictEqual(LJ.tablero.N, 44, 'el tablero debe tener 44 casillas');
 const celdas = new Set(LJ.tablero.CASILLAS.map((c) => { const q = LJ.tablero.celda(c.i); return q.x + ',' + q.y; }));
@@ -478,7 +492,9 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
     ids.forEach((id) => { assert.strictEqual(T[id].g + T[id].e + T[id].p, T[id].pj); assert.strictEqual(T[id].pts, 3 * T[id].g + T[id].e); });
     assert.strictEqual(e.partido, null); assert.strictEqual(e.fase, 'final'); assert(e.log.some((l) => /gana LALIGA/.test(l.tx)));
     nPart += L.res.length; nExtra += extraN;
-    e.jugadores.forEach((p) => { assert(p.mano.every((id) => ['elim_fila', 'elim_mercado', 'ficha_descartes', 'gol90', 'var'].includes(Mo.accion(id).k)), 'manos coherentes'); assert.strictEqual(p.pendientes.length, 0, 'pendientes consumidos al jugar'); });
+    e.jugadores.forEach((p) => { assert(p.mano.every((id) => ['elim_fila', 'elim_mercado', 'ficha_descartes', 'gol90', 'var'].includes(Mo.accion(id).k)), 'manos coherentes'); // con equipos impares y sin relleno, quien descansa en la última jornada puede quedarse con una carta sin partido en el que gastarla
+      const descansa = !e.liga.cal[e.liga.cal.length - 1].some((m) => [].concat(Array.isArray(m) ? m : Object.values(m)).includes(p.id));
+      if (p.pendientes.length) console.log('  (pendiente sin gastar: liga ' + s + ', ' + ids.length + ' equipos, descansaba: ' + descansa + ')'); assert(descansa || p.pendientes.length === 0, 'pendientes consumidos al jugar'); });
   }
   console.log('OK: ' + LIGAS + ' ligas completas (2–8 equipos, con y sin relleno) · ' + nPart + ' partidos · ' + nPaso + ' pasos de partidos jugados uno a uno · ' + nExtra + ' pasos de fichajes extra');
 }

@@ -84,14 +84,15 @@
   const ICO_ACC = { TP: '🥅', AD: '👟', AM: '🎯', PA: '↩️', PF: '⚽', PC: '⚠️', LD: '🧱', CO: '🚩', GP: '🙈', PB: '💨', TR: '🟥', PAR: '🧤', GOL: '💥' };
   const nmCls = (c) => { const l = String(c.shirt || c.name).length; return l > 14 ? ' xs' : l > 10 ? ' s' : ''; };
   const NOM_POS = { POR: 'PORTERO', DEF: 'DEFENSA', MED: 'MEDIO', DEL: 'DELANTERO' };
+  const tema = () => (LJ.mazo.id === 'leyendas' ? ' ley' : ''); // cromo antiguo
   /* Carta de futbolista. o.med = formato medio (campo), o.mini = tira compacta (centro del tablero). */
   function cartaHTML(id, o) {
     o = o || {}; const c = Mo.carta(id); const k = LJ.mazo.clubs[c.club] || { n: c.club, p: '#444', s: '#fff' };
     const hab = habilidades(c); const precio = o.precio != null ? o.precio : c.price; const V = LJ.vis;
-    const cls = 'carta r-' + c.rar + ' pos-' + c.pos + (o.mini ? ' mini' : o.med ? ' med' : '') + (o.sel ? ' sel' : '');
+    const cls = 'carta r-' + c.rar + ' pos-' + c.pos + (o.mini ? ' mini' : o.med ? ' med' : '') + (o.sel ? ' sel' : '') + tema(); const epoca = c.era ? 'Años ' + c.era : '';
     const ata = o.plano ? '' : ' data-a="verCarta" data-id="' + esc(id) + '" role="button" tabindex="0" aria-label="' + esc(c.name) + ', ' + NOM_POS[c.pos].toLowerCase() + ', ' + M(precio) + '"';
     if (o.fila) {
-      return '<div class="' + cls + ' fila"' + ata + '><div class="in"><div class="f-cab"><span class="m-sh">' + V.camiseta(k, c.num, { ny: 80 }) + '</span><span class="f-nm"><b>' + esc(c.shirt || c.name) + '</b><small>' + c.pos + ' · ' + esc(k.n) + (c.rar === 'g' ? ' · <u>GOLD</u>' : c.rar === 's' ? ' · <u>SILVER</u>' : '') + '</small></span><span class="m-pr">' + M(precio) + '</span></div>' +
+      return '<div class="' + cls + ' fila"' + ata + '><div class="in"><div class="f-cab"><span class="m-sh">' + V.camiseta(k, c.num, { ny: 80 }) + '</span><span class="f-nm"><b>' + esc(c.shirt || c.name) + '</b><small>' + c.pos + ' · ' + esc(k.n) + (epoca ? ' · ' + esc(epoca) : c.rar === 'g' ? ' · <u>GOLD</u>' : c.rar === 's' ? ' · <u>SILVER</u>' : '') + '</small></span><span class="m-pr">' + M(precio) + '</span></div>' +
         '<div class="f-caras">' + c.acts.map((a, i) => { const d = LJ.mazo.acts[a] || { n: a, t: 'n' }; return '<span class="' + d.t + '"><em>' + (i + 1) + '</em>' + esc(d.n) + '</span>'; }).join('') + '</div>' +
         (hab.length ? '<div class="f-hab">' + hab.map((x) => '★ ' + esc(x)).join(' · ') + '</div>' : '') + '</div></div>';
     }
@@ -104,12 +105,12 @@
     }
     const caras = c.acts.map((a, i) => { const d = LJ.mazo.acts[a] || { n: a, t: 'n' }; return '<div class="af ' + d.t + '"><em>' + (i + 1) + '</em><b>' + (ICO_ACC[a] || '') + '</b><span>' + esc(d.n) + '</span></div>'; }).join('');
     return '<div class="' + cls + '"' + ata + '><div class="in"><div class="c-top"><span class="c-pr"><b>' + precio + '</b><small>M</small></span><span class="c-ptag"><b>' + c.pos + '</b><i>' + NOM_POS[c.pos] + '</i></span>' + V.escudo(k, c.club) + '</div>' +
-      '<div class="c-art">' + V.camiseta(k, c.num) + '</div><div class="c-nm' + nmCls(c) + '">' + esc(c.shirt || c.name) + '</div><div class="c-cl">' + esc(k.n) + (c.rar === 'g' ? ' · <u>GOLD</u>' : c.rar === 's' ? ' · <u>SILVER</u>' : '') + '</div>' +
+      '<div class="c-art">' + V.camiseta(k, c.num) + '</div><div class="c-nm' + nmCls(c) + '">' + esc(c.shirt || c.name) + '</div><div class="c-cl">' + esc(k.n) + (epoca ? ' · <u>' + esc(epoca) + '</u>' : c.rar === 'g' ? ' · <u>GOLD</u>' : c.rar === 's' ? ' · <u>SILVER</u>' : '') + '</div>' +
       '<div class="c-sk">' + hab.map((x) => '<span>★ ' + esc(x) + '</span>').join('') + '</div><div class="c-acts">' + caras + '</div></div></div>';
   }
   function accionHTML(id, extra) {
     const c = Mo.accion(id);
-    return '<div class="carta act ' + (c.tono || '') + '"><div class="in"><div class="a-tag">CARTA DE ACCIÓN</div><div class="a-ico">' + c.icono + '</div><div class="a-nm">' + esc(c.nombre) + '</div><div class="a-eff">' + esc(c.efecto) + '</div><p>' + esc(c.desc) + '</p>' + (extra ? '<div class="a-extra">' + extra + '</div>' : '') + '</div></div>';
+    return '<div class="carta act ' + (c.tono || '') + tema() + '"><div class="in"><div class="a-tag">CARTA DE ACCIÓN</div><div class="a-ico">' + c.icono + '</div><div class="a-nm">' + esc(c.nombre) + '</div><div class="a-eff">' + esc(c.efecto) + '</div><p>' + esc(c.desc) + '</p>' + (extra ? '<div class="a-extra">' + extra + '</div>' : '') + '</div></div>';
   }
   const dorsoHTML = (o) => LJ.vis.dorso(A.E ? A.E.opciones.mazo : 'laliga', o);
   /* Dado dibujado con puntos (no depende de la fuente del dispositivo). */
@@ -217,14 +218,14 @@
       (E.jugadores.length ? E.jugadores.map((p) => {
         const yoE = p.id === A.yo; const elegir = E.opciones.tacticas === 'elegir';
         let r = '<div class="row" style="padding:6px 0;flex-wrap:wrap"><span class="dot" style="background:' + colorDe(p) + '"></span><span class="grow b">' + esc(p.nombre) + (yoE ? ' (tú)' : '') + '</span>' + (p.id === E.hostId ? '<span class="pill">mesa</span>' : '');
-        if (elegir) r += yoE ? '<select data-change="tactica" style="max-width:55%"><option value="">Sistema al azar</option>' + LJ.formaciones.DEFS.map((d) => '<option value="' + d.id + '"' + (d.id === p.formacion ? ' selected' : '') + '>' + esc(ET(d.id)) + '</option>').join('') + '</select>' : '<span class="pill">' + (p.formacion ? esc(ET(p.formacion)) : 'sistema al azar') + '</span>';
+        if (elegir) r += yoE ? '<select data-change="tactica" style="max-width:55%"><option value="">Sistema al azar</option>' + LJ.formaciones.paraMazo(E.opciones.mazo).map((d) => '<option value="' + d.id + '"' + (d.id === p.formacion ? ' selected' : '') + '>' + (d.leyenda ? '★ ' : '') + esc(ET(d.id)) + '</option>').join('') + '</select>' : '<span class="pill">' + (p.formacion ? esc(ET(p.formacion)) : 'sistema al azar') + '</span>';
         if (yoE) r += '<div class="row" style="width:100%;margin-top:6px;gap:8px"><span class="mut sm">Tu ficha:</span>' + Mo.COLORES.map((c, k) => { const ocupado = E.jugadores.some((q) => q.id !== p.id && q.color === k); return '<button class="swatch' + (p.color === k ? ' sel' : '') + '" ' + (ocupado ? 'disabled ' : '') + 'data-a="color" data-c="' + k + '" style="background:' + c + '" aria-label="' + (Mo.NOM_COLOR[k] || 'color ' + k) + '"></button>'; }).join('') + '<button class="sm" data-a="renombrar">✏️ Nombre</button></div>';
-        return r + '</div>';
+        return r + (elegir && yoE ? LJ.vis.placaTactica(p.formacion) : '') + '</div>';
       }).join('') : vacio('📱', 'Todavía no se ha unido nadie', 'Pasa el código o el enlace a los demás')) + '</div>';
     if (esHost) {
       const o = E.opciones; const mazos = Object.values(LJ.mazos);
       h += '<div class="card-box"><h3>Opciones</h3>' +
-        '<label class="mut sm">Mazo (así se ve el dorso de sus cartas)</label><div class="mazos">' + mazos.map((m) => '<button class="mazo-op' + (m.id === o.mazo ? ' sel' : '') + '" data-a="optMazoBtn" data-v="' + m.id + '">' + LJ.vis.dorso(m.id) + '<b>' + esc(m.nombre) + '</b></button>').join('') + '</div>' +
+        '<label class="mut sm">Mazo (así se ve el dorso de sus cartas)</label><div class="mazos">' + mazos.map((m) => '<button class="mazo-op' + (m.id === o.mazo ? ' sel' : '') + '" data-a="optMazoBtn" data-v="' + m.id + '">' + LJ.vis.dorso(m.id) + '<b>' + esc(m.nombre) + '</b></button>').join('') + '</div>' + (o.mazo === 'leyendas' ? '<div class="mut sm c">160 futbolistas históricos y dos tácticas propias: La WM (3-2-5) y Jogo Bonito (4-2-4)</div>' : '') +
         '<div class="row" style="margin-top:10px"><span class="grow">Dados para mover la ficha</span><button class="sm' + (o.dados === 1 ? ' on' : '') + '" data-a="optDados" data-n="1">1 dado</button><button class="sm' + (o.dados === 2 ? ' on' : '') + '" data-a="optDados" data-n="2">2 dados</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Rivales de la máquina 🤖</span><button class="sm" data-a="optBots" data-n="' + Math.max(0, o.bots - 1) + '"' + (o.bots <= 0 ? ' disabled' : '') + '>−</button><b id="n-bots" style="min-width:1.5em;text-align:center">' + o.bots + '</b><button class="sm" data-a="optBots" data-n="' + (o.bots + 1) + '"' + (o.bots >= 7 || E.jugadores.length >= o.maxJugadores ? ' disabled' : '') + '>+</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Sistema de juego de cada entrenador</span><button class="sm' + (o.tacticas !== 'elegir' ? ' on' : '') + '" data-a="optTacticas" data-v="azar">al azar</button><button class="sm' + (o.tacticas === 'elegir' ? ' on' : '') + '" data-a="optTacticas" data-v="elegir">lo elige cada uno</button></div>' +
@@ -325,7 +326,8 @@
     }).join('') + '</div></section>').join('') + '</div><div class="mut sm c" style="margin-top:10px">Descartes: ' + E.descartes.length + ' cartas</div></div>';
   }
   function campo(p, sel) {
-    return '<div class="campo">' + ['DEL', 'MED', 'DEF', 'POR'].map((pos) => {
+    const placa = LJ.vis.placaTactica(p.formacion);
+    return placa + '<div class="campo' + (placa ? ' pizarra' : '') + '">' + ['DEL', 'MED', 'DEF', 'POR'].map((pos) => {
       const ss = p.slots.filter((s) => s.pos === pos);
       return '<div class="linea" style="--n:' + Math.max(3, ss.length) + ';--k:' + ss.length + '">' + ss.map((s) => s.carta ? '<div class="slot on' + (s.cap ? ' cap' : '') + (s.id === sel ? ' now' : '') + '">' + cartaHTML(s.carta, { med: true }) + '</div>' : '<div class="slot' + (s.cap ? ' cap' : '') + (s.id === sel ? ' now' : '') + '"><b>' + pos + '</b><span class="nums">🎲 ' + s.nums.join('·') + '</span></div>').join('') + '</div>';
     }).join('') + '</div>' + (p.suplentes.length ? '<div class="mut sm" style="margin:8px 0 4px">Suplentes</div><div class="mkt s3" style="grid-template-columns:repeat(4,1fr)">' + p.suplentes.map((id) => cartaHTML(id, { med: true })).join('') + '</div>' : '');
@@ -490,7 +492,7 @@
     h += '<div class="c mut sm">' + (pt.paso === 'alineacion' ? 'Antes del partido' : 'Jugada ' + Math.min(pt.ronda * 2 + pt.k + 1, 6) + ' de 6 · ' + (pt.jug ? 'línea de ' + LJ.liga.NOM_LINEA[pt.jug.linea] : 'cierre')) + '</div>';
     const marc = '<div class="marc">' + h + '</div>';
     const paso = '<div class="card-box paso-box"><div class="c b">' + esc(textoPaso(pt)) + '</div>' + detallePaso(pt) + '</div>';
-    h = '<details class="card-box"><summary><b>Alineaciones</b></summary>' + cols.map((id) => pt.al[id] || (pt.paso === 'alineacion' && jugador(id)) ? '<h3>' + esc(nombreDe(id)) + '</h3>' + campo({ slots: pt.al[id] || jugador(id).slots, suplentes: [] }, pt.jug && pt.jug.eq === id ? pt.jug.slot : null) : '<div class="mut" style="margin:6px 0">' + esc(nombreDe(id)) + ': rival sin entrenador (mismos valores en las tres líneas)</div>').join('') + '</details>';
+    h = '<details class="card-box"><summary><b>Alineaciones</b></summary>' + cols.map((id) => pt.al[id] || (pt.paso === 'alineacion' && jugador(id)) ? '<h3>' + esc(nombreDe(id)) + '</h3>' + campo({ formacion: (jugador(id) || {}).formacion, slots: pt.al[id] || jugador(id).slots, suplentes: [] }, pt.jug && pt.jug.eq === id ? pt.jug.slot : null) : '<div class="mut" style="margin:6px 0">' + esc(nombreDe(id)) + ': rival sin entrenador (mismos valores en las tres líneas)</div>').join('') + '</details>';
     h += '<div class="card-box"><h3>Jornada ' + (L.j + 1) + '</h3>' + listaJornada(L.j) + '</div>';
     return { marc, paso, radio: radioHTML(), resto: h };
   }
@@ -696,7 +698,7 @@
     try { Mo.activarMazo(A.E.opciones.mazo); } catch (_) { /* mazo no cargado */ }
     document.body.className = document.body.className.replace(/\bth-\S+/g, '').trim() + ' th-' + A.E.opciones.mazo;
     app.innerHTML = A.E.fase === 'lobby' ? vLobby() : vJuego();
-    try { LJ.audio.pista((A.E.fase === 'lobby' ? 'lobby-' : A.E.fase === 'fichajes' ? 'juego-' : 'liga-') + (A.E.opciones.mazo === 'original' ? 'laliga' : A.E.opciones.mazo)); } catch (_) { /* sin audio */ }
+    try { LJ.audio.pista((A.E.fase === 'lobby' ? 'lobby-' : A.E.fase === 'fichajes' ? 'juego-' : 'liga-') + (A.E.opciones.mazo === 'champions' ? 'champions' : 'laliga')); } catch (_) { /* sin audio */ }
     renderHoja(); pintarMezcla();
   }
   function pintarMezcla() {
