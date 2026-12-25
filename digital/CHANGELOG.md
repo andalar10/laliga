@@ -2,17 +2,27 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
-## v0.18 — Habilidades de crack por niveles · 2026-12-25
+## v0.19 — Habilidades de crack por niveles · 2026-12-25
 
 - **Killer, Muralla, Visión de juego y Pase de oro van por niveles**, como Salvador: 1, 1-2 o 1-2-3. Cuando toca, se tira el dado y actúan si sale uno de sus números.
 - **Killer** marca de rechace si el portero para el tiro, o repite una acción mala. **Pase de oro** deja al delantero solo ante el portero. **Muralla** puede actuar en todos los tiros, no solo en uno por partido.
 - **Niveles según lo determinante que es cada uno**: Courtois recupera Salvador 1-2-3 y tiene las mismas paradas que Oblak y Donnarumma (Salvador 1-2); Mbappé y Haaland, Killer 1-2-3; Van Dijk, Muralla 1-2-3.
 - El **editor** ofrece los tres niveles de las habilidades de cada posición y no deja mezclar dos niveles de la misma.
-- La baraja original sigue sin habilidades de crack. La caché de la app pasa a `lj-v19`.
+- La baraja original sigue sin habilidades de crack. La caché de la app pasa a `lj-v20`.
 
 ### Comprobaciones anti-regresión (añadidas)
-45. `tests/test_engine.js`: cada habilidad, en cada nivel y con cada número del dado; todas las cartas con habilidad de crack llevan nivel.
-46. `grep`: `nivel(`, `pideCrack`, `murallaDe` en `engine.js`; `case 'crack'` en `engine.js` y `ui.js`. (Sustituye a `rechace` de la comprobación 40.)
+47. `tests/test_engine.js`: cada habilidad, en cada nivel y con cada número del dado; todas las cartas con habilidad de crack llevan nivel.
+48. `grep`: `nivel(`, `pideCrack`, `murallaDe` en `engine.js`; `case 'crack'` en `engine.js` y `ui.js`. (Sustituye a `rechace` de la comprobación 40.)
+
+## v0.18 — Compartir el juego · 2026-12-25
+
+- **Compartir el juego** desde la pantalla de inicio: muestra la dirección de la app (también si está instalada), y permite copiarla, enviarla por WhatsApp o abrir el menú de compartir del dispositivo.
+- **Compartir la sala**: las mismas opciones con el enlace de la partida, junto a «Copiar enlace», que sigue igual.
+- La caché de la app pasa a `lj-v19`.
+
+### Comprobaciones anti-regresión (añadidas)
+45. `tests/test_compartir.py`: enlace del juego y de la sala (con código y huella), copiar, WhatsApp, menú del dispositivo, Escape y sin scroll horizontal en móvil, tableta, ordenador y TV.
+46. `grep` en `ui.js`: `compartir`, `compartirJuego`, `compartirSala`, `copiarLink`, `enlaceSala`.
 
 ## v0.17 — Música propia para la fase 1 · 2026-12-25
 

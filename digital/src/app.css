@@ -62,7 +62,8 @@ input.grow,select.grow{min-width:0}
 .ini-seguir{border-left:4px solid var(--acc);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);display:grid;gap:var(--sp-2)}
 .ses{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;font-size:var(--fs-s)}.ses .grow{flex:1 1 14em!important;min-width:0;overflow-wrap:anywhere}
 .ini-mas{border-top:1px solid var(--line);padding-top:var(--sp-3);display:grid;gap:var(--sp-3)}.ini-links{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2)}
-.ini-links button{background:none;border:1px solid #5a669c}
+.ini-links button{background:none;border:1px solid #5a669c}.ini-links [data-a=compartirJuego]{grid-column:1/-1}
+.cmp-b{display:grid;gap:var(--sp-2);margin-top:var(--sp-3)}.btn-a{display:flex;align-items:center;justify-content:center;min-height:var(--tap);padding:.5em 1em;border-radius:var(--r-s);background:var(--btn);color:var(--ink);font-weight:600;text-decoration:none}
 
 /* ===== cabecera, secciones y barra de acción ===== */
 .top{position:sticky;top:var(--safe-y);z-index:20;background:var(--bg);border-bottom:3px solid var(--tc,#444);padding:6px max(12px,var(--safe-x));display:flex;gap:var(--sp-2);align-items:center}

@@ -55,6 +55,25 @@
   /* Enlace de sala: #CODIGO o #CODIGO.huella (la huella identifica a la mesa auténtica). */
   const deHash = () => { const m = /^#([a-z]{6})(?:\.([0-9a-f]{20}))?$/i.exec(location.hash || ''); return m ? { codigo: m[1].toUpperCase(), huella: (m[2] || '').toLowerCase() } : { codigo: '', huella: '' }; };
   const enlaceSala = () => { const hu = (A.host || A.cli || {}).huella; return location.origin + location.pathname + '#' + A.E.codigo + (hu ? '.' + hu : ''); };
+  const enlaceJuego = () => location.origin + location.pathname;
+  const copiar = (l) => (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Enlace copiado'), () => toast(l));
+  /* Hoja para compartir: enlace a la vista, copiar, WhatsApp y, si el dispositivo lo admite, su menú de compartir. */
+  function compartir(titulo, sub, texto, url) {
+    const antes = document.activeElement; const d = document.createElement('div'); d.className = 'sheet dlg';
+    d.innerHTML = '<form role="dialog" aria-modal="true" aria-labelledby="cmp-t"><h2 id="cmp-t">' + esc(titulo) + '</h2><p class="mut">' + esc(sub) + '</p>' +
+      '<input id="cmp-url" class="cmp-url" readonly aria-label="Enlace" value="' + esc(url) + '">' +
+      '<div class="cmp-b"><button type="submit" class="pri" id="cmp-copiar">📋 Copiar enlace</button>' +
+      '<a class="btn-a" id="cmp-wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' + encodeURIComponent(texto + ' ' + url) + '">💬 WhatsApp</a>' +
+      (navigator.share ? '<button type="button" id="cmp-mas">📤 Más opciones…</button>' : '') + '<button type="button" id="cmp-no">Cerrar</button></div></form>';
+    d.cancelar = () => { d.remove(); if (antes && antes.isConnected) antes.focus({ preventScroll: true }); };
+    d.querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); const b = $('#cmp-copiar');
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { b.textContent = '✅ Enlace copiado'; }, () => { $('#cmp-url').focus(); b.textContent = 'Cópialo a mano: ya está seleccionado'; }); });
+    d.querySelector('#cmp-url').addEventListener('focus', (ev) => ev.target.select()); d.querySelector('#cmp-url').addEventListener('click', (ev) => ev.target.select());
+    d.querySelector('#cmp-no').addEventListener('click', d.cancelar);
+    if (navigator.share) d.querySelector('#cmp-mas').addEventListener('click', () => { navigator.share({ title: titulo, text: texto, url }).catch(() => { /* cancelado */ }); });
+    d.addEventListener('click', (ev) => { if (ev.target === d) d.cancelar(); });
+    $('#capas').appendChild(d); $('#cmp-copiar').focus();
+  }
   const guardaNombre = (n) => { A.nombre = n; R.LS.set('lj_nombre', n); return n; };
   const pideNombre = () => dialogo({ titulo: '¿Cómo te llamas?', texto: 'Es el nombre que verán los demás entrenadores.', valor: (yo() || {}).nombre || A.nombre || '', ok: 'Continuar' }).then((n) => (n ? guardaNombre(n) : null));
   const vacio = (ico, t, sub) => '<div class="vacio-box"><span aria-hidden="true">' + ico + '</span><b>' + t + '</b>' + (sub ? '<div class="mut sm">' + sub + '</div>' : '') + '</div>';
@@ -186,13 +205,13 @@
       '<button class="ini-solo" data-a="crear"><b>Crear partida para varios</b><span>Esta pantalla hace de mesa y los demás se unen con su móvil</span></button>' +
       (princ === 'unirse' ? '' : unirse) +
       '<div class="ini-mas"><section><h3>Ver la mesa en esta pantalla</h3><div class="row">' + cod('i-codigo2') + '<button class="grow" data-a="vermesa">Ver partida</button></div></section>' +
-      '<div class="ini-links"><button data-a="abrirEditor">Editor de jugadores</button><button data-a="demo">Demo de la liga</button></div></div></div></div>';
+      '<div class="ini-links"><button data-a="compartirJuego">📤 Compartir el juego</button><button data-a="abrirEditor">Editor de jugadores</button><button data-a="demo">Demo de la liga</button></div></div></div></div>';
   }
   function vLobby() {
     const E = A.E; const esHost = A.rol === 'host'; const yoP = yo();
     const link = location.origin + location.pathname + '#' + E.codigo;
     let h = '<div class="wrap sala"><div class="c mut">Código de la sala</div><div class="codigo">' + esc(E.codigo) + '</div>' +
-      '<div class="c mut sm">Entra con este código o en <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b></div><div class="row" style="justify-content:center;margin:8px 0"><button class="sm" data-a="copiarLink">📋 Copiar enlace</button>' + btnSonido() + '</div>';
+      '<div class="c mut sm">Entra con este código o en <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b></div><div class="row" style="justify-content:center;margin:8px 0"><button class="sm" data-a="copiarLink">📋 Copiar enlace</button><button class="sm" data-a="compartirSala">📤 Compartir</button>' + btnSonido() + '</div>';
     h += '<div class="card-box"><h3>Entrenadores (' + E.jugadores.length + '/' + E.opciones.maxJugadores + ')</h3>' +
       (E.jugadores.length ? E.jugadores.map((p) => {
         const yoE = p.id === A.yo; const elegir = E.opciones.tacticas === 'elegir';
@@ -592,7 +611,7 @@
     if (!el) return false; el.focus({ preventScroll: true }); return document.activeElement === el;
   }
   const capaActiva = () => { const c = document.querySelectorAll('.sheet'); return c.length ? c[c.length - 1] : null; };
-  const alcanzables = () => Array.from((capaActiva() || document).querySelectorAll('button:not(:disabled),input,select,summary,[tabindex="0"]')).filter((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; });
+  const alcanzables = () => Array.from((capaActiva() || document).querySelectorAll('button:not(:disabled),a[href],input,select,summary,[tabindex="0"]')).filter((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; });
   function moverFoco(dir) {
     const l = alcanzables(); if (!l.length) return; const act = document.activeElement;
     if (l.indexOf(act) < 0) { const i = capaActiva() ? l[0] : $('.barra .pri') || $('#app .pri') || l[0]; i.focus(); i.scrollIntoView({ block: 'nearest' }); return; }
@@ -777,7 +796,9 @@
       const p = yo(); if (!p) return; const c = Mo.carta(d.id);
       dialogo({ titulo: '¿Vender a ' + c.name + '?', texto: 'La banca te paga ' + M(Mo.pagadoDe(A.E, d.id) / 2) + '. No se puede deshacer.', ok: 'Vender', peligro: true }).then((si) => { if (si) ACC.vender(d); });
     },
-    copiarLink(d, el) { const l = enlaceSala(); (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Enlace copiado'), () => toast(l)); },
+    copiarLink() { copiar(enlaceSala()); },
+    compartirSala() { compartir('Invitar a la partida', 'Quien abra este enlace entra directamente en la sala ' + A.E.codigo + '.', '⚽ Únete a mi partida de LALIGA, sala ' + A.E.codigo + ':', enlaceSala()); },
+    compartirJuego() { compartir('Compartir el juego', 'Esta es la dirección del juego. Se abre en cualquier navegador, sin instalar nada.', '⚽ Juega a LALIGA, el juego digital:', enlaceJuego()); },
     color(d) { enviar({ t: 'color', c: +d.c }); },
     renombrar() { pideNombre().then((n) => { if (n) enviar({ t: 'nombre', nombre: n }); }); },
     optTacticas(d) { enviar({ t: 'opciones', opciones: { tacticas: d.v } }); },
