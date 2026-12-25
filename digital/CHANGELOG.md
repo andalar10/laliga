@@ -2,6 +2,18 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.20 — Acceso directo para la tele · 2026-12-25
+
+- **Dirección directa a la Mesa**: `https://laliga-one.vercel.app/?tele` abre la Mesa sin pasar por el inicio, para ponerla como página de inicio del navegador de la tele.
+- **Sigue donde estaba**: si esa pantalla llevaba una partida sin terminar, vuelve a ella con el mismo código; si no hay ninguna o ya acabó, abre una sala nueva.
+- «Salir» lleva al inicio de siempre. Un enlace de sala, o una partida en la que el dispositivo iba como jugador o como segunda pantalla, tienen preferencia y muestran el inicio.
+- Antes de abrir la sala se ponen al día las cartas (4 segundos de espera como mucho).
+- La caché de la app pasa a `lj-v21`.
+
+### Comprobaciones anti-regresión (añadidas)
+49. `tests/test_tele.py`: sala nueva, misma sala y partida al recargar, sala nueva si terminó, salir, preferencia del enlace y de la sesión de jugador, espera máxima sin red, y el inicio normal sin `?tele`.
+50. `grep` en `ui.js`: `modoTele`, `entrarTele`, `arrancando`.
+
 ## v0.19 — Habilidades de crack por niveles · 2026-12-25
 
 - **Killer, Muralla, Visión de juego y Pase de oro van por niveles**, como Salvador: 1, 1-2 o 1-2-3. Cuando toca, se tira el dado y actúan si sale uno de sus números.

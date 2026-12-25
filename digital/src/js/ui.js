@@ -191,6 +191,7 @@
     return '<div class="ses"><span class="grow"><b>¿Quién eres?</b> <span class="mut">Para jugar basta con ser invitado; la cuenta es para editar cartas.</span></span><button class="sm" data-a="entrarGoogle">Entrar con Google</button><button class="sm" data-a="soyInvitado">Continuar como invitado</button></div>';
   }
   function vInicio() {
+    if (A.arrancando) return '<div class="wrap c" style="padding-top:20vh"><img class="hero-img sm" src="icon-512.png" alt="LALIGA DE DANI"><div class="espera"><span class="giro" aria-hidden="true"></span> Preparando la mesa…</div></div>';
     const hash = deHash().codigo;
     const ses = R.LS.get('lj_sesion');
     /* Una sola acción principal (amarilla): volver a la partida > unirse si se llega con un enlace > jugar solo. */
@@ -878,9 +879,22 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A.cli) A.cli.hola(); });
   window.addEventListener('hashchange', () => { if (!A.enSala) render(); });
 
+  /* Acceso directo de la tele (?tele): entra en la Mesa sin pasar por el inicio. Sigue la partida que llevaba esta pantalla
+   * si no ha terminado; si no hay ninguna, abre una sala nueva. Con un enlace de sala, o si este dispositivo iba en la partida de otro, manda el inicio. */
+  const modoTele = /[?&]tele(?:[=&]|$)/.test(location.search);
+  function entrarTele() {
+    A.arrancando = false; if (A.enSala) return;
+    const s = R.LS.get('lj_sesion'); if (s && s.rol !== 'host') return render();
+    const g = s && R.Host.restaurar(s.codigo);
+    if (g && g.e.fase !== 'final') conectarHost(s.codigo, g); else ACC.crear();
+  }
+
   LJ.ui = { A, render, ACC, cartaHTML, esc, toast, dialogo, vacio, vistas: {} };
+  A.arrancando = modoTele && !deHash().codigo;
   render();
   /* Cartas al día desde la BBDD: si algo ha cambiado y no hay partida en pantalla, se recargan los mazos. */
   if (LJ.mazodb) LJ.mazodb.iniciar().then((S) => { if (S.usuario && !A.enSala && !A.vista) render(); });
-  if (LJ.mazodb) LJ.mazodb.refrescar().then((r) => { if (r.ok && r.cambios && !A.enSala) { (G.LJ_MAZOS || []).forEach(Mo.cargarMazo); render(); } });
+  const cartas = !LJ.mazodb ? Promise.resolve() : LJ.mazodb.refrescar().then((r) => { if (r.ok && r.cambios && !A.enSala) { (G.LJ_MAZOS || []).forEach(Mo.cargarMazo); render(); } });
+  /* La tele espera a las cartas al día (4 s como mucho) antes de abrir la sala. */
+  if (A.arrancando) Promise.race([cartas, new Promise((f) => setTimeout(f, 4000))]).then(entrarTele, entrarTele);
 })(typeof globalThis !== 'undefined' ? globalThis : this);
