@@ -10,4 +10,5 @@ update public.lj_jugadores set rar='g', price=30, acts='{PAR,PAR,PAR,GOL,GOL,PAR
 update public.lj_jugadores set rar='s', price=22, acts='{PAR,GOL,GOL,PAR,PAR,GOL}', skill='Experto en penaltis | Salvador 1' where mazo='champions' and id='p18' and updated_by is null; -- Neuer
 update public.lj_jugadores set rar='g', price=26, acts='{TP,LD,AD,PF,PB,CO}', skill='Lanzador de penaltis' where mazo='champions' and id='p4' and updated_by is null; -- Vinícius Jr.
 update public.lj_jugadores set rar='g', price=36, acts='{LD,TP,PB,TP,PF,TP}', skill='Lanzador de penaltis | Killer' where mazo='champions' and id='p11' and updated_by is null; -- Raphinha
+update public.lj_jugadores set rar='g', price=32, acts='{TP,PF,TP,PB,TP,CO}', skill='Lanzador de penaltis | Killer' where mazo='champions' and id='p29' and updated_by is null; -- Haaland
 update public.lj_jugadores set rar='g', price=40, acts='{PB,AD,TP,PF,TP,PF}', skill='Lanzador de penaltis | Killer' where mazo='champions' and id='p5' and updated_by is null; -- Mbappé

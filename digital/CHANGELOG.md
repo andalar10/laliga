@@ -2,6 +2,11 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.16.2 — Haaland, más goleador · 2026-12-25
+
+- **Haaland** (Champions) pasa de 26 a 32 M, con tres caras de tiro a puerta en lugar de una. Conserva «Killer».
+- La caché de la app pasa a `lj-v17`.
+
 ## v0.16.1 — Cracks mejor diferenciados · 2026-12-25
 
 - **Raphinha muy por encima de Vinícius** en LaLiga y Champions: Raphinha a 36 M con «Killer»; Vinícius a 26 M y sin «Killer».

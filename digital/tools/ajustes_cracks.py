@@ -10,6 +10,7 @@ RAPHA = dict(price=36, rar='g', acts='LD TP PB TP PF TP'.split(), skill=PEN + ' 
 CORTO, UNO = dict(skill=EXP + ' | Salvador 1-2'), dict(skill=EXP + ' | Salvador 1')
 AJ = {'laliga': {'Courtois': CORTO, 'Oblak': UNO, 'Unai Simón': dict(price=26, skill=EXP), 'Vinícius Jr.': VINI, 'Raphinha': RAPHA},
       'champions': {'Courtois': CORTO, 'Oblak': UNO, 'Donnarumma': UNO, 'Neuer': dict(price=22, skill=UNO['skill']), 'Vinícius Jr.': VINI, 'Raphinha': RAPHA,
+                    'Haaland': dict(price=32, acts='TP PF TP PB TP CO'.split()),
                     'Mbappé': dict(acts='PB AD TP PF TP PF'.split())}}
 sql = '-- Ajustes de cracks (tools/ajustes_cracks.py). No toca cartas editadas a mano desde la app.\n'
 for f, cs in AJ.items():
