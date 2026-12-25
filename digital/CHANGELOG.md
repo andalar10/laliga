@@ -2,6 +2,17 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.17 — Música propia para la fase 1 · 2026-12-25
+
+- **Música de fondo en la fase 1**: mientras se forman los equipos suena «Funked Up», de Joth (funk instrumental, licencia CC0, [OpenGameArt](https://opengameart.org/content/funked-up)), con las tres barajas. Suena más baja que las otras, para oír bien el dado y los efectos, y se repite sin corte.
+- **La sala y los partidos no cambian**: siguen con la canción de LaLiga o la de Champions, según la baraja.
+- Se silencia con el mismo botón 🎵. Si el fichero no carga, suena la música sintetizada.
+- La caché de la app pasa a `lj-v18`.
+
+### Comprobaciones anti-regresión (añadidas)
+43. `tests/test_musica.py`: qué pista suena en sala, fase 1 y liga con cada baraja, bucle exacto de 32 compases, silenciar y reactivar, y música sintetizada si falta el fichero.
+44. `grep` en `audio.js`: `sonarFase1`, `cargarFase1`, `sintetizar`, `default-laliga`, `default-champions`.
+
 ## v0.16.2 — Haaland, más goleador · 2026-12-25
 
 - **Haaland** (Champions) pasa de 26 a 32 M, con tres caras de tiro a puerta en lugar de una. Conserva «Killer».

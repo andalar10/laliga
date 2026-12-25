@@ -1,6 +1,6 @@
 /* Audio del juego: música de fondo, efectos y mezclador (todo se puede silenciar).
  * La música y los efectos se sintetizan aquí (composiciones originales, sin ficheros). Con audioFicheros: true en config.js y un fichero
- * audio/default-laliga.mp3 / default-champions.mp3 (la misma música en sala, fase 1 y liga de cada mazo); si no cargan, suena la versión sintetizada.
+ * audio/default-laliga.mp3 / default-champions.mp3 (sala y partidos de cada mazo) y audio/fase1.mp3 (fase 1, todos los mazos); si no cargan, suena la versión sintetizada.
  * Pistas: lobby-laliga, lobby-champions, juego-laliga, juego-champions, liga-laliga, liga-champions. */
 (function (G) {
   'use strict';
@@ -58,6 +58,28 @@
     const iv = setInterval(() => { while (t0 + i * paso < ctx.currentTime + 0.8) programa(i++); }, 250);
     return () => { clearInterval(iv); try { salida.gain.cancelScheduledValues(ctx.currentTime); salida.gain.setValueAtTime(salida.gain.value, ctx.currentTime); salida.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.6); } catch (_) { /* nada */ } setTimeout(() => { try { salida.disconnect(); if (multitud) { multitud[0].stop(); multitud[1].stop(); } } catch (_) { /* nada */ } }, 800); };
   }
+  /* Fase 1: «Funked Up» (Joth, CC0), bucle exacto de 32 compases a 116 ppm. Va por Web Audio y no por <audio> porque así
+   * el bucle no tiene corte y el volumen bajo también se respeta en iPhone (allí <audio>.volume no hace nada). */
+  const F1 = { url: 'audio/fase1.mp3', dur: 32 * 4 * 60 / 116, vol: 0.27 };
+  let f1buf = null;
+  function cargarFase1() {
+    if (!f1buf) {
+      f1buf = fetch(F1.url).then((r) => { if (!r.ok) throw new Error('audio ' + r.status); return r.arrayBuffer(); }).then((d) => new Promise((ok, mal) => { ctx.decodeAudioData(d, ok, mal); }));
+      f1buf.catch(() => { f1buf = null; }); // si falla, se reintenta la próxima vez
+    }
+    return f1buf;
+  }
+  function sonarFase1(nombre) {
+    let vivo = true, s = null, g = null;
+    parar = () => { vivo = false; if (!s) return; const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.5); s.stop(t + 0.6); };
+    cargarFase1().then((b) => {
+      if (!vivo) return; // se cambió de pista o se silenció mientras cargaba
+      const ini = b.duration > F1.dur + 0.01 ? 1105 / 44100 : 0; // navegadores que no recortan el relleno del MP3
+      s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = ini; s.loopEnd = Math.min(b.duration, ini + F1.dur);
+      g = ctx.createGain(); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(F1.vol, ctx.currentTime + 1);
+      s.connect(g); g.connect(ctx.destination); s.start(0, ini);
+    }).catch(() => { if (vivo) parar = sintetizar(SPEC[nombre]); });
+  }
   function detener() {
     if (parar) { try { parar(); } catch (_) { /* nada */ } parar = null; }
     if (el) { try { el.pause(); } catch (_) { /* nada */ } el = null; }
@@ -68,6 +90,7 @@
     actual = nombre;
     // 1º: fichero propio (audio/<pista>.mp3); si no existe, la versión sintetizada
     if (!(LJ.config && LJ.config.audioFicheros)) { parar = sintetizar(SPEC[nombre]); return; } // ficheros propios: poner audioFicheros: true en config.js
+    if (nombre.indexOf('juego-') === 0) { sonarFase1(nombre); return; }
     const a = new Audio('audio/' + (nombre.indexOf('champions') > 0 ? 'default-champions' : 'default-laliga') + '.mp3'); a.loop = true; a.volume = 0.5; let ok = false;
     a.addEventListener('error', () => { if (actual === nombre && !ok && !parar) parar = sintetizar(SPEC[nombre]); }, { once: true });
     a.addEventListener('playing', () => { ok = true; }, { once: true });
