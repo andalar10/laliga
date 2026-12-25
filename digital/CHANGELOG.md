@@ -5,7 +5,9 @@ Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su
 ## v0.16 — Baraja «LALIGA 26-27 original» y casillas vacías como en el juego real · 2026-12-25
 
 - **Nueva baraja «LALIGA 26-27 original»**: los 160 futbolistas del juego de mesa (8 por equipo) con su precio, acciones y habilidades reales. Se elige al crear la partida, junto a las otras dos.
-- **Courtois corregido**: su carta impresa trae acciones de delantero; aquí es el mejor portero de la baraja (5 paradas y experto en penaltis).
+- **Courtois corregido**: su carta impresa trae acciones de delantero; aquí es el mejor portero de la baraja (5 paradas y experto en penaltis) y cuesta 40 M.
+- **LaLiga y Champions reequilibradas** con la original como referencia: precios de 6 a 40 M (antes hasta 60), más variedad de acciones, sobre todo en defensas, y mejores cartas cuanto más cuestan.
+- **Habilidades de crack nuevas**: «Muralla» (defensas) tapa un tiro por partido y «Pase de oro» (medios) da otra oportunidad al delantero que asiste. «Killer» caza además un rechace por partido. Más cracks y veteranos ilustres las tienen. La sala explica qué hace cada una y permite quitarlas todas.
 - **Casillas sin futbolista mucho más flojas**: usan las seis acciones impresas en las hojas de sistemas de juego. Antes eran mejores que muchos fichajes.
 - Los rivales sin entrenador juegan como hasta ahora.
 - La caché de la app pasa a `lj-v15`.
@@ -13,7 +15,8 @@ Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su
 ### Comprobaciones anti-regresión (añadidas)
 38. `tests/test_engine.js`: las seis acciones de cada casilla vacía, el reparto 20/47/49/44 de la original y Courtois como mejor portero; las simulaciones alternan las tres barajas.
 39. `python3 -I tools/mazo_original.py`: 160 cartas, 8 por club, sin dorsales repetidos y sin pase atrás en defensas.
-40. `grep`: `carasSin` en `liga.js`, `engine.js` y `ui.js`.
+40. `grep`: `carasSin` en `liga.js`, `engine.js` y `ui.js`; `murallaDe`, `rechace` y `Pase de oro` en `engine.js`; `HAB_CRACK` en `ui.js`.
+41. `tests/test_engine.js`: Muralla, Pase de oro y rechace de Killer; precios de 6 a 40 M y cada habilidad de crack en su posición.
 
 ## v0.15 — Alineación antes del partido, fichajes en las noticias y filas a la vista · 2026-12-23
 

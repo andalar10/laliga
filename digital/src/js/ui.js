@@ -27,7 +27,7 @@
   function lum(hex) { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
   function habilidades(c) {
     let h = String(c.skill || '').split('|').map((x) => x.trim()).filter(Boolean);
-    if (A.E && !A.E.opciones.reglasPropias) h = h.filter((x) => !/^(Salvador|Killer|Visión de juego)/.test(x));
+    if (A.E && !A.E.opciones.reglasPropias) h = h.filter((x) => !/^(Salvador|Killer|Visión de juego|Muralla|Pase de oro)/.test(x));
     return h;
   }
   function toast(m) {
@@ -209,7 +209,8 @@
         '<div class="row" style="margin-top:10px"><span class="grow">Rivales de la máquina 🤖</span><button class="sm" data-a="optBots" data-n="' + Math.max(0, o.bots - 1) + '"' + (o.bots <= 0 ? ' disabled' : '') + '>−</button><b id="n-bots" style="min-width:1.5em;text-align:center">' + o.bots + '</b><button class="sm" data-a="optBots" data-n="' + (o.bots + 1) + '"' + (o.bots >= 7 || E.jugadores.length >= o.maxJugadores ? ' disabled' : '') + '>+</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Sistema de juego de cada entrenador</span><button class="sm' + (o.tacticas !== 'elegir' ? ' on' : '') + '" data-a="optTacticas" data-v="azar">al azar</button><button class="sm' + (o.tacticas === 'elegir' ? ' on' : '') + '" data-a="optTacticas" data-v="elegir">lo elige cada uno</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Liga: rivales sin entrenador</span><button class="sm' + (o.relleno !== 'no' ? ' on' : '') + '" data-a="optRelleno" data-v="auto">completar a 4, 6 u 8</button><button class="sm' + (o.relleno === 'no' ? ' on' : '') + '" data-a="optRelleno" data-v="no">solo entrenadores</button></div>' +
-        '<div class="row" style="margin-top:10px"><span class="grow">Reglas propias (Salvador, Killer, Visión de juego)</span><button class="sm' + (o.reglasPropias ? ' on' : '') + '" data-a="optReglas">' + (o.reglasPropias ? 'Activadas' : 'Desactivadas') + '</button></div>' +
+        '<div class="row" style="margin-top:10px"><span class="grow">Habilidades de crack</span><button class="sm' + (o.reglasPropias ? ' on' : '') + '" data-a="optReglas">' + (o.reglasPropias ? 'Activadas' : 'Desactivadas') + '</button></div>' +
+        '<details class="mut sm" style="margin-top:6px"><summary>¿Qué hace cada una?</summary>' + HAB_CRACK.map((x) => '<div style="margin-top:4px"><b>' + x[0] + '</b> (' + x[1] + '): ' + x[2] + '</div>').join('') + '</details>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Narración de los partidos</span><button class="sm' + (narra() ? ' on' : '') + '" data-a="narrar">' + (narra() ? 'Con narración' : 'Sin narración (más rápido)') + '</button></div>' +
         '<div class="row" style="margin-top:10px"><span class="grow">Al completar las vueltas…</span><button class="sm' + (o.finVueltas === 'detener' ? ' on' : '') + '" data-a="optFin" data-v="detener">deja de jugar</button><button class="sm' + (o.finVueltas === 'seguir' ? ' on' : '') + '" data-a="optFin" data-v="seguir">sigue hasta el final</button></div></div>';
       h += '<div class="row">' + (!yoP ? '<button class="grow" data-a="jugarAqui">🎮 Jugar también desde este dispositivo</button>' : '') + '<button class="pri grow" data-a="iniciar"' + (E.jugadores.length < 2 ? ' disabled' : '') + '>▶ Empezar partida</button></div>' + (E.jugadores.length < 2 ? '<div class="mut sm c" style="margin-top:6px">Hacen falta al menos 2 entrenadores</div>' : '');
@@ -358,6 +359,13 @@
       return '<div class="part' + (en ? ' now' : '') + '"><span>' + esc(nombreDe(l)) + '</span><b>' + (r ? r.gl + ' – ' + r.gv : en ? pt.marcador[l] + ' – ' + pt.marcador[v] + ' ⏱️' : 'vs') + '</b><span>' + esc(nombreDe(v)) + '</span></div>';
     }).join('');
   }
+  const HAB_CRACK = [
+    ['🧤 Salvador', 'porteros', 'cuando el balón va dentro, tira otra vez y lo salva con los números de su carta.'],
+    ['🧱 Muralla', 'defensas', 'una vez por partido se cruza en un tiro a puerta rival y lo tapa con 5 o 6.'],
+    ['👁️ Visión de juego', 'medios', 'si su primera tirada es mala, la repite una vez.'],
+    ['✨ Pase de oro', 'medios', 'si asiste a un delantero, este repite su primera tirada si es mala.'],
+    ['🎯 Killer', 'delanteros', 'si su primera tirada es mala, la repite una vez. Además, una vez por partido caza el rechace si el portero para su tiro.'],
+  ];
   function textoPaso(pt) {
     if (pt.paso === 'alineacion') { const f = Mo.pendientesPartido(A.E).map((x) => nombreDe(x.eq)); return '📋 ' + f.join(' y ') + (f.length > 1 ? ' preparan' : ' prepara') + ' la alineación'; }
     if (pt.paso === 'mas90') return "⏱️ Fin del partido: se pueden jugar cartas «GOL +90'»";
@@ -367,6 +375,7 @@
       case 'accion': return '🎲 ' + nom + ' tira el dado: acción ' + (j.carta ? 'de ' + Mo.carta(j.carta).name : 'del sistema (' + (j.slot ? 'casilla sin futbolista' : 'sin entrenador') + ')');
       case 'extra': return '🎯 ' + nom + ' tira el dado para ' + ({ pf: 'el penalti', ld: 'el libre directo', co: 'el córner' })[j.tipo];
       case 'portero': return '🧤 ' + nom + ' tira con su portero (' + (j.tipo === 'pc' ? 'penalti en contra' : 'tiro a puerta') + ')';
+      case 'muralla': return '🧱 ' + nom + ' tira el dado: ¿tapa el tiro ' + Mo.carta(j.muralla).name + '?';
       case 'salvador': return '🧤 ¡Va dentro! ' + nom + ' tira el dado: ¿lo salva in extremis?';
       case 'var': return '📺 ' + nom + ' puede usar el VAR';
       default: return '';
@@ -420,6 +429,7 @@
       return '<div class="mut sm c" style="margin:8px 0 4px">Número del dado → futbolista de ' + LJ.liga.NOM_LINEA[j.linea] + ' de ' + esc(nombreDe(j.eq)) + '</div><div class="lin-jug">' + ss.map((x) =>
         '<div class="fila-j' + (x.carta ? '' : ' vacio') + '"><span class="nums">' + x.nums.map((n) => '<i>' + n + '</i>').join('') + '</span>' + (x.carta ? cartaHTML(x.carta, { mini: true }) : '<span class="sin">Sin futbolista · valen las acciones del sistema</span>') + '</div>').join('') + '</div>';
     }
+    if (j.paso === 'muralla') return '<div class="act-mini" style="margin-top:8px">' + cartaHTML(j.muralla, { mini: true }) + '</div><div class="mut sm c" style="margin:6px 0">Con <b>5–6</b> tapa el tiro; con 1–4 tiene que responder su portero.</div>';
     if (j.paso === 'portero' || j.paso === 'salvador') {
       const al2 = pt.al[j.quien]; const sl = al2 && al2.find((x) => x.pos === 'POR'); const gk = sl && sl.carta ? Mo.carta(sl.carta) : null;
       const hab = gk && gk.skill ? '<div class="mut sm c">Habilidad: <b>' + esc(gk.skill) + '</b></div>' : '';

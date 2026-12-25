@@ -15,6 +15,11 @@ function mulberry(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; le
 /* ---- comprobaciones estáticas ---- */
 MAZOS.forEach((id) => Object.values(LJ.mazos[id].jug).filter((c) => c.pos === 'DEF').forEach((c) => assert(!c.acts.includes('PA'), 'los defensas no tienen pase atrás: ' + c.name + ' (' + id + ')')));
 assert(!LJ.liga.GENERICAS.DEF.includes('PA'), 'caras genéricas de defensa sin pase atrás');
+MAZOS.forEach((id) => Object.values(LJ.mazos[id].jug).forEach((c) => {
+  assert(c.price >= 6 && c.price <= 40, 'precio entre 6 y 40: ' + c.name + ' (' + id + ')');
+  const p = { 'Salvador': 'POR', 'Muralla': 'DEF', 'Visión de juego': 'MED', 'Pase de oro': 'MED', 'Killer': 'DEL' }; Object.keys(p).forEach((h) => assert(!c.skill.includes(h) || c.pos === p[h], h + ' en otra posición: ' + c.name));
+  if (/Killer|Visión de juego/.test(c.skill)) assert(c.acts.includes('PB'), 'la habilidad necesita alguna cara mala: ' + c.name);
+}));
 { // hojas reales: las seis acciones de una casilla sin futbolista son siempre las mismas
   const REAL = { POR: 'GOL GOL GOL GOL GOL PAR', DEF: 'CO GP GP PB PC PC', MED: 'GP GP LD PB PB PC', DEL: 'PB PB PB PB PC PF' };
   Object.keys(REAL).forEach((p) => { assert.strictEqual(LJ.liga.GENERICAS[p].slice().sort().join(' '), REAL[p], 'casilla vacía ' + p); assert.strictEqual(LJ.liga.carasSin(p, true), LJ.liga.GENERICAS[p]); assert.strictEqual(LJ.liga.carasSin(p, false), LJ.liga.RIVAL[p]); });
@@ -376,6 +381,24 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
       return e.log.some((l) => /repite/.test(l.tx));
     };
     assert(caso(true), 'repite la tirada'); assert(!caso(false), 'sin reglas propias no repite');
+  }
+  { // Killer: una vez por partido caza el rechace y el portero vuelve a tirar
+    const monta = (reglas) => { const e = montar({ reglasPropias: reglas }); return [e, guion(e, { a: { DEL: crear('DEL', 'TP', 'Killer') }, b: { POR: crear('POR', 'PAR') }, ronda: 2 })]; };
+    let [e, pt] = monta(true); assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 1).ok); assert.strictEqual(pt.jug.paso, 'portero'); assert.strictEqual(pt.jug.eq, 'a', 'rechace');
+    assert(dado(e, 'b', 1).ok); assert.strictEqual(pt.jug.eq, 'b', 'la segunda parada acaba la jugada');
+    [e, pt] = monta(false); assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 1).ok); assert.strictEqual(pt.jug.eq, 'b', 'sin habilidades de crack no hay rechace');
+  }
+  { // Muralla (defensas): tapa con 5-6 un tiro a puerta, una vez por partido y solo si está alineado
+    const monta = (reglas) => { const e = montar({ reglasPropias: reglas }); return [e, guion(e, { a: { DEF: crear('DEF', 'TP') }, b: { DEF: crear('DEF', 'PB', 'Muralla'), POR: crear('POR', 'GOL') } })]; };
+    let [e, pt] = monta(true); assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'muralla'); assert.strictEqual(pt.jug.quien, 'b');
+    assert(dado(e, 'b', 5).ok); assert.strictEqual(pt.marcador.a, 0); assert.strictEqual(pt.jug.eq, 'b', 'tapado: turno del rival');
+    pt.jug = nueva('a', 'DEF'); pt.k = 0; assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'portero', 'solo una vez por partido');
+    [e, pt] = monta(true); assert(dado(e, 'a', 1, 1).ok && dado(e, 'b', 4).ok); assert.strictEqual(pt.jug.paso, 'portero'); assert(dado(e, 'b', 1).ok); assert.strictEqual(pt.marcador.a, 1);
+    [e, pt] = monta(false); assert(dado(e, 'a', 1, 1).ok); assert.strictEqual(pt.jug.paso, 'portero', 'sin habilidades de crack no actúa');
+  }
+  { // Pase de oro (medios): el delantero que recibe repite una mala primera tirada; se suma a Killer
+    const veces = (reglas, sk) => { const e = montar({ reglasPropias: reglas }); guion(e, { a: { MED: crear('MED', 'AD', 'Pase de oro'), DEL: crear('DEL', 'PB', sk) }, ronda: 1 }); assert(dado(e, 'a', 1, 1, 1).ok); assert(Mo.aplicar(e, { t: 'dado', j: 'a' }, dados(1, 2, 3)).ok); return (e.log.map((l) => l.tx).join().match(/repite por/g) || []).length; };
+    assert.strictEqual(veces(true), 1); assert.strictEqual(veces(true, 'Killer'), 2); assert.strictEqual(veces(false), 0);
   }
   { // GOL +90': se juega al acabar el partido, antes del recuento
     const e = montar(); const g = accionId('gol90'); Mo.jug(e, 'a').mano.push(g); const pt = guion(e, { b: { DEL: crear('DEL', 'PB') }, ronda: 2 });

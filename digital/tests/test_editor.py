@@ -47,6 +47,7 @@ with sync_playwright() as p:
     rk = {'g': 3, 's': 2, 'n': 1}; v = [(rk[c['rar']], c['price']) for c in pre()]; assert v == sorted(v, reverse=True), 'valoración descendente (Gold>Silver>Estándar, luego precio)'
     pg.click('#ed-dir'); v = [(rk[c['rar']], c['price']) for c in pre()]; assert v == sorted(v), 'valoración ascendente'
     pg.screenshot(path=f'{out}/ed_lista.png')
+    pg.select_option('[data-change=edMazo]', 'original'); pg.wait_for_function("document.querySelectorAll('.ed-it').length===160 && LJ.mazo.id==='original'")
     # baraja Champions + filtros
     pg.select_option('[data-change=edMazo]', 'champions'); pg.wait_for_function("document.querySelectorAll('.ed-it').length===160")
     pg.select_option('[data-change=edPos]', 'DEF'); cs = pre(); assert cs and all(c['pos'] == 'DEF' for c in cs)
@@ -54,7 +55,7 @@ with sync_playwright() as p:
     pg.fill('#ed-q', 'huijsen'); assert pg.locator('.ed-it').count() == 1
     pg.fill('#ed-q', ''); pg.select_option('[data-change=edPos]', ''); pg.select_option('[data-change=edMazo]', 'laliga')
     # editar sin sesión: no se puede guardar
-    pg.select_option('[data-change=edOrden]', 'precio'); pg.locator('.ed-it').first.click(); pg.wait_for_selector('.ed-sheet .ed-hoja')
+    pg.select_option('[data-change=edOrden]', 'precio'); pg.select_option('[data-change=edPos]', 'DEL'); pg.locator('.ed-it').first.click(); pg.wait_for_selector('.ed-sheet .ed-hoja')  # un delantero: el más caro es portero
     assert pg.is_disabled('#ed-guardar'), 'sin sesión no se guarda'
     nom = pg.input_value('[data-ed=name]'); pg.fill('[data-ed=price]', '61'); pg.select_option('[data-ed=cara][data-i="0"]', 'PB' if nom else 'AM')
     assert '61' in pg.inner_text('#ed-prev'), 'la vista previa se actualiza'
@@ -82,4 +83,4 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.locator('.ed-it').first.click(); pg.wait_for_selector('.ed-hoja'); pg.screenshot(path=f'{out}/ed_movil.png')
     br.close()
 assert not errores, errores
-print('OK editor: 170/160 cartas, orden por precio y valoración, filtros, defensas sin pase atrás, sesión, guardado y permisos')
+print('OK editor: 170/160/160 cartas, orden por precio y valoración, filtros, defensas sin pase atrás, sesión, guardado y permisos')

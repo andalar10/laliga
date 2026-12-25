@@ -5,7 +5,7 @@ Formato: CLUB dorsal POS rareza precio | nombre | seis caras | habilidad.  Rarez
 Habilidades: RC remata córners, LP lanza penalti, LF lanza faltas, PP para penaltis.
 Traducción al motor: «Cesión medio» de un delantero y «Cesión defensa» de un medio = PA (retrocede una línea).
 Casos especiales (la carta impresa no cabe en las reglas o está mal):
- - Courtois: impreso con caras de delantero (PF PB CO TP PB LD). Corregido por decisión de Andrés: el mejor portero. Precio, el impreso.
+ - Courtois: impreso con caras de delantero (PF PB CO TP PB LD). Corregido por decisión de Andrés: el mejor portero, a 40 M (impreso 24).
  - A. Alti, cara 1: impreso «Córner en contra», que no existe en el reglamento ni en la tabla de jugadas. Se usa CO.
  - Take, cara 1: impreso «Cesión medio» siendo medio. Se usa AM (sigue en el medio).
  - Raphinha, cara 3: impreso «Cesión defensa» siendo delantero. Se usa PA (en el motor vuelve al medio)."""
@@ -91,7 +91,7 @@ RAY 13 POR n 10 | A. Batalla | GOL GOL GOL PAR PAR GOL
 ALA 1 POR n 10 | Sivera | PAR GOL GOL GOL PAR GOL
 GET 13 POR n 18 | David Soria | GOL PAR GOL PAR PAR GOL | PP
 VAL 9 DEL s 14 | Hugo Duro | PF PB CO TP PB LD
-RMA 1 POR s 24 | Courtois | PAR PAR GOL PAR PAR PAR | PP
+RMA 1 POR s 40 | Courtois | PAR PAR GOL PAR PAR PAR | PP
 RMA 17 DEF s 22 | Cucurella | CO PB AM TP AD LD
 FCB 11 DEL s 24 | Raphinha | LD PF PA TP TP PB | LF
 OSA 17 DEL s 14 | Budimir | PB PA TP PB LD PA | LP
