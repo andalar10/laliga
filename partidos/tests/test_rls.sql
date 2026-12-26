@@ -6,10 +6,12 @@ create schema auth; grant usage on schema auth to anon, authenticated;
 create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
 create table auth.identities (user_id uuid, provider text);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('amr', jsonb_build_array(jsonb_build_object('method', coalesce(nullif(current_setting('app.metodo', true), ''), 'oauth')))) $$;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant execute on functions to anon, authenticated;
 \ir ../db/001_partidos.sql
 \ir ../db/002_control_y_conflictos.sql
+\ir ../db/003_endurecer_acceso.sql
 insert into auth.users values ('00000000-0000-4000-8000-0000000000a1', 'a@x.es', '{"full_name":"Ana"}'), ('00000000-0000-4000-8000-0000000000a2', 'beto@x.es', null), ('00000000-0000-4000-8000-0000000000a3', 'c@x.es', null);
 insert into auth.identities values ('00000000-0000-4000-8000-0000000000a1', 'google'), ('00000000-0000-4000-8000-0000000000a2', 'google'), ('00000000-0000-4000-8000-0000000000a3', 'email');
 create table public.t (id uuid, cod text); grant all on public.t to authenticated;
@@ -78,6 +80,25 @@ set app.uid = '00000000-0000-4000-8000-0000000000a2';
 select filas('select 1 from public.t where public.pl_unirse(cod) = id', 1);
 select filas('delete from public.pl_miembros', 1);
 select filas('select 1 from public.pl_ligas', 0);
+-- A con contraseña, aunque tenga Google vinculado: ni lee ni toca nada, ni siquiera lo suyo
+set app.uid = '00000000-0000-4000-8000-0000000000a1'; set app.metodo = 'password';
+select filas('select 1 from public.pl_ligas', 0);
+select filas('select 1 from public.pl_miembros', 0);
+select filas('select 1 from public.pl_resultados', 0);
+select filas('update public.pl_ligas set nombre = ''x''', 0);
+select filas('delete from public.pl_ligas', 0);
+select filas('select 1 from public.t, public.pl_personas(id)', 0);
+select filas('select 1 from public.t, public.pl_ver_invitacion(cod)', 0);
+select debe_fallar('select public.pl_cambiar_codigo(id) from public.t');
+select debe_fallar('select public.pl_expulsar(id, ''00000000-0000-4000-8000-0000000000a2'') from public.t');
+select debe_fallar('select public.pl_anotar(id, 2, 0, 0, null, null) from public.t');
+select debe_fallar('select public.pl_unirse(cod) from public.t');
+select debe_fallar('select public.pl_crear(''x'', ''[{"n":"A","c":0},{"n":"B","c":1},{"n":"C","c":2},{"n":"D","c":3}]'')');
+set app.metodo = '';
+-- Los nombres no admiten relleno de espacios; los de largo máximo sí valen
+select debe_fallar('update public.pl_ligas set nombre = ''x'' || repeat('' '', 40)');
+select debe_fallar('update public.pl_ligas set equipos = jsonb_set(equipos, ''{0,n}'', to_jsonb(''A'' || repeat('' '', 20)))');
+select filas('update public.pl_ligas set nombre = repeat(''x'', 40), equipos = jsonb_set(equipos, ''{0,n}'', to_jsonb(repeat(''A'', 20)))', 1);
 -- C no entró con Google
 set app.uid = '00000000-0000-4000-8000-0000000000a3';
 select debe_fallar('select public.pl_crear(''x'', ''[{"n":"A","c":0},{"n":"B","c":1},{"n":"C","c":2},{"n":"D","c":3}]'')');

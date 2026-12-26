@@ -24,6 +24,8 @@ c js/app.js 'function verPersonas' 'Personas y código'
 c js/app.js 'function invitar' 'Preguntar antes de unirse'
 c js/flechas.js 'ArrowRight' 'Flechas y mando'
 c db/002_control_y_conflictos.sql 'function public.pl_anotar' 'Resultados sin pisar'
+c db/003_endurecer_acceso.sql '"method":"oauth"' 'Solo sesiones abiertas con Google'
+c db/003_endurecer_acceso.sql 'pl_ligas_nombre_largo' 'Largo máximo de los nombres'
 for f in js/*.js css/estilos.css; do c sw.js "/$f" "Sin conexión: $f"; done
 c sw.js 'caches.match' 'App abierta sin conexión'
 c vercel.json 'Content-Security-Policy' 'CSP'
