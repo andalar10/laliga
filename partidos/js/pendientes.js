@@ -6,7 +6,7 @@ const CLAVE = 'pl-pendientes';
 const DEFINITIVOS = ['sin_permiso', 'partido_inexistente', 'marcador_malo']; // insistir no sirve
 let cola = {};
 try { cola = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch { /* sin almacenamiento */ }
-let usuario = null, enviando = false, cambios = 0, avisar = () => {};
+let usuario = null, enviando = false, otraVez = false, cambios = 0, avisar = () => {};
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(cola)); } catch { /* sin almacenamiento */ } };
 const mias = () => Object.keys(cola).filter(k => k.startsWith(`${usuario}|`));
 const quitar = k => { delete cola[k]; guardar(); };
@@ -34,7 +34,8 @@ export function anotar(liga, partido, r, base) {
 }
 
 export async function enviar() {
-  if (enviando || !usuario) return;
+  if (!usuario) return;
+  if (enviando) { otraVez = true; return; } // p. ej. vuelve la red en pleno intento fallido: se repite al terminar
   enviando = true;
   let k;
   const vistos = new Set();
@@ -57,4 +58,5 @@ export async function enviar() {
       }
     }
   } finally { enviando = false; avisar({}); }
+  if (otraVez) { otraVez = false; return enviar(); }
 }

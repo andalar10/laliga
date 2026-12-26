@@ -26,6 +26,6 @@ with sync_playwright() as pw:
     paginas[0][2].wait_for_timeout(40000)
     for modo, ctx, pg in paginas:
         expect(pg.get_by_text('Hay resultados sin enviar')).to_be_visible(); expect(pg.get_by_role('button', name='Entrar con Google')).to_have_count(0)
-        pg.reload(); expect(pg.get_by_text('1 de 12 partidos jugados')).to_be_visible(timeout=3000)
+        pg.reload(); expect(pg.get_by_role('button', name='Ana 1, Beto 0. Cambiar resultado')).to_be_visible(timeout=3000); pg.get_by_role('button', name='Mis ligas').click(); expect(pg.get_by_text('1 de 12 partidos jugados')).to_be_visible(timeout=3000)
         print('OK', modo)
     nav.close()

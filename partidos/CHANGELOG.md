@@ -1,5 +1,15 @@
 # Historial de funciones
 
+## 1.3 (26-12-2026)
+- El botón Atrás vuelve a «Mis ligas» en vez de salir de la app, y al recargar se sigue en la misma liga.
+- Al borrar un resultado aparece «Deshacer» durante unos segundos. El botón de borrar está separado de «Guardar» y en rojo.
+- Los avisos se ven también con una ventana abierta.
+- La liga avisa si no hay conexión y pueden faltar resultados de otras personas.
+- Las jornadas completas llevan una marca, y los botones de la cabecera se distinguen del fondo.
+- Los nombres largos ya no se parten en móvil ni tableta. La clasificación tiene más aire y en el móvil empieza más arriba.
+- Con el móvil apaisado caben todos los partidos de la jornada. En la tele, letra y borde de foco más grandes, y el foco no se pierde.
+- Si la conexión vuelve mientras se intentaba enviar un resultado, se envía al momento.
+
 ## 1.2 (25-12-2026)
 - Segunda vuelta girada: quien jugó en casa en la ida juega fuera en la vuelta. La hoja impresa repetía algunos partidos. Lo ya apuntado sigue siendo de los mismos equipos.
 - Los resultados se guardan en el servidor y se ven en otros dispositivos aunque la base de datos no tenga aún el cambio de la 1.1. La 1.1 los dejaba solo en el móvil.

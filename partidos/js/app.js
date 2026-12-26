@@ -5,7 +5,7 @@ import { botonInstalar } from './instalar.js';
 import './flechas.js';
 import { CONFIG } from './config.js';
 import { jornadas, orden, clasificacion, palmares, jornadaActual, completa, barajar } from './liga.js';
-import { el, boton, pintar, titulo, error, decir, hoja, cerrarHojas, conEspera } from './ui.js';
+import { el, boton, pintar, titulo, error, decir, hoja, cerrarHojas, conEspera, callar } from './ui.js';
 
 let usuario;            // undefined: aún no se sabe; null: sin sesión
 let abierta = null;     // liga en pantalla
@@ -19,7 +19,35 @@ const nombres = (liga, ids) => ids.map(i => liga.equipos[i].n).join(' y ');
 const fecha = iso => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 const jugados = liga => Object.keys(liga.resultados).length;
 const total = liga => (liga.equipos.length === 4 ? 12 : 30);
-const cargando = () => pintar(el('main', {}, el('p', { clase: 'cargando', role: 'status' }, 'Cargando…')));
+// Mientras llegan los datos se ve ya la forma de la pantalla.
+const cargando = () => pintar(barra(), el('main', {}, el('div', { clase: 'papel' }, el('p', { clase: 'nota', role: 'status' }, 'Cargando…'),
+  [1, 2, 3].map(() => el('div', { clase: 'hueco', 'aria-hidden': 'true' })))));
+
+// ---------- Botón Atrás ----------
+// Cada pantalla es un paso del historial: { v: 'liga' | 'form', id, n }, con n pasos por encima de «Mis ligas», que no lleva estado.
+// Primero se pinta y después se mueve el historial; `propios` cuenta esos movimientos para no pintar dos veces.
+let propios = 0;
+const retroceder = n => { propios++; history.go(-n); };
+function anotarPaso(v, id) {
+  const s = history.state, n = s?.n || 0;
+  if (s?.v === v && s.id === id) return;
+  if (v === 'liga' && s?.v === 'form' && s.desde === id) return retroceder(1); // vuelve de cambiar nombres
+  const paso = { v, id, desde: s?.id, n: s?.v === 'form' ? n : n + 1 }; // una liga recién creada ocupa el sitio del formulario
+  history[s?.v === 'form' ? 'replaceState' : 'pushState'](paso, '', v === 'liga' ? `/#liga=${id}` : '/#formulario');
+}
+function pasoInicio() { if (history.state?.n) retroceder(history.state.n); else if (location.hash) history.replaceState(null, '', '/'); }
+window.addEventListener('popstate', () => {
+  if (propios) { propios--; return; }
+  if (!usuario) return;
+  if (history.state?.v === 'liga') abrirGuardada(history.state.id); else inicio();
+});
+// Abre al instante con la copia del dispositivo; abrir() la pone al día.
+async function abrirGuardada(id) {
+  const l = leerCopia(usuario.id)?.find(x => x.id === id);
+  if (l) return abrir(cola.aplicar(l));
+  cargando();
+  try { await abrirId(id); } catch { inicio(); }
+}
 
 // ---------- Código de invitación: sobrevive a la ida y vuelta por Google ----------
 const INVITA = 'pl-invitacion';
@@ -29,7 +57,7 @@ function tomarInvitacion() { try { const c = sessionStorage.getItem(INVITA); ses
 
 // ---------- Acceso ----------
 function pantallaAcceso() {
-  turno++; abierta = null; cerrarHojas();
+  turno++; abierta = null; cerrarHojas(); pasoInicio();
   pintar(el('main', { clase: 'acceso' }, el('div', { clase: 'papel' },
     el('img', { clase: 'logo', src: '/iconos/app-192.png', alt: '', width: '96', height: '96' }),
     titulo('Partidos de liga'),
@@ -39,7 +67,7 @@ function pantallaAcceso() {
 
 // ---------- Mis ligas ----------
 async function inicio() {
-  const t = ++turno, yo = usuario.id; abierta = null; cerrarHojas();
+  const t = ++turno, yo = usuario.id; abierta = null; cerrarHojas(); pasoInicio();
   const previas = leerCopia(yo)?.map(cola.aplicar);
   if (previas) pintarInicio(previas); else cargando();
   try {
@@ -99,7 +127,7 @@ function nombreLibre() {
   return nombre;
 }
 function formulario({ base = null, editar = false } = {}) {
-  turno++; if (!editar) abierta = null; cerrarHojas();
+  turno++; if (!editar) abierta = null; cerrarHojas(); anotarPaso('form');
   let n = base?.equipos.length || 4;
   let filas = Array.from({ length: 6 }, (_, i) => ({ n: base?.equipos[i]?.n || '', c: base?.equipos[i]?.c ?? i }));
   // Con 4 equipos copiados, los dos huecos restantes toman los colores libres.
@@ -144,7 +172,7 @@ async function abrirId(id) {
   if (!l) { decir('Esa liga ya no existe'); return inicio(); }
   abrir(cola.aplicar(l));
 }
-function abrir(l) { turno++; abierta = l; vista = jornadaActual(l.equipos.length, l.resultados); pintarLiga(); sincronizar(); }
+function abrir(l) { turno++; abierta = l; anotarPaso('liga', l.id); vista = jornadaActual(l.equipos.length, l.resultados); pintarLiga(); sincronizar(); }
 
 const zona = {};
 function pintarLiga() {
@@ -152,8 +180,8 @@ function pintarLiga() {
   zona.jornada = el('section', { clase: 'papel', 'aria-label': 'Partidos' });
   zona.tabla = el('section', { clase: 'papel', 'aria-label': 'Clasificación' });
   zona.estado = el('p', { clase: 'pendiente', role: 'status' });
-  pintar(barra(boton('Mis ligas', inicio, 'mini')), el('main', { clase: 'partida' },
-    el('div', { clase: 'cabeza' }, titulo(abierta.nombre), boton('Opciones', opciones, 'mini')), zona.estado, zona.jornada, zona.tabla));
+  pintar(barra(boton('Mis ligas', inicio, 'mini volver'), boton('Opciones', opciones, 'mini')), el('main', { clase: 'partida' },
+    el('div', { clase: 'cabeza' }, titulo(abierta.nombre)), zona.estado, zona.jornada, zona.tabla));
   refrescar();
 }
 // Repinta sin mover la página ni perder el foco, que puede estar en un partido o en una jornada.
@@ -163,8 +191,16 @@ function refrescar() {
   zona.jornada.replaceChildren(...verJornada().filter(Boolean));
   zona.tabla.replaceChildren(...verTabla());
   actualizarCopia(usuario.id, abierta);
-  zona.estado.textContent = cola.hayPendientes(abierta.id) ? 'Hay resultados sin enviar. Están guardados en este dispositivo y se enviarán al volver la conexión.' : '';
+  pintarEstado();
   if (foco) document.querySelector(`[data-foco="${foco}"]`)?.focus({ preventScroll: true });
+}
+
+let sinRed = false; // la última lectura del servidor ha fallado
+function pintarEstado() {
+  if (!abierta || !zona.estado) return;
+  const texto = cola.hayPendientes(abierta.id) ? 'Hay resultados sin enviar. Están guardados en este dispositivo y se enviarán al volver la conexión.'
+    : sinRed ? 'Sin conexión. Puede que falten resultados de otras personas. Puedes seguir apuntando.' : '';
+  if (zona.estado.textContent !== texto) zona.estado.textContent = texto;
 }
 
 function verJornada() {
@@ -179,17 +215,18 @@ function verJornada() {
     el('div', { clase: 'lados', 'aria-hidden': 'true' }, el('span', {}, 'Local'), el('span', {}, 'Visitante')),
     el('ul', { clase: 'partidos' }, j.partidos.map(m => el('li', {}, partido(m)))),
     hecha && !ultima && el('div', { clase: 'siguiente' }, el('p', {}, 'Jornada completa. Antes de la siguiente, dos turnos extra de fichajes.'),
-      boton(`Ir a la ${j.num + 1}ª jornada`, () => { vista++; refrescar(); }, 'principal')),
+      boton(`Ir a la ${j.num + 1}ª jornada`, () => { vista++; refrescar(); zona.jornada.querySelector('.partido').focus({ preventScroll: true }); }, 'principal')),
   ];
 }
 
 function partido(m) {
   const { equipos, resultados } = abierta, r = orden(m, resultados[m.id]), a = equipos[m.l], b = equipos[m.v];
+  const nombre = e => el('span', { clase: `nombre ${e.n.split(' ').some(p => p.length > 9) ? 'largo' : ''}` }, e.n);
   return el('button', { type: 'button', clase: 'partido', 'data-foco': `p${m.id}`, onclick: () => marcador(m),
     'aria-label': r ? `${a.n} ${r.gl}, ${b.n} ${r.gv}. Cambiar resultado` : `${a.n} contra ${b.n}. Anotar resultado` },
-  el('span', { clase: `lado ${r && r.gl > r.gv ? 'gana' : ''}` }, ficha(a), el('span', { clase: 'nombre' }, a.n), el('b', { clase: 'gol' }, r ? r.gl : '')),
+  el('span', { clase: `lado ${r && r.gl > r.gv ? 'gana' : ''}` }, ficha(a), nombre(a), el('b', { clase: 'gol' }, r ? r.gl : '')),
   el('span', { clase: 'equis' }, '×'),
-  el('span', { clase: `lado ${r && r.gv > r.gl ? 'gana' : ''}` }, el('b', { clase: 'gol' }, r ? r.gv : ''), el('span', { clase: 'nombre' }, b.n), ficha(b)));
+  el('span', { clase: `lado ${r && r.gv > r.gl ? 'gana' : ''}` }, el('b', { clase: 'gol' }, r ? r.gv : ''), nombre(b), ficha(b)));
 }
 
 function marcador(m) {
@@ -204,19 +241,23 @@ function marcador(m) {
     return el('div', { clase: 'columna' }, el('span', { clase: 'donde' }, donde), ficha(e, 'grande'), el('span', { clase: 'nombre' }, e.n), mas, cifra, menos);
   };
   const poner = valor => {
-    delete borradores[clave];
+    delete borradores[clave]; callar();
     const antes = liga.resultados[m.id];
     if (valor) liga.resultados[m.id] = valor; else delete liga.resultados[m.id];
     cola.anotar(liga.id, m.id, valor, antes);
     refrescar();
+    if (!valor && antes) decir('Resultado borrado', ['Deshacer', () => {
+      const l = abierta?.id === liga.id ? abierta : liga, hay = l.resultados[m.id];
+      l.resultados[m.id] = antes; cola.anotar(l.id, m.id, antes, hay); refrescar();
+    }]);
     if (valor && !jornadas(liga.equipos.length).some(j => !completa(j, liga.resultados)) && !previo) celebrar(liga);
   };
   hoja('Resultado', cerrar => [
     el('h2', {}, 'Resultado'),
     el('div', { clase: 'columnas' }, columna('gl', liga.equipos[m.l], 'Local'), columna('gv', liga.equipos[m.v], 'Visitante')),
     boton('Guardar resultado', () => { cerrar(); poner(orden(m, { gl: r.gl, gv: r.gv })); }, 'principal'),
-    previo && boton('Borrar resultado', () => { cerrar(); poner(null); }),
     boton('Cancelar', () => { delete borradores[clave]; cerrar(); }, 'texto'),
+    previo && boton('Borrar resultado', () => { cerrar(); poner(null); }, 'peligro'),
   ]);
 }
 
@@ -309,6 +350,7 @@ async function sincronizar() {
   if (!id || cola.hayPendientes(id)) return;
   try {
     const l = cola.aplicar(await api.leer(id));
+    sinRed = false; pintarEstado();
     if (t !== turno || abierta?.id !== id || m !== cola.marca()) return; // se ha anotado algo mientras se leía
     if (!l) { decir('Esta liga se ha borrado'); return inicio(); }
     if (JSON.stringify(l) === JSON.stringify(abierta)) return;
@@ -316,11 +358,12 @@ async function sincronizar() {
     Object.assign(abierta, l);
     if (otroNombre) document.querySelector('.cabeza h1').textContent = l.nombre;
     refrescar();
-  } catch { /* sin red: se reintenta en la próxima vuelta */ }
+  } catch { sinRed = true; pintarEstado(); /* se reintenta en la próxima vuelta */ }
 }
 setInterval(sincronizar, CONFIG.REFRESCO_MS);
 document.addEventListener('visibilitychange', sincronizar);
 window.addEventListener('online', sincronizar);
+window.addEventListener('offline', () => { sinRed = true; pintarEstado(); });
 
 // Otra persona apuntó otra cosa antes de que llegara la nuestra: se enseña lo que hay y se pregunta.
 function preguntarChoque({ liga: id, partido: n, mio, suyo }) {
@@ -353,8 +396,9 @@ async function arrancar(u) {
   });
   if (!u) return pantallaAcceso();
   cola.enviar();
+  const codigo = tomarInvitacion(), id = !codigo && location.hash.match(/^#liga=([\w-]+)$/)?.[1];
+  if (id) { if (!history.state) history.replaceState(null, '', '/'); return abrirGuardada(id); } // al recargar sigue en la misma liga
   await inicio();
-  const codigo = tomarInvitacion();
   if (codigo) invitar(codigo);
 }
 // Un enlace nunca une sin preguntar.

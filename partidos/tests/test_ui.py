@@ -108,7 +108,16 @@ with sync_playwright() as pw:
     expect(pg.locator('dd').nth(0)).to_have_text('Ana')
     # Corregir y borrar un resultado
     pg.get_by_role('button', name='Beto 2, Carla 2. Cambiar resultado').click(); b('Borrar resultado').click()
-    expect(pg.locator('dd').nth(0)).to_have_text('Al acabar la ida'); anota('Beto', 2, 'Carla', 2)
+    expect(pg.locator('dd').nth(0)).to_have_text('Al acabar la ida'); foto('deshacer'); b('Deshacer').click(); expect(pg.get_by_role('button', name='Beto 2, Carla 2. Cambiar resultado')).to_be_visible(); expect(b('Deshacer')).to_have_count(0)
+    pg.wait_for_timeout(200); assert next(iter(ligas.values()))['r'][5] == {'gl': 2, 'gv': 2}
+    # Sin nada pendiente, avisa de que la liga puede estar desfasada
+    estado['red'] = False; pg.evaluate('dispatchEvent(new Event("online"))'); expect(pg.get_by_text('Puede que falten resultados')).to_be_visible(timeout=20000) # la librería reintenta unos segundos
+    estado['red'] = True; pg.evaluate('dispatchEvent(new Event("online"))'); expect(pg.get_by_text('Puede que falten resultados')).to_have_count(0)
+    # Atrás vuelve a «Mis ligas», adelante a la liga, y al recargar se sigue en ella
+    pg.go_back(); expect(pg.get_by_role('heading', name='Mis ligas')).to_be_visible(); pg.go_forward(); expect(pg.locator('table')).to_be_visible(); pg.reload(); expect(pg.locator('table')).to_be_visible()
+    b('Opciones').click(); b('Cambiar nombres o colores').click(); b('Guardar cambios').click(); expect(pg.locator('table')).to_be_visible(); pg.wait_for_timeout(200)
+    pg.go_back(); expect(pg.get_by_role('heading', name='Mis ligas')).to_be_visible(); pg.locator('.liga').click(); b('Mis ligas').click(); expect(pg.locator('.liga')).to_have_count(1); pg.wait_for_timeout(200); assert pg.url == URL + '/', pg.url
+    pg.locator('.liga').click(); b('Jornada 3, completa').click()
     for j, (x, y) in {4: (('Ana', 'Beto'), ('Carla', 'Dani')), 5: (('Carla', 'Ana'), ('Dani', 'Beto')), 6: (('Ana', 'Dani'), ('Beto', 'Carla'))}.items():
         b(f'Ir a la {j}ª jornada').click(); anota(x[1], 0, x[0], 1); anota(y[1], 1, y[0], 0) # la vuelta, girada
     expect(pg.get_by_role('heading', name='Ana', exact=True)).to_be_visible(); foto('campeon')
@@ -123,6 +132,8 @@ with sync_playwright() as pw:
     # Quién ha entrado y código
     b('Opciones').click(); b('Personas y código').click(); expect(pg.get_by_text('necesita una actualización' if SIN_002 else 'Beto García')).to_be_visible(); foto('personas')
     if not SIN_002: b('Quitar a Beto García').click(); b('Quitar').click(); expect(pg.get_by_text('NEWCDE23')).to_be_visible(); expect(pg.get_by_text('Beto García')).to_have_count(0)
+    if not SIN_002: # el aviso se ve por encima de la ventana y el foco no se pierde
+        b('Cambiar el código').click(); expect(pg.locator('dialog .globo.visible')).to_have_text('Código cambiado'); foto('aviso'); assert pg.evaluate('document.activeElement.textContent') == 'Cambiar el código'
     b('Volver').click()
     # Repetir con los mismos y borrar
     b('Opciones').click(); foto('opciones'); b('Otra liga con los mismos').click()
@@ -159,7 +170,7 @@ with sync_playwright() as pw:
     pg.evaluate('() => { const e = new Event("beforeinstallprompt"); e.prompt = async () => { window.ofrecido = true; }; dispatchEvent(e); }'); b('Instalar app').click(); assert pg.evaluate('window.ofrecido')
     pg.evaluate('dispatchEvent(new Event("appinstalled"))'); expect(b('Instalar app')).to_have_count(0)
     # Enlace de invitación: pregunta antes de unir; si ya estás dentro, abre
-    x = next(iter(ligas.values())); cod = x['codigo']; miembro.discard(x['id']); pg.goto(f'{URL}/?liga={cod}'); expect(pg.get_by_role('heading', name='¿Unirte a')).to_be_visible(); foto('invitacion'); b('Unirme').click(); expect(pg.get_by_role('heading', name='Clasificación')).to_be_visible(); assert pg.url == URL + '/'
+    x = next(iter(ligas.values())); cod = x['codigo']; miembro.discard(x['id']); pg.goto(f'{URL}/?liga={cod}'); expect(pg.get_by_role('heading', name='¿Unirte a')).to_be_visible(); foto('invitacion'); b('Unirme').click(); expect(pg.get_by_role('heading', name='Clasificación')).to_be_visible(); assert pg.url.startswith(URL + '/#liga='), pg.url
     b('Opciones').click(); b('Borrar la liga').click(); b('Borrar la liga').click(); expect(pg.locator('.liga')).to_have_count(1)
     b('Unirme con un código').click(); pg.get_by_label('Código de la liga').fill('zzzzzzzz'); b('Unirme').click(); expect(pg.get_by_text('No hay ninguna liga con ese código')).to_be_visible()
     b('Cancelar').click(); b('Cuenta').click(); b('Cerrar sesión').click(); expect(b('Entrar con Google')).to_be_visible()

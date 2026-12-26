@@ -8,7 +8,7 @@ document.addEventListener('keydown', e => {
   const zona = [...document.querySelectorAll('dialog[open]')].pop() || document.getElementById('app');
   const desde = document.activeElement;
   if (desde.matches('input') && (desde.type === 'radio' ? d[0] : d[0] !== 0)) return; // el campo usa esas flechas
-  const todos = [...zona.querySelectorAll('button:not(:disabled), input')].filter(x => x.offsetParent !== null);
+  const todos = [...zona.querySelectorAll('button:not(:disabled), input'), ...document.querySelectorAll('body > .globo.visible button')].filter(x => x.offsetParent !== null);
   if (!todos.length) return;
   let destino;
   if (!todos.includes(desde)) destino = zona.querySelector('.partido, .liga, .principal') || todos[0];

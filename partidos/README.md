@@ -13,6 +13,12 @@ El calendario en papel del juego de mesa, en una app: se apuntan los goles y la 
 - 3 puntos por ganar y 1 por empatar. Desempata la diferencia de goles (manual) y después los goles a favor (añadido). Si todo coincide, comparten puesto.
 - Cualquier cuenta de Google puede entrar, pero solo ve las ligas que crea o a las que se une con su código de 8 caracteres. Quien se une puede apuntar resultados; solo quien la creó cambia nombres o la borra.
 
+## Diseño
+- La hoja impresa sobre tapete verde: papel claro, rótulos negros y fichas de colores. Los tamaños, espacios y colores comunes están en `:root` de `css/estilos.css`; en la tele crece todo porque van en `rem`.
+- El móvil es para apuntar y la tele para mirar. Se prueba en 320, 390, 768, 1280, 1920 y 3840 px y con el móvil apaisado.
+- Cada liga es un paso del historial (`/#liga=<id>`), así funcionan Atrás y recargar: ver «Botón Atrás» en `js/app.js`.
+- Las revisiones de diseño y seguridad se anotan en `REVISIONES.md`.
+
 ## Publicación
 https://partidos-laliga-sandy.vercel.app. Proyecto de Vercel `partidos-laliga` con directorio raíz `partidos`, publicado desde la rama `partidos-app` con un despliegue manual (no está enlazado al repositorio). Su dirección debe estar en Supabase › Authentication › URL Configuration › Redirect URLs, o Google devolverá a otra app.
 
