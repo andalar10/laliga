@@ -1,4 +1,4 @@
--- v1.3. Solo valen las sesiones abiertas con Google (no basta con tener Google vinculado a la cuenta),
+-- v1.4. Solo valen las sesiones abiertas con Google (no basta con tener Google vinculado a la cuenta),
 -- los nombres no admiten relleno de espacios y el máximo de 20 personas aguanta entradas a la vez.
 
 create or replace function public.pl_es_google() returns boolean

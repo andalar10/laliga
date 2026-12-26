@@ -1,5 +1,12 @@
 # Historial de funciones
 
+## 1.4 (26-12-2026)
+- Ya funciona «Personas y código»: quien crea la liga ve quién ha entrado, puede quitar a alguien y cambiar el código. Estaba en la app desde la 1.1, pero faltaba aplicarlo en la base de datos.
+- Dos personas ya no pueden pisarse un resultado aunque lo guarden en el mismo instante.
+- Solo valen las sesiones abiertas con Google.
+- Los nombres tienen un largo máximo real: 40 caracteres la liga y 20 cada equipo, espacios incluidos.
+- El máximo de 20 personas por liga se cumple aunque entren varias a la vez. El de 30 ligas por cuenta ya se aplica.
+
 ## 1.3 (26-12-2026)
 - El botón Atrás vuelve a «Mis ligas» en vez de salir de la app, y al recargar se sigue en la misma liga.
 - Al borrar un resultado aparece «Deshacer» durante unos segundos. El botón de borrar está separado de «Guardar» y en rojo.
