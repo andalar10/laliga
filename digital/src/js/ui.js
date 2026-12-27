@@ -86,6 +86,26 @@
     d.addEventListener('click', (ev) => { if (ev.target === d) d.cancelar(); });
     $('#capas').appendChild(d); $('#cmp-copiar').focus();
   }
+  /* ---------- descargar (instalar) la aplicación ---------- */
+  /* Chrome, Edge y Samsung Internet avisan de que se puede instalar y dejan abrir su ventana desde el botón; en el resto se explican los pasos. */
+  const UA = navigator.userAgent; const esTele = /Tizen|SMART-?TV|Web0S|webOS|AFT[A-Z]|GoogleTV|Android TV|BRAVIA/i.test(UA);
+  const esIOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  const yaInstalada = () => navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some((m) => window.matchMedia('(display-mode:' + m + ')').matches);
+  const enInicio = () => !A.enSala && !A.vista;
+  let avisoInst = null, recienInst = false;
+  const instalable = () => !esTele && !recienInst && !yaInstalada() && /^http/.test(location.protocol);
+  window.addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); avisoInst = ev; });
+  window.addEventListener('appinstalled', () => { avisoInst = null; recienInst = true; toast('✅ Aplicación instalada'); if (enInicio()) render(); });
+  function pasosInstalar() {
+    const [pasos, nota] = esIOS ? [['Pulsa <b>Compartir</b> (el cuadrado con la flecha hacia arriba). Si no lo ves, está en el menú <b>•••</b>.', 'Elige <b>Añadir a pantalla de inicio</b>.', 'Pulsa <b>Añadir</b>.'], 'Si has abierto el juego desde WhatsApp u otra app, ábrelo antes en Safari. La app instalada empieza con su propia lista: las partidas que tengas aquí se siguen desde el navegador.']
+      : /Android/i.test(UA) ? [['Abre el menú del navegador (<b>⋮</b> o <b>☰</b>).', 'Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.', 'Confirma con <b>Instalar</b> o <b>Añadir</b>.'], 'Si no aparece, mira si ya la tienes instalada o abre el juego en Chrome.']
+        : [['En Chrome o Edge: pulsa el icono de instalar de la barra de direcciones, o búscalo en el menú del navegador.', 'En Safari para Mac: <b>Archivo</b> y <b>Añadir al Dock</b>.'], 'Si no aparece, mira si ya la tienes instalada. No todos los navegadores lo permiten.'];
+    const antes = document.activeElement; const d = document.createElement('div'); d.className = 'sheet dlg';
+    d.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="ins-t"><h2 id="ins-t">Descargar la app</h2><ol class="pasos">' + pasos.map((x) => '<li>' + x + '</li>').join('') + '</ol><p class="mut sm" style="margin-top:.8em">' + nota + '</p><button class="pri ancho" id="ins-ok">Entendido</button></div>';
+    d.cancelar = () => { d.remove(); if (antes && antes.isConnected) antes.focus({ preventScroll: true }); };
+    d.querySelector('#ins-ok').addEventListener('click', d.cancelar); d.addEventListener('click', (ev) => { if (ev.target === d) d.cancelar(); });
+    $('#capas').appendChild(d); $('#ins-ok').focus();
+  }
   const guardaNombre = (n) => { A.nombre = n; R.LS.set('lj_nombre', n); return n; };
   const pideNombre = () => dialogo({ titulo: '¿Cómo te llamas?', texto: 'Es el nombre que verán los demás entrenadores.', valor: (yo() || {}).nombre || A.nombre || '', ok: 'Continuar' }).then((n) => (n ? guardaNombre(n) : null));
   const vacio = (ico, t, sub) => '<div class="vacio-box"><span aria-hidden="true">' + ico + '</span><b>' + t + '</b>' + (sub ? '<div class="mut sm">' + sub + '</div>' : '') + '</div>';
@@ -248,7 +268,7 @@
       '<button class="ini-solo" data-a="crear"><b>Crear partida para varios</b><span>Esta pantalla hace de mesa y los demás se unen con su móvil</span></button>' +
       (princ === 'unirse' ? '' : unirse) +
       '<div class="ini-mas"><section><h3>Ver la mesa en esta pantalla</h3><div class="row">' + cod('i-codigo2') + '<button class="grow" data-a="vermesa">Ver partida</button></div></section>' +
-      '<div class="ini-links"><button data-a="compartirJuego">📤 Compartir el juego</button><button data-a="abrirEditor">Editor de jugadores</button><button data-a="demo">Demo de la liga</button></div></div></div></div>';
+      '<div class="ini-links">' + (instalable() ? '<button data-a="instalar">📲 Descargar la app</button>' : '') + '<button data-a="compartirJuego">📤 Compartir el juego</button><button data-a="abrirEditor">Editor de jugadores</button><button data-a="demo">Demo de la liga</button></div></div></div></div>';
   }
   function vLobby() {
     const E = A.E; const esHost = A.rol === 'host'; const yoP = yo();
@@ -855,6 +875,10 @@
     },
     copiarLink() { copiar(enlaceSala()); },
     compartirSala() { compartir('Invitar a la partida', 'Escanea el QR con la cámara o abre este enlace para entrar en la sala ' + A.E.codigo + '.', '⚽ Únete a mi partida de LALIGA, sala ' + A.E.codigo + ':', enlaceSala()); },
+    instalar() {
+      const av = avisoInst; if (!av) return pasosInstalar(); avisoInst = null; // cada aviso del navegador sirve una sola vez
+      Promise.resolve().then(() => av.prompt()).catch(pasosInstalar);
+    },
     compartirJuego() { compartir('Compartir el juego', 'Escanea el QR o abre esta dirección en cualquier navegador, sin instalar nada.', '⚽ Juega a LALIGA, el juego digital:', enlaceJuego()); },
     color(d) { enviar({ t: 'color', c: +d.c }); },
     renombrar() { pideNombre().then((n) => { if (n) enviar({ t: 'nombre', nombre: n }); }); },

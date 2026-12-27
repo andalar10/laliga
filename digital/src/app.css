@@ -66,7 +66,8 @@ input.grow,select.grow{min-width:0}
 .ini-seguir summary{min-height:var(--tap);display:flex;align-items:center;font-weight:600}.ini-seguir summary::before{content:"▸";margin-right:.4em}.ini-seguir details[open] summary::before{content:"▾"}
 .ses{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;font-size:var(--fs-s)}.ses .grow{flex:1 1 14em!important;min-width:0;overflow-wrap:anywhere}
 .ini-mas{border-top:1px solid var(--line);padding-top:var(--sp-3);display:grid;gap:var(--sp-3)}.ini-links{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2)}
-.ini-links button{background:none;border:1px solid #5a669c}.ini-links [data-a=compartirJuego]{grid-column:1/-1}
+.ini-links button{background:none;border:1px solid #5a669c}.ini-links [data-a=compartirJuego]:first-child{grid-column:1/-1}
+.pasos{margin:0;padding-left:1.4em;display:grid;gap:var(--sp-2)}
 .qr{display:block;width:100%;height:auto;border-radius:var(--r-s);background:#fff}.sheet .qr{width:min(15rem,60vw,38vh);margin:0 auto var(--sp-3)}
 .sala-inv{margin-bottom:var(--sp-3)}.sala-inv.con-qr{display:flex;flex-wrap:wrap;gap:var(--sp-3) var(--sp-6);align-items:center;justify-content:center}.sala-inv.con-qr>div:last-child{flex:0 1 26rem;min-width:0}
 .sala-qr{width:clamp(12rem,40vh,26rem);max-width:72vw;text-align:center}.sala-qr b{display:block;margin-top:var(--sp-2);font-size:var(--fs-l)}

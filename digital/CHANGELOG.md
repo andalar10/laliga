@@ -2,6 +2,17 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.24 — Botón para descargar la app · 2026-12-27
+
+- **«Descargar la app»** en el inicio, junto a «Compartir el juego». Deja el juego instalado con su icono y a pantalla completa, sin tienda.
+- Donde el navegador lo permite (Chrome, Edge…), abre directamente su ventana de instalación. En iPhone, iPad y los demás navegadores explica los pasos.
+- No sale si ya se está usando la app instalada ni en los navegadores de tele, que no pueden instalarla.
+- La caché de la app pasa a `lj-v25`.
+
+### Comprobaciones anti-regresión (añadidas)
+58. `tests/test_instalar.py`: manifiesto válido, ventana del navegador, rechazo e intento posterior, pasos en iPhone, iPad, Android y ordenador, oculto en la app instalada y en la tele, y diseño en todos los tamaños.
+59. `grep` en `ui.js`: `beforeinstallprompt`, `instalable`, `pasosInstalar`.
+
 ## v0.23 — QR para unirse y varias partidas a la vez · 2026-12-27
 
 - **QR en la mesa**: la sala enseña un código QR grande junto al código de 6 letras. Se apunta con la cámara del móvil o la tableta y se abre la sala; solo queda poner el nombre. También está en «Compartir» (de la sala y del juego).
