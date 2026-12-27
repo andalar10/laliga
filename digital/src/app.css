@@ -61,10 +61,15 @@ input.grow,select.grow{min-width:0}
 .ini-acc{display:grid;gap:var(--sp-3);min-width:0}.ini-acc .card-box{margin:0;display:grid;gap:var(--sp-2)}.ini-acc .card-box h2{margin:0}
 .ini-solo{text-align:left;padding:var(--sp-3) var(--sp-4);display:grid;gap:2px}.ini-solo b{font-size:var(--fs-l)}.ini-solo span{font-weight:400;font-size:var(--fs-s)}
 .ini-solo.pri{padding:var(--sp-4)}.ini-solo.pri b{font-size:var(--fs-xl);line-height:1.15}
-.ini-seguir{border-left:4px solid var(--acc);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);display:grid;gap:var(--sp-2)}
+.ini-seguir{border-left:4px solid var(--acc);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);display:grid;gap:var(--sp-2);min-width:0}.ini-seguir h2{margin:0;font-size:var(--fs-l)}
+.pts{list-style:none;margin:0;padding:0}.pts li{display:flex;gap:var(--sp-2);align-items:center;padding:var(--sp-2) 0}.pts li+li,.ini-seguir details .pts li{border-top:1px solid var(--line)}.pt-tx{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.pts button{flex:none}.pts .ico{background:none;border:1px solid #5a669c}
+.ini-seguir summary{min-height:var(--tap);display:flex;align-items:center;font-weight:600}.ini-seguir summary::before{content:"▸";margin-right:.4em}.ini-seguir details[open] summary::before{content:"▾"}
 .ses{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;font-size:var(--fs-s)}.ses .grow{flex:1 1 14em!important;min-width:0;overflow-wrap:anywhere}
 .ini-mas{border-top:1px solid var(--line);padding-top:var(--sp-3);display:grid;gap:var(--sp-3)}.ini-links{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2)}
 .ini-links button{background:none;border:1px solid #5a669c}.ini-links [data-a=compartirJuego]{grid-column:1/-1}
+.qr{display:block;width:100%;height:auto;border-radius:var(--r-s);background:#fff}.sheet .qr{width:min(15rem,60vw,38vh);margin:0 auto var(--sp-3)}
+.sala-inv{margin-bottom:var(--sp-3)}.sala-inv.con-qr{display:flex;flex-wrap:wrap;gap:var(--sp-3) var(--sp-6);align-items:center;justify-content:center}.sala-inv.con-qr>div:last-child{flex:0 1 26rem;min-width:0}
+.sala-qr{width:clamp(12rem,40vh,26rem);max-width:72vw;text-align:center}.sala-qr b{display:block;margin-top:var(--sp-2);font-size:var(--fs-l)}
 .cmp-b{display:grid;gap:var(--sp-2);margin-top:var(--sp-3)}.btn-a{display:flex;align-items:center;justify-content:center;min-height:var(--tap);padding:.5em 1em;border-radius:var(--r-s);background:var(--btn);color:var(--ink);font-weight:600;text-decoration:none}
 
 /* ===== cabecera, secciones y barra de acción ===== */

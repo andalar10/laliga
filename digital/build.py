@@ -15,6 +15,7 @@ html = rd(S('index.template.html'))
 html = html.replace('/*@CSS@*/', rd(S('app.css')))
 html = html.replace('/*@CONFIG@*/', safe(rd(S('config.js'))))
 html = html.replace('/*@SUPABASE@*/', safe(rd(S('vendor', 'supabase.js'))))
+html = html.replace('/*@QR@*/', safe(rd(S('vendor', 'qrcode.js'))))
 html = html.replace('/*@DECKS@*/', safe('window.LJ_MAZOS=' + json.dumps(mazos, ensure_ascii=False, separators=(',', ':')) + ';'))
 html = html.replace('/*@JS@*/', safe('\n'.join(rd(S('js', n + '.js')) for n in orden)))
 # Política de contenido: solo se ejecutan los <script> de esta compilación (por su hash) y solo se habla con la app y su Supabase.

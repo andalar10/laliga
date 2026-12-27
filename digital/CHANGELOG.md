@@ -2,6 +2,21 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.23 — QR para unirse y varias partidas a la vez · 2026-12-27
+
+- **QR en la mesa**: la sala enseña un código QR grande junto al código de 6 letras. Se apunta con la cámara del móvil o la tableta y se abre la sala; solo queda poner el nombre. También está en «Compartir» (de la sala y del juego).
+- El QR se genera en el propio dispositivo, sin servicios externos, y lleva la huella de la mesa, como el enlace.
+- Quien llega por el QR ve primero «Unirme a la sala…», aunque tenga otras partidas a medias.
+- **Tus partidas**: el inicio lista todas las partidas del dispositivo, como mesa, jugador o segunda pantalla, con quién juega, por dónde van y cuándo se tocaron. Se sigue cualquiera, se crean más y se borran de una en una, con confirmación.
+- Al salir, la partida queda en pausa y guardada; los móviles la conservan también en su lista. Cada partida avanza solo mientras su mesa la tiene abierta.
+- Reaparecen las partidas antiguas que seguían guardadas en el dispositivo. Una sala en la que no entró nadie no se guarda.
+- `?tele` sigue abriendo la última partida sin terminar; si la última acabó pero hay otras a medias, enseña la lista.
+- Si no queda sitio para guardar, se avisa. La caché de la app pasa a `lj-v24`.
+
+### Comprobaciones anti-regresión (añadidas)
+56. `tests/test_partidas.py`: QR leído de la captura en móvil, tableta, ordenador y TV; llegada por QR; dos partidas alternadas en mesa y móvil sin mezclarse; borrar una sin tocar la otra; lista larga; `?tele` con varias.
+57. `grep`: `qrHTML`, `listaPartidas`, `partidas()`, `apuntarCli` en `ui.js`; `guardadas`, `borrar` en `net.js`; `vendor/qrcode.js` en `build.py`.
+
 ## v0.22 — Baraja «Leyendas del fútbol» y tácticas de leyenda · 2026-12-25
 
 - **Cuarta baraja: «Leyendas del fútbol»**, con 160 futbolistas históricos de 32 selecciones (de Zamora y Meazza a Messi y Modrić). Cada carta lleva su selección y su época.

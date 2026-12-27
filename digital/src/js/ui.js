@@ -57,10 +57,22 @@
   const enlaceSala = () => { const hu = (A.host || A.cli || {}).huella; return location.origin + location.pathname + '#' + A.E.codigo + (hu ? '.' + hu : ''); };
   const enlaceJuego = () => location.origin + location.pathname;
   const copiar = (l) => (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Enlace copiado'), () => toast(l));
-  /* Hoja para compartir: enlace a la vista, copiar, WhatsApp y, si el dispositivo lo admite, su menú de compartir. */
+  /* Código QR en SVG, generado en el propio dispositivo. Siempre oscuro sobre blanco y con su margen: así lo leen todas las cámaras. */
+  let qrAnt = { url: '', svg: '' };
+  function qrHTML(url) {
+    if (qrAnt.url === url) return qrAnt.svg;
+    let svg = '';
+    try {
+      const q = G.qrcode(0, 'M'); q.addData(url, 'Byte'); q.make(); const n = q.getModuleCount(); let d = '';
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) { let w = 1; while (x + w < n && q.isDark(y, x + w)) w++; d += 'M' + (x + 4) + ' ' + (y + 4) + 'h' + w + 'v1h-' + w + 'z'; x += w; }
+      svg = '<svg class="qr" viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" role="img" aria-label="Código QR del enlace" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h' + (n + 8) + 'v' + (n + 8) + 'H0z"/><path fill="#000" d="' + d + '"/></svg>';
+    } catch (_) { /* sin QR quedan el código y el enlace */ }
+    qrAnt = { url, svg }; return svg;
+  }
+  /* Hoja para compartir: QR, enlace a la vista, copiar, WhatsApp y, si el dispositivo lo admite, su menú de compartir. */
   function compartir(titulo, sub, texto, url) {
     const antes = document.activeElement; const d = document.createElement('div'); d.className = 'sheet dlg';
-    d.innerHTML = '<form role="dialog" aria-modal="true" aria-labelledby="cmp-t"><h2 id="cmp-t">' + esc(titulo) + '</h2><p class="mut">' + esc(sub) + '</p>' +
+    d.innerHTML = '<form role="dialog" aria-modal="true" aria-labelledby="cmp-t"><h2 id="cmp-t">' + esc(titulo) + '</h2><p class="mut">' + esc(sub) + '</p>' + qrHTML(url) +
       '<input id="cmp-url" class="cmp-url" readonly aria-label="Enlace" value="' + esc(url) + '">' +
       '<div class="cmp-b"><button type="submit" class="pri" id="cmp-copiar">📋 Copiar enlace</button>' +
       '<a class="btn-a" id="cmp-wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' + encodeURIComponent(texto + ' ' + url) + '">💬 WhatsApp</a>' +
@@ -191,18 +203,47 @@
     if (Mo.esInvitado()) return '<div class="ses"><span class="grow">👤 Invitado · solo puedes ver las cartas</span><button class="sm" data-a="entrarGoogle">Entrar con Google</button></div>';
     return '<div class="ses"><span class="grow"><b>¿Quién eres?</b> <span class="mut">Para jugar basta con ser invitado; la cuenta es para editar cartas.</span></span><button class="sm" data-a="entrarGoogle">Entrar con Google</button><button class="sm" data-a="soyInvitado">Continuar como invitado</button></div>';
   }
+  /* ---------- mis partidas ---------- */
+  /* Este dispositivo puede llevar varias a la vez. Donde es la mesa salen de lo guardado (lj_host_CODIGO); donde es jugador o segunda pantalla, de «lj_partidas». */
+  const resumen = (e) => {
+    const o = e.opciones || {}; const hu = e.jugadores.filter((p) => !p.bot).map((p) => String(p.nombre)); const nb = e.jugadores.length - hu.length; const vs = e.jugadores.map((p) => Math.min((p.vueltas || 0) + 1, o.vueltas));
+    const et = e.fase === 'lobby' ? 'Sin empezar' : e.fase === 'fichajes' ? 'Fichajes · vuelta ' + (vs.length ? Math.min.apply(null, vs) : 1) + ' de ' + o.vueltas : e.fase === 'extra' ? 'Fichajes extra' : e.fase === 'jornadas' && e.liga ? 'Jornada ' + (e.liga.j + 1) + ' de ' + e.liga.cal.length : e.fase === 'final' ? 'Terminada' : '';
+    return { quienes: hu.concat(nb ? [nb === 1 ? '1 máquina' : nb + ' máquinas'] : []).join(', '), et, mazo: o.mazo, fin: e.fase === 'final' };
+  };
+  const idxCli = () => { const x = R.LS.get('lj_partidas'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
+  const claveCli = (codigo) => codigo + '_' + A.cid;
+  function apuntarCli(datos) { const x = idxCli(); const k = claveCli(A.codigo); x[k] = Object.assign({}, x[k], { codigo: A.codigo, cid: A.cid, rol: A.rol, nombre: A.nombre, t: Date.now() }, datos); R.LS.set('lj_partidas', x); }
+  function quitarCli(codigo) { const x = idxCli(); delete x[claveCli(codigo)]; R.LS.set('lj_partidas', x); }
+  function partidas() {
+    const ses = R.LS.get('lj_sesion'); const l = [];
+    R.Host.guardadas().forEach((s) => {
+      if (s.cid && s.cid !== A.cid) return; // de otra pestaña de prueba (?cid=)
+      if (s.e.fase === 'lobby' && !s.e.jugadores.length && !(ses && ses.codigo === s.e.codigo)) return; // sala abierta y abandonada sin nadie
+      try { l.push(Object.assign({ codigo: s.e.codigo, rol: 'host', t: s.t || 0 }, resumen(s.e))); } catch (_) { /* guardado de una versión incompatible */ }
+    });
+    Object.values(idxCli()).forEach((x) => { if (x && x.cid === A.cid && x.codigo && !l.some((y) => y.codigo === x.codigo)) l.push(x); });
+    if (ses && ses.rol !== 'host' && ses.codigo && !l.some((y) => y.codigo === ses.codigo)) l.push({ codigo: ses.codigo, rol: ses.rol, nombre: ses.nombre, t: 0 }); // guardada por una versión anterior
+    return l.sort((a, b) => !!a.fin - !!b.fin || b.t - a.t);
+  }
+  const hace = (t) => { if (!t) return ''; const m = Math.floor((Date.now() - t) / 60000); return m < 2 ? 'ahora mismo' : m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.floor(m / 60) + ' h' : m < 2880 ? 'ayer' : 'hace ' + Math.floor(m / 1440) + ' días'; };
+  function listaPartidas(l, pri) {
+    if (!l.length) return '';
+    const fila = (x, i) => '<li><div class="pt-tx"><b>' + (esc(x.quienes) || 'Sala ' + esc(x.codigo)) + '</b><div class="mut sm">' + [x.et, (LJ.mazos[x.mazo] || {}).nombre, 'sala ' + x.codigo, x.rol === 'host' ? '' : x.rol === 'mesa' ? 'solo mirar' : 'juegas como ' + (x.nombre || '?'), hace(x.t)].filter(Boolean).map(esc).join(' · ') + '</div></div>' +
+      '<button class="' + (pri && !i ? 'pri' : '') + '" data-a="reanudar" data-c="' + esc(x.codigo) + '" aria-label="' + (x.fin ? 'Ver' : 'Seguir') + ' la partida ' + esc(x.codigo) + '">' + (x.fin ? 'Ver' : 'Seguir') + '</button><button class="ico" data-a="olvidar" data-c="' + esc(x.codigo) + '" aria-label="Borrar la partida ' + esc(x.codigo) + '" title="Borrar">🗑</button></li>';
+    const f = l.map(fila); const N = 3;
+    return '<section class="ini-seguir"><h2>' + (l.length > 1 ? 'Tus partidas (' + l.length + ')' : 'Tu partida') + '</h2><ul class="pts">' + f.slice(0, N).join('') + '</ul>' + (f.length > N ? '<details><summary>Ver ' + (f.length - N === 1 ? 'una más' : 'otras ' + (f.length - N)) + '</summary><ul class="pts">' + f.slice(N).join('') + '</ul></details>' : '') + '</section>';
+  }
   function vInicio() {
     if (A.arrancando) return '<div class="wrap c" style="padding-top:20vh"><img class="hero-img sm" src="icon-512.png" alt="LALIGA DE DANI"><div class="espera"><span class="giro" aria-hidden="true"></span> Preparando la mesa…</div></div>';
-    const hash = deHash().codigo;
-    const ses = R.LS.get('lj_sesion');
-    /* Una sola acción principal (amarilla): volver a la partida > unirse si se llega con un enlace > jugar solo. */
-    const princ = ses ? 'reanudar' : hash ? 'unirse' : 'solo'; const pri = (k) => (princ === k ? 'pri ' : '');
+    const hash = deHash().codigo; const pts = partidas(); const mia = pts.find((x) => x.codigo === hash);
+    if (mia) { pts.splice(pts.indexOf(mia), 1); pts.unshift(mia); } // se llega con el enlace de una partida que ya se tiene
+    /* Una sola acción principal (amarilla): unirse si se llega con el enlace o el QR de una sala nueva > seguir la última partida > jugar solo. */
+    const princ = hash && !mia ? 'unirse' : pts.length && (mia || !pts[0].fin) ? 'reanudar' : 'solo'; const pri = (k) => (princ === k ? 'pri ' : '');
     const cod = (id) => '<input id="' + id + '" class="cod" aria-label="Código de la sala" placeholder="CÓDIGO" maxlength="' + R.LARGO + '" autocomplete="off" autocapitalize="characters" value="' + esc(hash) + '">';
-    const unirse = '<section class="ini-unir card-box"><h2>Unirme a una partida</h2><div class="mut sm">Escribe el código que sale en la mesa.</div><div class="row"><input id="i-nombre" class="grow" aria-label="Tu nombre" placeholder="Tu nombre" maxlength="16" value="' + esc(A.nombre) + '">' + cod('i-codigo') + '</div><button class="' + pri('unirse') + 'ancho" data-a="unirse">Unirme</button></section>';
+    const unirse = '<section class="ini-unir card-box"><h2>' + (princ === 'unirse' ? 'Unirme a la sala ' + esc(hash) : 'Unirme a una partida') + '</h2><div class="mut sm">' + (princ === 'unirse' ? 'Pon tu nombre y ya estás dentro.' : 'Escanea con la cámara el QR de la mesa o escribe su código.') + '</div><div class="row"><input id="i-nombre" class="grow" aria-label="Tu nombre" placeholder="Tu nombre" maxlength="16" value="' + esc(A.nombre) + '">' + cod('i-codigo') + '</div><button class="' + pri('unirse') + 'ancho" data-a="unirse">Unirme</button></section>';
     return '<div class="wrap inicio"><header class="hero"><img class="hero-img" src="icon-512.png" alt="LALIGA DE DANI · Andalar Soft"><p>Ficha a tu once, da tres vueltas al tablero y gana la liga.</p>' + (R.tipoPorDefecto() === 'supabase' ? '' : '<p class="mut sm">Modo de prueba: solo funciona en este navegador</p>') + '</header>' +
       '<div class="ini-acc">' + sesionCard() +
-      (ses ? '<section class="ini-seguir"><div><b>Tienes una partida a medias</b><div class="mut sm">Sala ' + esc(ses.codigo) + '</div></div><div class="row"><button class="pri grow" data-a="reanudar">Volver a la partida</button><button data-a="olvidar">Olvidar</button></div></section>' : '') +
-      (princ === 'unirse' ? unirse : '') +
+      (princ === 'unirse' ? unirse : '') + listaPartidas(pts, princ === 'reanudar') +
       '<button class="' + pri('solo') + 'ini-solo" data-a="solo"><b>Jugar contra la máquina</b><span>De 1 a 7 rivales, tú solo</span></button>' +
       '<button class="ini-solo" data-a="crear"><b>Crear partida para varios</b><span>Esta pantalla hace de mesa y los demás se unen con su móvil</span></button>' +
       (princ === 'unirse' ? '' : unirse) +
@@ -212,8 +253,9 @@
   function vLobby() {
     const E = A.E; const esHost = A.rol === 'host'; const yoP = yo();
     const link = location.origin + location.pathname + '#' + E.codigo;
-    let h = '<div class="wrap sala"><div class="c mut">Código de la sala</div><div class="codigo">' + esc(E.codigo) + '</div>' +
-      '<div class="c mut sm">Entra con este código o en <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b></div><div class="row" style="justify-content:center;margin:8px 0"><button class="sm" data-a="copiarLink">📋 Copiar enlace</button><button class="sm" data-a="compartirSala">📤 Compartir</button>' + btnSonido() + '</div>';
+    const qr = yoP ? '' : qrHTML(enlaceSala()); // en la mesa, a la vista; en el móvil de un jugador está en «Compartir»
+    let h = '<div class="wrap sala"><div class="sala-inv' + (qr ? ' con-qr' : '') + '">' + (qr ? '<div class="sala-qr">' + qr + '<b>Escanéame para unirte</b></div>' : '') + '<div><div class="c mut">Código de la sala</div><div class="codigo">' + esc(E.codigo) + '</div>' +
+      '<div class="c mut sm">' + (qr ? 'Apunta con la cámara del móvil o la tableta. También puedes entrar' : 'Entra') + ' con este código o en <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b></div><div class="row" style="justify-content:center;margin:8px 0"><button class="sm" data-a="copiarLink">📋 Copiar enlace</button><button class="sm" data-a="compartirSala">📤 ' + (qr ? 'Compartir' : 'Compartir o ver QR') + '</button>' + btnSonido() + '</div></div></div>';
     h += '<div class="card-box"><h3>Entrenadores (' + E.jugadores.length + '/' + E.opciones.maxJugadores + ')</h3>' +
       (E.jugadores.length ? E.jugadores.map((p) => {
         const yoE = p.id === A.yo; const elegir = E.opciones.tacticas === 'elegir';
@@ -221,7 +263,7 @@
         if (elegir) r += yoE ? '<select data-change="tactica" style="max-width:55%"><option value="">Sistema al azar</option>' + LJ.formaciones.paraMazo(E.opciones.mazo).map((d) => '<option value="' + d.id + '"' + (d.id === p.formacion ? ' selected' : '') + '>' + (d.leyenda ? '★ ' : '') + esc(ET(d.id)) + '</option>').join('') + '</select>' : '<span class="pill">' + (p.formacion ? esc(ET(p.formacion)) : 'sistema al azar') + '</span>';
         if (yoE) r += '<div class="row" style="width:100%;margin-top:6px;gap:8px"><span class="mut sm">Tu ficha:</span>' + Mo.COLORES.map((c, k) => { const ocupado = E.jugadores.some((q) => q.id !== p.id && q.color === k); return '<button class="swatch' + (p.color === k ? ' sel' : '') + '" ' + (ocupado ? 'disabled ' : '') + 'data-a="color" data-c="' + k + '" style="background:' + c + '" aria-label="' + (Mo.NOM_COLOR[k] || 'color ' + k) + '"></button>'; }).join('') + '<button class="sm" data-a="renombrar">✏️ Nombre</button></div>';
         return r + (elegir && yoE ? LJ.vis.placaTactica(p.formacion) : '') + '</div>';
-      }).join('') : vacio('📱', 'Todavía no se ha unido nadie', 'Pasa el código o el enlace a los demás')) + '</div>';
+      }).join('') : vacio('📱', 'Todavía no se ha unido nadie', qr ? 'Que escaneen el QR con la cámara' : 'Pasa el código o el enlace a los demás')) + '</div>';
     if (esHost) {
       const o = E.opciones; const mazos = Object.values(LJ.mazos);
       h += '<div class="card-box"><h3>Opciones</h3>' +
@@ -711,11 +753,11 @@
   /* Enseña una sola vez cada carta de acción robada, cuando el dado ya se ha parado. */
   function avisarRobada() {
     const r = A.P && A.P.robada; if (!r || !A.E || !A.yo) return;
-    const clave = A.E.codigo + ':' + r.n; if (A.robVista === clave || R.LS.get('lj_robada') === clave) return;
+    const clave = A.E.codigo + ':' + r.n; if (A.robVista === clave || R.LS.get('lj_robada') === clave || (R.LS.get('lj_robadas') || {})[A.E.codigo] === r.n) return;
     A.robVista = clave;
     clearTimeout(A.robT); A.robT = setTimeout(() => {
       if (!A.enSala || !A.E || !A.P.robada || A.E.codigo + ':' + A.P.robada.n !== clave) return;
-      R.LS.set('lj_robada', clave);
+      R.LS.set('lj_robadas', Object.assign({}, R.LS.get('lj_robadas'), { [A.E.codigo]: r.n })); // una por partida: se puede ir de una a otra
       const otros = A.E.jugadores.some((p) => !p.bot && p.id !== A.yo);
       if (A.tab === 'mesa' && otros) { toast('🃏 Has robado una carta de acción: pulsa «Ver carta»'); return; } // la mesa puede estar a la vista de todos
       A.hoja = { t: 'robada' }; renderHoja();
@@ -752,21 +794,27 @@
   /* ---------- entrada/salida de sala ---------- */
   const sesion = (o) => (o ? R.LS.set('lj_sesion', o) : R.LS.del('lj_sesion'));
   function conectarHost(codigo, restaurado) {
+    let avisado = false;
     A.codigo = codigo; A.rol = 'host'; A.enSala = true; A.E = null; A.yo = restaurado && restaurado.e.jugadores.some((p) => p.id === A.cid) ? A.cid : null;
-    A.host = new R.Host(codigo, A.cid, R.tipoPorDefecto(), (h) => { A.host = h; A.E = Mo.vistaPublica(h.e); A.P = A.yo ? Mo.vistaPrivada(h.e, A.yo) : { mano: [] }; try { alEstado(); avisarRobada(); } catch (_) { /* se pinta igualmente */ } render(); }, restaurado);
+    A.host = new R.Host(codigo, A.cid, R.tipoPorDefecto(), (h) => { if (h.cerrado) return; /* aviso tardío de una partida que ya se dejó */ A.host = h; if (h.guardada === false && !avisado) { avisado = true; toast('⚠️ No queda sitio para guardar la partida: borra alguna antigua en el inicio'); } A.E = Mo.vistaPublica(h.e); A.P = A.yo ? Mo.vistaPrivada(h.e, A.yo) : { mano: [] }; try { alEstado(); avisarRobada(); } catch (_) { /* se pinta igualmente */ } render(); }, restaurado);
     sesion({ codigo, rol: 'host' });
   }
   function conectarCliente(codigo, nombre, rol) {
     A.codigo = codigo; A.rol = rol; A.enSala = true; A.E = null; A.yo = rol === 'jugador' ? A.cid : null; A.nombre = nombre;
-    A.cli = new R.Cliente(codigo, A.cid, nombre, rol, R.tipoPorDefecto(), {
-      estado: (e) => { A.E = e; try { alEstado(); } catch (_) { /* el estado se pinta igualmente */ } render(); }, priv: (p) => { A.P = p; avisarRobada(); render(); },
-      error: (m, fatal) => { toast(m); if (fatal) { salirSala(true); } }, red: (s) => { A.red = s; if (!A.E) render(); }, vivo: (v) => { if (v !== A.vivo) { A.vivo = v; render(); } },
-    }, deHash().codigo === codigo ? deHash().huella : '');
+    let ult = ''; const c = new R.Cliente(codigo, A.cid, nombre, rol, R.tipoPorDefecto(), {
+      estado: (e) => { if (A.cli !== c) return; A.E = e; try { const r = resumen(e); const s = JSON.stringify(r); if (s !== ult) { ult = s; apuntarCli(r); } } catch (_) { /* la lista no es imprescindible */ } try { alEstado(); } catch (_) { /* el estado se pinta igualmente */ } render(); }, priv: (p) => { if (A.cli !== c) return; A.P = p; avisarRobada(); render(); },
+      error: (m, fatal) => { if (A.cli !== c) return; toast(m); if (fatal) { quitarCli(codigo); salirSala(true); } }, red: (s) => { if (A.cli && A.cli !== c) return; A.red = s; if (!A.E) render(); }, vivo: (v) => { if (A.cli === c && v !== A.vivo) { A.vivo = v; render(); } },
+    }, deHash().codigo === codigo ? deHash().huella : ''); A.cli = c;
     sesion({ codigo, rol, nombre });
   }
   function salirSala(olvidar) {
+    const sinNadie = A.host && A.host.e.fase === 'lobby' && !A.host.e.jugadores.length && A.host.codigo;
     if (A.host) { A.host.cerrar(); A.host = null; } if (A.cli) { A.cli.cerrar(); A.cli = null; }
-    if (olvidar) sesion(null);
+    if (sinNadie) R.Host.borrar(sinNadie); // una sala en la que no llegó a entrar nadie no se guarda
+    if (olvidar || sinNadie) sesion(null);
+    /* Nada de esta partida debe pasar a la siguiente: fichas, narración, dado congelado, mano y avisos en marcha. */
+    [A.aterrT1, A.aterrT2, A.robT, A.congT].forEach(clearTimeout); try { speechSynthesis.cancel(); } catch (_) { /* sin voz */ }
+    Object.assign(A, { posAnt: null, aterr: null, radioHablado: null, radioHasta: 0, congela: 0, frz: 0, robVista: null, P: { mano: [] }, red: '' });
     Object.assign(A, { enSala: false, rol: null, E: null, yo: null, tab: null, hoja: null, dadoVisto: -1, turnoAnt: null, fase0: null, miTirada: false, vivo: true });
     document.body.classList.remove('mesa-on'); render();
   }
@@ -788,20 +836,26 @@
       A.nombre = n; R.LS.set('lj_nombre', n); conectarCliente(c, n, 'jugador'); render();
     },
     vermesa() { const c = ($('#i-codigo2').value || '').trim().toUpperCase(); if (c.length !== R.LARGO) return toast('El código tiene ' + R.LARGO + ' letras'); conectarCliente(c, 'Mesa', 'mesa'); render(); },
-    reanudar() {
-      const s = R.LS.get('lj_sesion'); if (!s) return;
+    reanudar(d) {
+      const s = d && d.c ? partidas().find((x) => x.codigo === d.c) : R.LS.get('lj_sesion'); if (!s) return;
       if (s.rol === 'host') { const r = R.Host.restaurar(s.codigo); if (r) conectarHost(s.codigo, r); else { toast('No se encuentra la partida guardada'); sesion(null); render(); } }
       else { conectarCliente(s.codigo, s.nombre || A.nombre || 'Entrenador', s.rol); render(); }
     },
-    olvidar() { sesion(null); render(); },
-    salir() { dialogo({ titulo: '¿Salir de la partida?', texto: A.rol === 'host' ? 'Seguirá guardada en este dispositivo por si quieres volver.' : 'Podrás volver a unirte con el código.', ok: 'Salir' }).then((si) => { if (si) salirSala(A.rol !== 'host'); }); },
+    olvidar(d) {
+      const x = partidas().find((y) => y.codigo === d.c); if (!x) return; const mesa = x.rol === 'host';
+      dialogo({ titulo: mesa ? '¿Borrar la partida?' : '¿Quitarla de tu lista?', texto: (x.quienes ? x.quienes + '. ' : '') + (mesa ? 'Este dispositivo es su mesa: se borra para todos y no se puede recuperar.' : 'La partida sigue en su mesa; podrás volver con el código ' + x.codigo + '.'), ok: mesa ? 'Borrar' : 'Quitar', peligro: true }).then((si) => {
+        if (!si) return; if (mesa) R.Host.borrar(x.codigo); else quitarCli(x.codigo);
+        const s = R.LS.get('lj_sesion'); if (s && s.codigo === x.codigo) sesion(null); render();
+      });
+    },
+    salir() { dialogo({ titulo: '¿Salir de la partida?', texto: A.rol === 'host' ? 'Se queda en pausa y guardada en «Tus partidas», para seguirla cuando quieras.' : 'La tendrás en «Tus partidas» para volver cuando quieras.', ok: 'Salir' }).then((si) => { if (si) salirSala(A.rol !== 'host'); }); },
     pedirVenta(d) {
       const p = yo(); if (!p) return; const c = Mo.carta(d.id);
       dialogo({ titulo: '¿Vender a ' + c.name + '?', texto: 'La banca te paga ' + M(Mo.pagadoDe(A.E, d.id) / 2) + '. No se puede deshacer.', ok: 'Vender', peligro: true }).then((si) => { if (si) ACC.vender(d); });
     },
     copiarLink() { copiar(enlaceSala()); },
-    compartirSala() { compartir('Invitar a la partida', 'Quien abra este enlace entra directamente en la sala ' + A.E.codigo + '.', '⚽ Únete a mi partida de LALIGA, sala ' + A.E.codigo + ':', enlaceSala()); },
-    compartirJuego() { compartir('Compartir el juego', 'Esta es la dirección del juego. Se abre en cualquier navegador, sin instalar nada.', '⚽ Juega a LALIGA, el juego digital:', enlaceJuego()); },
+    compartirSala() { compartir('Invitar a la partida', 'Escanea el QR con la cámara o abre este enlace para entrar en la sala ' + A.E.codigo + '.', '⚽ Únete a mi partida de LALIGA, sala ' + A.E.codigo + ':', enlaceSala()); },
+    compartirJuego() { compartir('Compartir el juego', 'Escanea el QR o abre esta dirección en cualquier navegador, sin instalar nada.', '⚽ Juega a LALIGA, el juego digital:', enlaceJuego()); },
     color(d) { enviar({ t: 'color', c: +d.c }); },
     renombrar() { pideNombre().then((n) => { if (n) enviar({ t: 'nombre', nombre: n }); }); },
     optTacticas(d) { enviar({ t: 'opciones', opciones: { tacticas: d.v } }); },
@@ -882,13 +936,13 @@
   window.addEventListener('hashchange', () => { if (!A.enSala) render(); });
 
   /* Acceso directo de la tele (?tele): entra en la Mesa sin pasar por el inicio. Sigue la partida que llevaba esta pantalla
-   * si no ha terminado; si no hay ninguna, abre una sala nueva. Con un enlace de sala, o si este dispositivo iba en la partida de otro, manda el inicio. */
+   * si no ha terminado; si no hay ninguna, abre una sala nueva; si la última terminó pero hay otras a medias, enseña el inicio para elegir. Con un enlace de sala, o si este dispositivo iba en la partida de otro, manda el inicio. */
   const modoTele = /[?&]tele(?:[=&]|$)/.test(location.search);
   function entrarTele() {
     A.arrancando = false; if (A.enSala) return;
     const s = R.LS.get('lj_sesion'); if (s && s.rol !== 'host') return render();
     const g = s && R.Host.restaurar(s.codigo);
-    if (g && g.e.fase !== 'final') conectarHost(s.codigo, g); else ACC.crear();
+    if (g && g.e.fase !== 'final') conectarHost(s.codigo, g); else if (partidas().some((x) => x.rol === 'host' && !x.fin)) render(); else ACC.crear();
   }
 
   LJ.ui = { A, render, ACC, cartaHTML, esc, toast, dialogo, vacio, vistas: {} };

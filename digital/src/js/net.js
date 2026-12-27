@@ -17,8 +17,9 @@
   const nuevoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(LARGO))).map((b) => LETRAS[b % LETRAS.length]).join('');
   const LS = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* sin almacenamiento */ } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; /* sin almacenamiento o lleno */ } },
     del(k) { try { localStorage.removeItem(k); } catch (_) { /* nada */ } },
+    claves(pre) { try { return Object.keys(localStorage).filter((k) => k.indexOf(pre) === 0); } catch (_) { return []; } },
   };
 
   /* ---------- transportes ---------- */
@@ -67,10 +68,11 @@
     async prepararClaves() {
       try {
         const j = this.jwk || {}; this.kf = await Cr().pareja('ECDSA', j.f); this.kx = await Cr().pareja('ECDH', j.x);
-        this.jwk = { f: this.kf.jwk, x: this.kx.jwk }; this.huella = await Cr().huella(this.kf.pub); this.guardar();
+        this.jwk = { f: this.kf.jwk, x: this.kx.jwk }; this.huella = await Cr().huella(this.kf.pub); this.guardar(); this.onCambio(this); // ya hay huella: el QR y el enlace la llevan
+       
       } catch (_) { this.estadoRed = 'error'; } // sin claves no hay sala, pero se puede jugar contra la máquina
     }
-    guardar() { LS.set('lj_host_' + this.codigo, { e: this.e, claves: this.claves, ult: this.ult, jwk: this.jwk, cid: this.cid }); }
+    guardar() { if (!this.cerrado) this.guardada = LS.set('lj_host_' + this.codigo, { e: this.e, claves: this.claves, ult: this.ult, jwk: this.jwk, cid: this.cid, t: Date.now() }); }
     /* Firma y envía, siempre en orden. Con `secreto`, su contenido solo lo puede leer el jugador `cid`. */
     emitir(o, cid, secreto) {
       const d = JSON.stringify(o); const s = secreto && JSON.stringify(secreto); // foto de este momento
@@ -154,6 +156,9 @@
     /* el dispositivo host también puede ser jugador */
     unirseComoJugador(nombre) { return this.aplicar({ t: 'unirse', j: this.cid, nombre }); }
     cerrar() { this.cerrado = true; clearTimeout(this.timerBot); clearTimeout(this.tQuien); clearInterval(this.ping); this.t.cerrar(); }
+    /* Todas las partidas de las que este dispositivo es la mesa: cada una se guarda aparte, con su código. */
+    static guardadas() { return LS.claves('lj_host_').map((k) => LS.get(k)).filter((s) => s && s.e && s.e.codigo && Array.isArray(s.e.jugadores)); }
+    static borrar(codigo) { LS.del('lj_host_' + codigo); }
     static restaurar(codigo) { const s = LS.get('lj_host_' + codigo); return s && s.e ? s : null; }
   }
 
@@ -171,7 +176,7 @@
       this.t = transporte(tipo, codigo, (m) => this.recibir(m), (s2) => { this.h.red && this.h.red(s2); if (s2 === 'listo') this.hola(); });
       this.timer = setInterval(() => { if (!this.recibido || !this.dentro) this.hola(); this.h.vivo && this.h.vivo(Date.now() - this.visto < 16000); }, 2500);
     }
-    guardar() { LS.set(this.clave, { cid: this.cid, jwk: this.jwk, n: this.n, mesa: this.mesa, huella: this.huella }); }
+    guardar() { if (!this.cerrado) LS.set(this.clave, { cid: this.cid, jwk: this.jwk, n: this.n, mesa: this.mesa, huella: this.huella }); }
     pedir(m) { try { this.t.enviar(m); } catch (_) { /* nada */ } }
     /* Cifra y envía una orden con número creciente. */
     mandar(k, o) {

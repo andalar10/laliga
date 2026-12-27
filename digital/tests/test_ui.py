@@ -21,7 +21,7 @@ with sync_playwright() as p:
         pg = ctx.new_page(); pg.set_viewport_size({'width': 390, 'height': 844}); vigila(pg, n)
         pg.goto(base + '/?red=local&cid=' + n.lower()); pg.fill('#i-nombre', n); pg.fill('#i-codigo', codigo); pg.click('[data-a=unirse]')
         pg.wait_for_selector('text=Esperando a que la mesa empiece'); jug.append(pg)
-    host.wait_for_function("document.querySelectorAll('.codigo ~ .card-box .dot').length>=3", timeout=8000)
+    host.wait_for_function("document.querySelectorAll('.sala .card-box .dot').length>=3", timeout=8000)
     assert 'Ana' in host.inner_text('body') and 'Carla' in host.inner_text('body')
     host.screenshot(path=f'{out}/1_lobby_mesa.png'); jug[0].screenshot(path=f'{out}/1_lobby_movil.png')
     host.click('button[data-v=elegir]'); jug[0].wait_for_selector('select[data-change=tactica]')
