@@ -2,6 +2,18 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.25 — Archivar partidas y borrar varias a la vez · 2026-12-27
+
+- **Archivar** (📥) aparta una partida de «Tus partidas» sin perder nada. Queda en «Archivadas», desde donde se recupera o se consulta.
+- **Ver una archivada** enseña cómo quedó o cómo está (tablero, equipos, liga y registro) en modo **solo consulta**: no avanza ni juegan las máquinas. Desde ahí se puede recuperar y seguir.
+- Los móviles guardan la última imagen pública de cada partida: se puede consultar aunque la mesa esté apagada, también cuando ya ha terminado.
+- **Organizar**: se marcan las que se quieran, todas o las terminadas, y se archivan o se borran juntas. Borrar pide confirmación y distingue las que se borran para todos (este dispositivo es la mesa) de las que solo salen de la lista. Sustituye a la papelera de cada fila.
+- `?tele` no reabre sola una partida archivada. La caché de la app pasa a `lj-v26`.
+
+### Comprobaciones anti-regresión (añadidas)
+60. `tests/test_organizar.py`: marcar sueltas, todas y terminadas; cancelar no borra nada; solo desaparecen las marcadas; archivar, consultar sin que cambie lo guardado, recuperar y seguir; consulta en el móvil con la mesa apagada; teclado; y diseño en todos los tamaños.
+61. `grep` en `ui.js`: `hojaOrganizar`, `borrarPartidas`, `archivar`, `consultar`, `guardarFoto`. (`olvidar` desaparece.)
+
 ## v0.24 — Botón para descargar la app · 2026-12-27
 
 - **«Descargar la app»** en el inicio, junto a «Compartir el juego». Deja el juego instalado con su icono y a pantalla completa, sin tienda.

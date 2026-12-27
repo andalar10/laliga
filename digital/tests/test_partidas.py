@@ -54,8 +54,8 @@ with sync_playwright() as p:
     # enlace de una partida que ya se tiene: sale la primera y no pide unirse de nuevo
     mov.goto('about:blank'); mov.goto(f'{base}/?red=local&cid=movil1#{A[0]}.{A[1]}'); mov.wait_for_selector('.pts li'); assert A[0] in mov.inner_text('.pts li >> nth=0') and 'pri' in mov.get_attribute(f'[data-c={A[0]}]', 'class')
     # borrar una deja la otra intacta
-    sal(m); m.click(f'[data-a=olvidar][data-c={A[0]}]'); m.screenshot(path=f'{out}/borrar.png'); m.click('#dlg-no'); assert m.locator('.pts li').count() == 2
-    m.click(f'[data-a=olvidar][data-c={A[0]}]'); m.click('#dlg-ok'); m.wait_for_function("document.querySelectorAll('.pts li').length===1"); m.reload(); assert B[0] in m.inner_text('.pts') and A[0] not in m.inner_text('.pts')
+    sal(m); m.click('[data-a=organizar]'); m.click(f'[data-bv={A[0]}]'); m.click('#bv-ok'); m.screenshot(path=f'{out}/borrar.png'); m.click('#dlg-no'); m.click('#bv-no'); assert m.locator('.pts li').count() == 2
+    m.click('[data-a=organizar]'); m.click(f'[data-bv={A[0]}]'); m.click('#bv-ok'); m.click('#dlg-ok'); m.wait_for_function("document.querySelectorAll('.pts li').length===1"); m.reload(); assert B[0] in m.inner_text('.pts') and A[0] not in m.inner_text('.pts')
     # más de tres: el resto, plegado; la terminada, al final
     m.evaluate("(c)=>{const o=JSON.parse(localStorage['lj_host_'+c]);for(const [i,k] of ['BBBBBB','CCCCCC','DDDDDD','FFFFFF'].entries()){o.e.codigo=k;o.e.fase=i?'fichajes':'final';o.t=Date.now()-i*9e6;localStorage['lj_host_'+k]=JSON.stringify(o)}}", B[0]); m.reload()
     assert m.locator('.pts li').count() == 5 and m.locator('.ini-seguir>.pts li').count() == 3 and 'BBBBBB' in m.locator('.pts li').last.text_content()

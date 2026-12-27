@@ -228,12 +228,21 @@
   const resumen = (e) => {
     const o = e.opciones || {}; const hu = e.jugadores.filter((p) => !p.bot).map((p) => String(p.nombre)); const nb = e.jugadores.length - hu.length; const vs = e.jugadores.map((p) => Math.min((p.vueltas || 0) + 1, o.vueltas));
     const et = e.fase === 'lobby' ? 'Sin empezar' : e.fase === 'fichajes' ? 'Fichajes · vuelta ' + (vs.length ? Math.min.apply(null, vs) : 1) + ' de ' + o.vueltas : e.fase === 'extra' ? 'Fichajes extra' : e.fase === 'jornadas' && e.liga ? 'Jornada ' + (e.liga.j + 1) + ' de ' + e.liga.cal.length : e.fase === 'final' ? 'Terminada' : '';
-    return { quienes: hu.concat(nb ? [nb === 1 ? '1 máquina' : nb + ' máquinas'] : []).join(', '), et, mazo: o.mazo, fin: e.fase === 'final' };
+    return { quienes: hu.concat(nb ? [nb === 1 ? '1 máquina' : nb + ' máquinas'] : []).join(', '), et, mazo: o.mazo, fin: e.fase === 'final', sala: e.fase === 'lobby' };
   };
   const idxCli = () => { const x = R.LS.get('lj_partidas'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
   const claveCli = (codigo) => codigo + '_' + A.cid;
   function apuntarCli(datos) { const x = idxCli(); const k = claveCli(A.codigo); x[k] = Object.assign({}, x[k], { codigo: A.codigo, cid: A.cid, rol: A.rol, nombre: A.nombre, t: Date.now() }, datos); R.LS.set('lj_partidas', x); }
-  function quitarCli(codigo) { const x = idxCli(); delete x[claveCli(codigo)]; R.LS.set('lj_partidas', x); }
+  function quitarCli(codigo) { const x = idxCli(); delete x[claveCli(codigo)]; R.LS.set('lj_partidas', x); R.LS.del('lj_foto_' + claveCli(codigo)); }
+  /* Última imagen pública de una partida ajena: permite consultarla después aunque su mesa esté apagada. */
+  function guardarFoto() { if (A.cli && A.E && A.E.fase !== 'lobby') R.LS.set('lj_foto_' + claveCli(A.codigo), A.E); }
+  const fotoDe = (codigo) => { const e = R.LS.get('lj_foto_' + claveCli(codigo)); return e && e.opciones && LJ.mazos[e.opciones.mazo] ? e : null; };
+  /* Archivadas: siguen guardadas igual, pero en su propio apartado. */
+  const idxArch = () => { const x = R.LS.get('lj_archivadas'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
+  function archivar(codigos, si) {
+    const x = idxArch(); codigos.forEach((c) => { if (si) x[claveCli(c)] = Date.now(); else delete x[claveCli(c)]; }); R.LS.set('lj_archivadas', x);
+    const s = R.LS.get('lj_sesion'); if (si && s && codigos.includes(s.codigo)) sesion(null); // la tele no debe reabrirla sola
+  }
   function partidas() {
     const ses = R.LS.get('lj_sesion'); const l = [];
     R.Host.guardadas().forEach((s) => {
@@ -243,22 +252,59 @@
     });
     Object.values(idxCli()).forEach((x) => { if (x && x.cid === A.cid && x.codigo && !l.some((y) => y.codigo === x.codigo)) l.push(x); });
     if (ses && ses.rol !== 'host' && ses.codigo && !l.some((y) => y.codigo === ses.codigo)) l.push({ codigo: ses.codigo, rol: ses.rol, nombre: ses.nombre, t: 0 }); // guardada por una versión anterior
-    return l.sort((a, b) => !!a.fin - !!b.fin || b.t - a.t);
+    const arch = idxArch(); l.forEach((x) => { x.arch = !!arch[claveCli(x.codigo)]; });
+    return l.sort((a, b) => a.arch - b.arch || !!a.fin - !!b.fin || b.t - a.t);
   }
   const hace = (t) => { if (!t) return ''; const m = Math.floor((Date.now() - t) / 60000); return m < 2 ? 'ahora mismo' : m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.floor(m / 60) + ' h' : m < 2880 ? 'ayer' : 'hace ' + Math.floor(m / 1440) + ' días'; };
+  const textoPartida = (x) => '<div class="pt-tx"><b>' + (esc(x.quienes) || 'Sala ' + esc(x.codigo)) + '</b><div class="mut sm">' + [x.et, (LJ.mazos[x.mazo] || {}).nombre, 'sala ' + x.codigo, x.rol === 'host' ? '' : x.rol === 'mesa' ? 'solo mirar' : 'juegas como ' + (x.nombre || '?'), hace(x.t)].filter(Boolean).map(esc).join(' · ') + '</div></div>';
+  /* Quita partidas de este dispositivo: donde es la mesa se borran del todo; en las demás solo salen de su lista. */
+  function borrarPartidas(l) {
+    l.forEach((x) => { if (x.rol === 'host') R.Host.borrar(x.codigo); else quitarCli(x.codigo); });
+    archivar(l.map((x) => x.codigo), false);
+    const s = R.LS.get('lj_sesion'); if (s && l.some((x) => x.codigo === s.codigo)) sesion(null);
+  }
+  /* Hoja para archivar o borrar varias de una vez: se marcan (o todas, o las terminadas). Borrar pide confirmación. */
+  function hojaOrganizar() {
+    const l = partidas(); if (!l.length) return; const sel = new Set(); const antes = document.activeElement; const term = l.filter((x) => x.fin);
+    const d = document.createElement('div'); d.className = 'sheet dlg'; const n = (k) => (k === 1 ? '1 partida' : k + ' partidas');
+    d.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="bv-t"><h2 id="bv-t">Organizar partidas</h2><p class="mut sm">Archivar las aparta sin perder nada; borrar las elimina.</p><div class="row"><button class="sm" id="bv-todas"></button>' + (term.length ? '<button class="sm" id="bv-term">Marcar las terminadas (' + term.length + ')</button>' : '') + '</div>' +
+      '<div class="bv-l">' + l.map((x) => '<button role="checkbox" aria-checked="false" data-bv="' + esc(x.codigo) + '"><span class="bv-c" aria-hidden="true"></span>' + textoPartida(x) + (x.arch ? '<span class="pill">archivada</span>' : '') + '</button>').join('') + '</div>' +
+      '<div class="row dlg-b"><button class="grow" id="bv-no">Cancelar</button><button class="grow" id="bv-arch"></button><button class="bad grow" id="bv-ok"></button></div></div>';
+    const pinta = () => {
+      d.querySelectorAll('[data-bv]').forEach((b) => { const on = sel.has(b.dataset.bv); b.setAttribute('aria-checked', String(on)); b.firstChild.textContent = on ? '✓' : ''; });
+      $('#bv-todas').textContent = sel.size === l.length ? 'Desmarcar todas' : 'Marcar todas'; const ok = $('#bv-ok'); ok.disabled = !sel.size; ok.textContent = 'Borrar' + (sel.size ? ' (' + sel.size + ')' : '');
+      const na = l.filter((x) => sel.has(x.codigo) && !x.arch).length; $('#bv-arch').disabled = !na; $('#bv-arch').textContent = 'Archivar' + (na ? ' (' + na + ')' : '');
+    };
+    d.cancelar = () => { d.remove(); if (antes && antes.isConnected) antes.focus({ preventScroll: true }); };
+    d.addEventListener('click', (ev) => {
+      if (ev.target === d) return d.cancelar(); const b = ev.target.closest('button'); if (!b) return;
+      if (b.dataset.bv) { if (!sel.delete(b.dataset.bv)) sel.add(b.dataset.bv); return pinta(); }
+      if (b.id === 'bv-todas') { const todas = sel.size === l.length; sel.clear(); if (!todas) l.forEach((x) => sel.add(x.codigo)); return pinta(); }
+      if (b.id === 'bv-term') { sel.clear(); term.forEach((x) => sel.add(x.codigo)); return pinta(); }
+      if (b.id === 'bv-no') return d.cancelar();
+      if (b.id === 'bv-arch') { const c = l.filter((x) => sel.has(x.codigo) && !x.arch).map((x) => x.codigo); archivar(c, true); d.cancelar(); render(); toast(c.length === 1 ? '📥 1 partida archivada' : '📥 ' + c.length + ' partidas archivadas'); return; }
+      const van = l.filter((x) => sel.has(x.codigo)); const mesa = van.filter((x) => x.rol === 'host').length; const otras = van.length - mesa;
+      dialogo({ titulo: '¿Borrar ' + n(van.length) + '?', texto: [mesa ? (mesa === 1 ? 'En una' : 'En ' + mesa) + ' este dispositivo es la mesa: se borra' + (mesa === 1 ? '' : 'n') + ' para todos y no se puede' + (mesa === 1 ? '' : 'n') + ' recuperar.' : '', otras ? (otras === 1 ? 'Una solo se quita' : otras + ' solo se quitan') + ' de tu lista: sigue' + (otras === 1 ? '' : 'n') + ' en su mesa.' : ''].filter(Boolean).join(' '), ok: 'Borrar', peligro: true }).then((si) => {
+        if (!si) return; borrarPartidas(van); d.cancelar(); render(); toast(van.length === 1 ? '1 partida borrada' : van.length + ' partidas borradas');
+      });
+    });
+    $('#capas').appendChild(d); pinta(); $('#bv-todas').focus();
+  }
   function listaPartidas(l, pri) {
-    if (!l.length) return '';
-    const fila = (x, i) => '<li><div class="pt-tx"><b>' + (esc(x.quienes) || 'Sala ' + esc(x.codigo)) + '</b><div class="mut sm">' + [x.et, (LJ.mazos[x.mazo] || {}).nombre, 'sala ' + x.codigo, x.rol === 'host' ? '' : x.rol === 'mesa' ? 'solo mirar' : 'juegas como ' + (x.nombre || '?'), hace(x.t)].filter(Boolean).map(esc).join(' · ') + '</div></div>' +
-      '<button class="' + (pri && !i ? 'pri' : '') + '" data-a="reanudar" data-c="' + esc(x.codigo) + '" aria-label="' + (x.fin ? 'Ver' : 'Seguir') + ' la partida ' + esc(x.codigo) + '">' + (x.fin ? 'Ver' : 'Seguir') + '</button><button class="ico" data-a="olvidar" data-c="' + esc(x.codigo) + '" aria-label="Borrar la partida ' + esc(x.codigo) + '" title="Borrar">🗑</button></li>';
-    const f = l.map(fila); const N = 3;
-    return '<section class="ini-seguir"><h2>' + (l.length > 1 ? 'Tus partidas (' + l.length + ')' : 'Tu partida') + '</h2><ul class="pts">' + f.slice(0, N).join('') + '</ul>' + (f.length > N ? '<details><summary>Ver ' + (f.length - N === 1 ? 'una más' : 'otras ' + (f.length - N)) + '</summary><ul class="pts">' + f.slice(N).join('') + '</ul></details>' : '') + '</section>';
+    const act = l.filter((x) => !x.arch), arch = l.filter((x) => x.arch); if (!l.length) return '';
+    const fila = (x, i) => '<li>' + textoPartida(x) +
+      '<button class="' + (pri && !i ? 'pri' : '') + '" data-a="reanudar" data-c="' + esc(x.codigo) + '" aria-label="' + (x.fin ? 'Ver' : 'Seguir') + ' la partida ' + esc(x.codigo) + '">' + (x.fin ? 'Ver' : 'Seguir') + '</button><button class="ico" data-a="archivar" data-c="' + esc(x.codigo) + '" aria-label="Archivar la partida ' + esc(x.codigo) + '" title="Archivar">📥</button></li>';
+    const filaA = (x) => '<li>' + textoPartida(x) + (x.sala || (x.rol !== 'host' && !fotoDe(x.codigo)) ? '' : '<button data-a="consultar" data-c="' + esc(x.codigo) + '" aria-label="Ver cómo está la partida ' + esc(x.codigo) + '">Ver</button>') +
+      '<button class="ico" data-a="recuperar" data-c="' + esc(x.codigo) + '" aria-label="Recuperar la partida ' + esc(x.codigo) + '" title="Recuperar">↩️</button></li>';
+    const f = act.map(fila); const N = 3;
+    return '<section class="ini-seguir"><div class="pts-cab"><h2>' + (act.length === 1 ? 'Tu partida' : 'Tus partidas' + (act.length ? ' (' + act.length + ')' : '')) + '</h2><button class="sm" data-a="organizar">Organizar</button></div>' + (f.length ? '<ul class="pts">' + f.slice(0, N).join('') + '</ul>' : '') + (f.length > N ? '<details><summary>Ver ' + (f.length - N === 1 ? 'una más' : 'otras ' + (f.length - N)) + '</summary><ul class="pts">' + f.slice(N).join('') + '</ul></details>' : '') + (arch.length ? '<details><summary>📥 Archivadas (' + arch.length + ')</summary><ul class="pts">' + arch.map(filaA).join('') + '</ul></details>' : '') + '</section>';
   }
   function vInicio() {
     if (A.arrancando) return '<div class="wrap c" style="padding-top:20vh"><img class="hero-img sm" src="icon-512.png" alt="LALIGA DE DANI"><div class="espera"><span class="giro" aria-hidden="true"></span> Preparando la mesa…</div></div>';
     const hash = deHash().codigo; const pts = partidas(); const mia = pts.find((x) => x.codigo === hash);
-    if (mia) { pts.splice(pts.indexOf(mia), 1); pts.unshift(mia); } // se llega con el enlace de una partida que ya se tiene
+    if (mia) { mia.arch = false; pts.splice(pts.indexOf(mia), 1); pts.unshift(mia); } // se llega con el enlace de una partida que ya se tiene
     /* Una sola acción principal (amarilla): unirse si se llega con el enlace o el QR de una sala nueva > seguir la última partida > jugar solo. */
-    const princ = hash && !mia ? 'unirse' : pts.length && (mia || !pts[0].fin) ? 'reanudar' : 'solo'; const pri = (k) => (princ === k ? 'pri ' : '');
+    const princ = hash && !mia ? 'unirse' : pts.length && (mia || (!pts[0].fin && !pts[0].arch)) ? 'reanudar' : 'solo'; const pri = (k) => (princ === k ? 'pri ' : '');
     const cod = (id) => '<input id="' + id + '" class="cod" aria-label="Código de la sala" placeholder="CÓDIGO" maxlength="' + R.LARGO + '" autocomplete="off" autocapitalize="characters" value="' + esc(hash) + '">';
     const unirse = '<section class="ini-unir card-box"><h2>' + (princ === 'unirse' ? 'Unirme a la sala ' + esc(hash) : 'Unirme a una partida') + '</h2><div class="mut sm">' + (princ === 'unirse' ? 'Pon tu nombre y ya estás dentro.' : 'Escanea con la cámara el QR de la mesa o escribe su código.') + '</div><div class="row"><input id="i-nombre" class="grow" aria-label="Tu nombre" placeholder="Tu nombre" maxlength="16" value="' + esc(A.nombre) + '">' + cod('i-codigo') + '</div><button class="' + pri('unirse') + 'ancho" data-a="unirse">Unirme</button></section>';
     return '<div class="wrap inicio"><header class="hero"><img class="hero-img" src="icon-512.png" alt="LALIGA DE DANI · Andalar Soft"><p>Ficha a tu once, da tres vueltas al tablero y gana la liga.</p>' + (R.tipoPorDefecto() === 'supabase' ? '' : '<p class="mut sm">Modo de prueba: solo funciona en este navegador</p>') + '</header>' +
@@ -580,6 +626,7 @@
     return '<div class="barra mi">' + msg + '<button class="pri grow" data-a="dado" style="font-size:1.15em">🎲 Tirar el dado</button></div>';
   }
   function barra() {
+    if (A.rol === 'consulta') return '<div class="barra"><div class="msg">👁 <b>Solo consulta</b>: ' + (A.E.fase === 'final' ? 'así quedó la partida' : 'así está la partida; no avanza') + '</div>' + (A.E.fase === 'final' ? '' : '<button class="grow" data-a="recuperarYSeguir">↩️ Recuperar y seguir</button>') + '<button class="pri grow" data-a="salir">Volver al inicio</button></div>';
     const E = A.E; if (E.fase === 'jornadas') return barraPartido(); if (E.fase !== 'fichajes' && E.fase !== 'extra') return '';
     const t = E.turno; const p = yo();
     if (!p || t.j !== p.id) return '<div class="barra"><div class="msg c">⏳ Turno de <b>' + esc(nombreDe(t.j)) + '</b></div></div>';
@@ -814,20 +861,29 @@
   /* ---------- entrada/salida de sala ---------- */
   const sesion = (o) => (o ? R.LS.set('lj_sesion', o) : R.LS.del('lj_sesion'));
   function conectarHost(codigo, restaurado) {
+    archivar([codigo], false); // seguir una partida la saca del archivo
     let avisado = false;
     A.codigo = codigo; A.rol = 'host'; A.enSala = true; A.E = null; A.yo = restaurado && restaurado.e.jugadores.some((p) => p.id === A.cid) ? A.cid : null;
     A.host = new R.Host(codigo, A.cid, R.tipoPorDefecto(), (h) => { if (h.cerrado) return; /* aviso tardío de una partida que ya se dejó */ A.host = h; if (h.guardada === false && !avisado) { avisado = true; toast('⚠️ No queda sitio para guardar la partida: borra alguna antigua en el inicio'); } A.E = Mo.vistaPublica(h.e); A.P = A.yo ? Mo.vistaPrivada(h.e, A.yo) : { mano: [] }; try { alEstado(); avisarRobada(); } catch (_) { /* se pinta igualmente */ } render(); }, restaurado);
     sesion({ codigo, rol: 'host' });
   }
   function conectarCliente(codigo, nombre, rol) {
+    archivar([codigo], false);
     A.codigo = codigo; A.rol = rol; A.enSala = true; A.E = null; A.yo = rol === 'jugador' ? A.cid : null; A.nombre = nombre;
     let ult = ''; const c = new R.Cliente(codigo, A.cid, nombre, rol, R.tipoPorDefecto(), {
-      estado: (e) => { if (A.cli !== c) return; A.E = e; try { const r = resumen(e); const s = JSON.stringify(r); if (s !== ult) { ult = s; apuntarCli(r); } } catch (_) { /* la lista no es imprescindible */ } try { alEstado(); } catch (_) { /* el estado se pinta igualmente */ } render(); }, priv: (p) => { if (A.cli !== c) return; A.P = p; avisarRobada(); render(); },
+      estado: (e) => { if (A.cli !== c) return; A.E = e; try { const r = resumen(e); const s = JSON.stringify(r); if (s !== ult) { ult = s; apuntarCli(r); guardarFoto(); } } catch (_) { /* la lista no es imprescindible */ } try { alEstado(); } catch (_) { /* el estado se pinta igualmente */ } render(); }, priv: (p) => { if (A.cli !== c) return; A.P = p; avisarRobada(); render(); },
       error: (m, fatal) => { if (A.cli !== c) return; toast(m); if (fatal) { quitarCli(codigo); salirSala(true); } }, red: (s) => { if (A.cli && A.cli !== c) return; A.red = s; if (!A.E) render(); }, vivo: (v) => { if (A.cli === c && v !== A.vivo) { A.vivo = v; render(); } },
     }, deHash().codigo === codigo ? deHash().huella : ''); A.cli = c;
     sesion({ codigo, rol, nombre });
   }
+  /* Enseña una partida guardada sin abrir su sala: no avanza, no juegan las máquinas y no se conecta con nadie. */
+  function consultar(codigo) {
+    const x = partidas().find((y) => y.codigo === codigo); if (!x) return; const g = x.rol === 'host' ? R.Host.restaurar(codigo) : null;
+    const e = g ? Mo.vistaPublica(g.e) : fotoDe(codigo); if (!e || e.fase === 'lobby') return toast('No hay nada que ver todavía en esta partida');
+    Object.assign(A, { codigo, rol: 'consulta', enSala: true, E: e, yo: null, tab: null, P: { mano: [] } }); render(); window.scrollTo(0, 0);
+  }
   function salirSala(olvidar) {
+    guardarFoto();
     const sinNadie = A.host && A.host.e.fase === 'lobby' && !A.host.e.jugadores.length && A.host.codigo;
     if (A.host) { A.host.cerrar(); A.host = null; } if (A.cli) { A.cli.cerrar(); A.cli = null; }
     if (sinNadie) R.Host.borrar(sinNadie); // una sala en la que no llegó a entrar nadie no se guarda
@@ -858,17 +914,16 @@
     vermesa() { const c = ($('#i-codigo2').value || '').trim().toUpperCase(); if (c.length !== R.LARGO) return toast('El código tiene ' + R.LARGO + ' letras'); conectarCliente(c, 'Mesa', 'mesa'); render(); },
     reanudar(d) {
       const s = d && d.c ? partidas().find((x) => x.codigo === d.c) : R.LS.get('lj_sesion'); if (!s) return;
+      if (s.fin && s.rol !== 'host' && fotoDe(s.codigo)) return consultar(s.codigo); // terminada: no hace falta que su mesa esté abierta
       if (s.rol === 'host') { const r = R.Host.restaurar(s.codigo); if (r) conectarHost(s.codigo, r); else { toast('No se encuentra la partida guardada'); sesion(null); render(); } }
       else { conectarCliente(s.codigo, s.nombre || A.nombre || 'Entrenador', s.rol); render(); }
     },
-    olvidar(d) {
-      const x = partidas().find((y) => y.codigo === d.c); if (!x) return; const mesa = x.rol === 'host';
-      dialogo({ titulo: mesa ? '¿Borrar la partida?' : '¿Quitarla de tu lista?', texto: (x.quienes ? x.quienes + '. ' : '') + (mesa ? 'Este dispositivo es su mesa: se borra para todos y no se puede recuperar.' : 'La partida sigue en su mesa; podrás volver con el código ' + x.codigo + '.'), ok: mesa ? 'Borrar' : 'Quitar', peligro: true }).then((si) => {
-        if (!si) return; if (mesa) R.Host.borrar(x.codigo); else quitarCli(x.codigo);
-        const s = R.LS.get('lj_sesion'); if (s && s.codigo === x.codigo) sesion(null); render();
-      });
-    },
-    salir() { dialogo({ titulo: '¿Salir de la partida?', texto: A.rol === 'host' ? 'Se queda en pausa y guardada en «Tus partidas», para seguirla cuando quieras.' : 'La tendrás en «Tus partidas» para volver cuando quieras.', ok: 'Salir' }).then((si) => { if (si) salirSala(A.rol !== 'host'); }); },
+    organizar() { hojaOrganizar(); },
+    archivar(d) { archivar([d.c], true); render(); toast('📥 Archivada: la tienes en «Archivadas»'); },
+    recuperar(d) { archivar([d.c], false); render(); toast('Vuelve a estar en «Tus partidas»'); },
+    consultar(d) { consultar(d.c); },
+    recuperarYSeguir() { const c = A.codigo; salirSala(false); ACC.reanudar({ c }); },
+    salir() { if (A.rol === 'consulta') return salirSala(false); dialogo({ titulo: '¿Salir de la partida?', texto: A.rol === 'host' ? 'Se queda en pausa y guardada en «Tus partidas», para seguirla cuando quieras.' : 'La tendrás en «Tus partidas» para volver cuando quieras.', ok: 'Salir' }).then((si) => { if (si) salirSala(A.rol !== 'host'); }); },
     pedirVenta(d) {
       const p = yo(); if (!p) return; const c = Mo.carta(d.id);
       dialogo({ titulo: '¿Vender a ' + c.name + '?', texto: 'La banca te paga ' + M(Mo.pagadoDe(A.E, d.id) / 2) + '. No se puede deshacer.', ok: 'Vender', peligro: true }).then((si) => { if (si) ACC.vender(d); });
@@ -956,7 +1011,7 @@
   document.addEventListener('click', (ev) => { const m = ev.target.closest && ev.target.closest('summary'); if (m) m.parentElement.tocado = true; });
   window.addEventListener('resize', medir);
   (mqAncha.addEventListener ? mqAncha.addEventListener.bind(mqAncha, 'change') : mqAncha.addListener.bind(mqAncha))(() => { if (A.enSala) render(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && A.cli) A.cli.hola(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) guardarFoto(); else if (A.cli) A.cli.hola(); });
   window.addEventListener('hashchange', () => { if (!A.enSala) render(); });
 
   /* Acceso directo de la tele (?tele): entra en la Mesa sin pasar por el inicio. Sigue la partida que llevaba esta pantalla
@@ -966,7 +1021,7 @@
     A.arrancando = false; if (A.enSala) return;
     const s = R.LS.get('lj_sesion'); if (s && s.rol !== 'host') return render();
     const g = s && R.Host.restaurar(s.codigo);
-    if (g && g.e.fase !== 'final') conectarHost(s.codigo, g); else if (partidas().some((x) => x.rol === 'host' && !x.fin)) render(); else ACC.crear();
+    if (g && g.e.fase !== 'final') conectarHost(s.codigo, g); else if (partidas().some((x) => x.rol === 'host' && !x.fin && !x.arch)) render(); else ACC.crear();
   }
 
   LJ.ui = { A, render, ACC, cartaHTML, esc, toast, dialogo, vacio, vistas: {} };
