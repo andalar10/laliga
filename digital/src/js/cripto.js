@@ -42,6 +42,9 @@
   /* Huella corta de la mesa: va en el enlace de la sala (#CODIGO.huella) para reconocer a la auténtica. */
   async function huella(pub) { return Array.from(new Uint8Array(await S().digest('SHA-256', bytes(pub)))).slice(0, 10).map((b) => b.toString(16).padStart(2, '0')).join(''); }
 
+  /* Número de 4 cifras de una pantalla: se compara a ojo antes de pasarle la mesa. */
+  const numero = async (pub) => String(parseInt((await huella(pub)).slice(0, 8), 16) % 10000).padStart(4, '0');
+
   /* Textos libres: la interfaz los escapa siempre al pintarlos. El resto son identificadores y no admiten signos de HTML. */
   const LIBRES = { nombre: 1, tx: 1, sig: 1, nm: 1 };
   const MALOS = /[<>"'&`\\]/;
@@ -55,6 +58,6 @@
   /* Id de dispositivo aceptable: ni reservado para el motor (máquinas, rivales, sistema) ni con signos raros. */
   const cidValido = (c) => typeof c === 'string' && /^[a-z0-9]{2,24}$/i.test(c) && !(c in {}) && !/^(bot\d*|rival\d*|sistema)$/i.test(c);
 
-  LJ.cripto = { pareja, firmar, verificar, comun, sellar, abrir, huella, limpiar, cidValido };
+  LJ.cripto = { pareja, firmar, verificar, comun, sellar, abrir, huella, numero, limpiar, cidValido };
   if (typeof module !== 'undefined') module.exports = LJ.cripto;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

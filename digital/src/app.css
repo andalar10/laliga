@@ -59,6 +59,7 @@ input.grow,select.grow{min-width:0}
 .hero{text-align:center}.hero p{margin:.4em auto 0;max-width:22em;font-size:var(--fs-l)}.hero p.sm{font-size:var(--fs-s)}
 .hero-img{width:min(44vw,11rem);border-radius:22%;display:block;margin:0 auto}.hero-img.sm{width:7.5rem;margin-bottom:var(--sp-3)}
 .ini-acc{display:grid;gap:var(--sp-3);min-width:0}.ini-acc .card-box{margin:0;display:grid;gap:var(--sp-2)}.ini-acc .card-box h2{margin:0}
+.ini-crear h2{margin:0}.ini-crear .row>button{flex:1 1 11em}
 .ini-solo{text-align:left;padding:var(--sp-3) var(--sp-4);display:grid;gap:2px}.ini-solo b{font-size:var(--fs-l)}.ini-solo span{font-weight:400;font-size:var(--fs-s)}
 .ini-solo.pri{padding:var(--sp-4)}.ini-solo.pri b{font-size:var(--fs-xl);line-height:1.15}
 .ini-seguir{border-left:4px solid var(--acc);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);display:grid;gap:var(--sp-2);min-width:0}.ini-seguir h2{margin:0;font-size:var(--fs-l)}

@@ -2,6 +2,19 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.26 — Crear la partida en el móvil y pasar la mesa a la tele después · 2026-12-27
+
+- **Crear partida para varios** ofrece dos caminos: «Jugar desde aquí» (creas la partida y juegas en el mismo dispositivo) o «Esta pantalla es la mesa» (como hasta ahora).
+- **La tele es opcional y puede llegar tarde**: escribe en ella el código, en «Ver la mesa en esta pantalla» o en la propia sala que abre `?tele`. El móvil que lleva la partida pregunta si esa pantalla debe ser la mesa.
+- Al aceptar, **la partida pasa entera a la tele**, en la sala o ya empezada: mismo código, mismas cartas y mismos jugadores. El móvil sigue como un jugador más y se puede bloquear sin parar a los demás.
+- Las dos pantallas enseñan un número de 4 cifras para comprobar que se le pasa a la correcta. La partida viaja cifrada. Si la tele no responde, sigue en el móvil.
+- Si se elige «Solo mirar», la tele queda de segunda pantalla y puede volver a pedirlo.
+- La caché de la app pasa a `lj-v27`.
+
+### Comprobaciones anti-regresión (añadidas)
+62. `tests/test_relevo.py`: crear y jugar desde el móvil; relevo en la sala y a mitad de partida; mismo estado y misma mano; el móvil sigue jugando; tercer jugador sin reconectar; rechazo y nueva petición; pantalla que no responde; copia antigua que se retira; intruso sin permiso; y diseño en móvil y tele.
+63. `grep`: `ceder`, `otraMesa`, `pedirMesa` en `net.js`; `crearJugar`, `alRelevo`, `avisoPantalla`, `traer` en `ui.js`.
+
 ## v0.25 — Archivar partidas y borrar varias a la vez · 2026-12-27
 
 - **Archivar** (📥) aparta una partida de «Tus partidas» sin perder nada. Queda en «Archivadas», desde donde se recupera o se consulta.

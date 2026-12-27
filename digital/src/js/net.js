@@ -4,6 +4,8 @@
  * mismo navegador, para probar sin Supabase).
  * El canal es público para quien tenga el código, así que nada se da por bueno sin comprobarlo (ver cripto.js):
  *   mesa → todos      {k:'f', h: clave de firma, d: JSON, s: firma}; d = estado | mesa | ping | err | priv (con la mano cifrada)
+ * Relevo: la mesa puede pasar a otra pantalla. {k:'pantalla', x} la pide; quien lleva la partida la acepta y manda 'cesion' (la partida y sus
+ *   claves, cifradas para esa pantalla). `g` cuenta los relevos y va en todo lo firmado: si hay dos mesas, la del número menor se retira.
  *   cliente → mesa    {k:'quien'} pide la clave de la mesa · {k:'hola'|'accion', cid, x, r, c: cifrado con la clave común}
  */
 (function (G) {
@@ -58,7 +60,7 @@
       this.claves = (restaurado && restaurado.claves) || {}; // cid → clave pública del dispositivo que se unió con ese id
       this.ult = (restaurado && restaurado.ult) || {}; // cid → último nº de orden aceptado (evita repeticiones)
       this.jwk = (restaurado && restaurado.jwk) || null; this.comunes = {}; this.enCola = 0; this.huella = '';
-      this.ultPriv = {}; this.estadoRed = 'conectando';
+      this.g = (restaurado && restaurado.g) || 0; this.ultPriv = {}; this.estadoRed = 'conectando';
       this.sale = this.prepararClaves(); this.entra = this.sale;
       this.t = transporte(tipo, codigo, (m) => this.recibir(m), (s) => { this.estadoRed = s; if (s === 'listo') this.publicar(true); onCambio(this); });
       this.ping = setInterval(() => this.emitir({ k: 'ping', v: this.e.v }), 5000);
@@ -72,10 +74,10 @@
        
       } catch (_) { this.estadoRed = 'error'; } // sin claves no hay sala, pero se puede jugar contra la máquina
     }
-    guardar() { if (!this.cerrado) this.guardada = LS.set('lj_host_' + this.codigo, { e: this.e, claves: this.claves, ult: this.ult, jwk: this.jwk, cid: this.cid, t: Date.now() }); }
+    guardar() { if (!this.cerrado) this.guardada = LS.set('lj_host_' + this.codigo, { e: this.e, claves: this.claves, ult: this.ult, jwk: this.jwk, cid: this.cid, g: this.g, t: Date.now() }); }
     /* Firma y envía, siempre en orden. Con `secreto`, su contenido solo lo puede leer el jugador `cid`. */
     emitir(o, cid, secreto) {
-      const d = JSON.stringify(o); const s = secreto && JSON.stringify(secreto); // foto de este momento
+      const d = JSON.stringify(this.g ? Object.assign({ g: this.g }, o) : o); const s = secreto && JSON.stringify(secreto); // foto de este momento
       this.sale = this.sale.then(async () => {
         if (!this.kf || this.cerrado) return; let tx = d;
         if (s) tx = JSON.stringify(Object.assign(JSON.parse(d), { c: await Cr().sellar(await this.comun(cid), 'h>c|' + cid, JSON.parse(s)) }));
@@ -100,7 +102,7 @@
     }
     /* Las máquinas juegan desde el anfitrión, con retardo para que los demás vean qué hacen. */
     programarBots() {
-      if (this.timerBot || this.cerrado) return;
+      if (this.timerBot || this.cerrado || this.pausa) return;
       const e = this.e; if (!LJ.bots.decidir(e)) return; // ¿le toca a una máquina o a un rival sin entrenador?
       const esc = /[?&]rapido=1/.test(location.search) ? 0.02 : 1;
       let espJ = null;
@@ -118,9 +120,34 @@
       }, espera);
     }
     enviarPriv(cid) { if (this.claves[cid]) this.emitir({ k: 'priv', para: cid, v: this.e.v }, cid, Mo().vistaPrivada(this.e, cid)); }
-    aplicar(a) { this.ultAcc = a.t; const r = Mo().aplicar(this.e, a); if (r.ok) this.publicar(); return r; }
+    aplicar(a) { if (this.pausa) return { ok: false, error: 'Pasando la mesa a la otra pantalla…' }; this.ultAcc = a.t; const r = Mo().aplicar(this.e, a); if (r.ok) this.publicar(); return r; }
+    /* Pasa la mesa a la pantalla de clave `x`. La partida queda quieta hasta que responda; si no lo hace, sigue aquí. Resuelve true si se ha pasado. */
+    async ceder(x) {
+      if (this.pausa || this.cerrado || !this.kx) return false;
+      this.pausa = true; clearTimeout(this.timerBot); this.timerBot = null;
+      try {
+        const claves = Object.assign({}, this.claves), ult = Object.assign({}, this.ult);
+        if (this.e.jugadores.some((p) => p.id === this.cid)) { // quien la llevaba sigue como un jugador más, con su propia clave
+          const kc = 'lj_cli_' + this.codigo + '_' + this.cid; const k = await Cr().pareja('ECDH', (LS.get(kc) || {}).jwk);
+          LS.set(kc, { cid: this.cid, jwk: k.jwk, n: 0, mesa: this.kf.pub, huella: this.huella }); claves[this.cid] = k.pub; delete ult[this.cid];
+        }
+        const k = await Cr().comun(this.kx, x, ctx(this.codigo, 'pantalla', this.kf.pub));
+        const c = await Cr().sellar(k, 'cesion|' + x, { e: this.e, claves, ult, jwk: this.jwk, g: this.g + 1 });
+        for (let i = 0; i < 30 && !this.cerrado; i++) { if (i % 8 === 0) this.emitir({ k: 'cesion', para: x, x: this.kx.pub, c }); await new Promise((f) => setTimeout(f, 500)); }
+      } catch (_) { /* no se ha podido: sigue aquí */ }
+      if (this.relevada) return true;
+      this.pausa = false; if (!this.cerrado) this.publicar(true); return false;
+    }
+    /* Otra pantalla firma con la clave de esta mesa y un relevo posterior: ahora la partida la lleva ella. */
+    async otraMesa(m) {
+      if (!this.kf || this.cerrado || m.h !== this.kf.pub || typeof m.d !== 'string' || typeof m.s !== 'string') return;
+      if (!(await Cr().verificar(m.h, m.d, m.s)) || this.cerrado || !(JSON.parse(m.d).g > this.g)) return;
+      this.relevada = true; if (this.alRelevo) this.alRelevo();
+    }
     recibir(m) {
       if (!m || typeof m !== 'object') return;
+      if (m.k === 'f') { this.otraMesa(m).catch(() => { /* mensaje falso */ }); return; }
+      if (m.k === 'pantalla') { if (typeof m.x === 'string' && m.x.length <= 120 && !this.pausa && this.alPantalla && this.e.jugadores.some((p) => p.id === this.cid)) this.alPantalla(m.x, Number(m.n) || 0); return; }
       if (m.k === 'quien') { // presentación: clave de la mesa y estado público (como mucho cada 150 ms, pregunten los que pregunten)
         if (!this.tQuien) this.tQuien = setTimeout(() => { this.tQuien = null; if (this.kx) { this.emitir({ k: 'mesa', x: this.kx.pub }); this.emitirEstado(); } }, 150);
         return;
@@ -130,7 +157,7 @@
       this.entra = this.entra.then(() => this.procesar(m)).catch(() => { /* mensaje falso o corrupto: se ignora */ }).then(() => { this.enCola--; });
     }
     async procesar(m) {
-      if (!this.kx || this.cerrado) return; const cid = m.cid; const r = String(m.r || '').slice(0, 24);
+      if (!this.kx || this.cerrado || this.pausa) return; const cid = m.cid; const r = String(m.r || '').slice(0, 24);
       const err = (msg, fatal) => this.emitir({ k: 'err', para: cid, x: String(m.x || '').slice(0, 120), r, msg, fatal: !!fatal });
       const p = this.e.jugadores.find((x) => x.id === cid); const suya = this.claves[cid];
       if (m.k === 'hola') {
@@ -138,6 +165,7 @@
         if (cid === this.e.hostId || cid === this.cid || (p && suya !== m.x)) return err('Ese dispositivo ya está en la partida', true);
       } else if (!p || p.bot || !suya) return err('Sesión no válida: vuelve a unirte');
       const o = await Cr().abrir(await this.comun(cid, p ? suya : m.x), 'c>h|' + m.k + '|' + cid, m.c); // si no tiene la clave, falla aquí
+      if (this.pausa || this.cerrado) return;
       if (!Number.isSafeInteger(o.n) || (p && o.n <= (this.ult[cid] || 0))) return; // orden repetida
       if (m.k === 'hola') {
         if (p) { this.ult[cid] = o.n; p.conectado = true; this.emitirEstado(); this.enviarPriv(cid); return; }
@@ -168,7 +196,7 @@
     constructor(codigo, cid, nombre, rol, tipo, handlers, huella) {
       this.codigo = codigo; this.cid = cid; this.nombre = nombre; this.rol = rol; this.h = handlers;
       this.clave = 'lj_cli_' + codigo + '_' + cid; const s = LS.get(this.clave) || {};
-      this.jwk = s.jwk || null; this.n = s.n || 0; this.mesa = s.mesa || null; this.huella = huella || s.huella || '';
+      this.jwk = s.jwk || null; this.n = s.n || 0; this.mesa = s.mesa || null; this.g = 0; this.huella = huella || s.huella || '';
       if (this.mesa && huella && s.huella !== huella) this.mesa = null; // el enlace manda
       this.v = -1; this.recibido = false; this.dentro = rol !== 'jugador'; this.visto = Date.now(); this.rs = [];
       this.entra = Cr().pareja('ECDH', this.jwk).then((k) => { this.kx = k; this.jwk = k.jwk; this.guardar(); }).catch(() => { this.h.error('Este navegador no permite salas seguras', true); });
@@ -196,13 +224,19 @@
       const hu = this.mesa ? this.huella : await Cr().huella(m.h); if (!this.mesa && this.huella && hu !== this.huella) return;
       if (!(await Cr().verificar(m.h, m.d, m.s)) || this.cerrado) return;
       if (!this.mesa) { this.mesa = m.h; this.huella = hu; this.guardar(); }
-      const d = JSON.parse(m.d); this.visto = Date.now();
+      const d = JSON.parse(m.d); if ((d.g || 0) < this.g) return; /* mesa ya relevada */ this.g = d.g || 0; this.visto = Date.now();
       if (d.k === 'mesa') {
         if (this.rol !== 'jugador' || this.comun) return;
         this.comun = await Cr().comun(this.kx, d.x, ctx(this.codigo, this.cid, this.mesa)); this.hola();
       } else if (d.k === 'estado') {
         const e = Cr().limpiar(d.e); if (!e || !e.opciones || !LJ.mazos[e.opciones.mazo] || !(e.v >= this.v)) return;
         this.v = e.v; this.recibido = true; if (this.dentro) this.h.estado(e); else this.espera = e;
+        const lleva = e.jugadores.some((p) => p.id === e.hostId); // la lleva el dispositivo de un jugador: esta pantalla puede relevarlo
+        if (this.rol === 'mesa' && lleva && !this.nPide) this.pedirMesa();
+      } else if (d.k === 'cesion' && this.rol === 'mesa' && this.nPide && d.para === this.kx.pub) {
+        const k = await Cr().comun(this.kx, d.x, ctx(this.codigo, 'pantalla', this.mesa));
+        const p = Cr().limpiar(await Cr().abrir(k, 'cesion|' + this.kx.pub, d.c));
+        if (p && p.e && p.e.codigo === this.codigo && p.g > this.g && !this.cerrado) this.h.cesion(p);
       } else if (d.k === 'priv' && d.para === this.cid && this.comun) {
         if (d.v < (this.vPriv || 0)) return;
         const p = Cr().limpiar(await Cr().abrir(this.comun, 'h>c|' + this.cid, d.c)); this.vPriv = d.v;
@@ -210,6 +244,11 @@
         this.h.priv(p);
       } else if (d.k === 'err' && d.para === this.cid && d.x === this.kx.pub && this.rs.includes(d.r)) this.h.error(String(d.msg), !!d.fatal);
       else if (d.k === 'ping' && d.v > this.v) this.hola();
+    }
+    /* Pide llevar la partida. Decide quien la lleva, comparando el número de 4 cifras que enseñan las dos pantallas. */
+    pedirMesa() {
+      this.nPide = (this.nPide || 0) + 1; const n = this.nPide;
+      this.entra.then(async () => { this.num = await Cr().numero(this.kx.pub); this.pedir({ k: 'pantalla', x: this.kx.pub, n }); if (this.h.pantalla) this.h.pantalla(this.num); });
     }
     enviar(a) { this.mandar('accion', { a }); }
     cerrar() { this.cerrado = true; clearInterval(this.timer); this.t.cerrar(); }

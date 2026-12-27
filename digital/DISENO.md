@@ -16,6 +16,7 @@
 - **Cada jugador comparte una clave con la mesa** (ECDH + HKDF → AES-GCM). Sus órdenes van cifradas y numeradas (`n` creciente: no se pueden repetir) y su mano (`priv`) solo la lee él.
 - La mesa solo admite de fuera las acciones de `REMOTAS` (net.js); una acción nueva para móviles hay que añadirla ahí. Ids reservados: `cidValido`.
 - `limpiar` filtra el estado recibido: solo `nombre`, `tx`, `sig` y `nm` admiten texto libre. Un campo nuevo con texto de usuario debe añadirse a `LIBRES` **y** pintarse con `esc()`.
+- **Relevo de la mesa (v0.26)**: una pantalla que mira envía su clave (`pantalla`); quien lleva la partida compara el número de 4 cifras y acepta. La partida y las claves de la mesa viajan firmadas y cifradas para esa pantalla (`cesion`). El contador `g` va en todo lo firmado: los clientes ignoran a una mesa con `g` menor y esta, al ver uno mayor, se retira y sigue como jugador.
 - CSP: `build.py` calcula el hash de cada `<script>` y la escribe en un `<meta>`; no valen `onclick=` ni scripts añadidos. Las demás cabeceras están en `digital/vercel.json` (`digital` es la raíz del proyecto en Vercel; GitHub Pages no las admite).
 - Riesgo residual: al teclear el código sin enlace, alguien que ya lo conozca podría responder antes que la mesa auténtica.
 

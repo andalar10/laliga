@@ -37,13 +37,13 @@
   }
 
   /* Ventana propia (sustituye a prompt/confirm, que no se manejan bien con el mando de la tele).
-   * o = {titulo, texto, valor (si pide un texto), ok, peligro}. Resuelve con el texto / true, o null si se cancela. */
+   * o = {titulo, texto, valor (si pide un texto), ok, no, peligro}. Resuelve con el texto / true, o null si se cancela. */
   function dialogo(o) {
     return new Promise((fin) => {
       const antes = document.activeElement; const pide = o.valor != null; const d = document.createElement('div'); d.className = 'sheet dlg';
       d.innerHTML = '<form role="dialog" aria-modal="true" aria-labelledby="dlg-t"><h2 id="dlg-t">' + esc(o.titulo) + '</h2>' + (o.texto ? '<p class="mut">' + esc(o.texto) + '</p>' : '') +
         (pide ? '<input id="dlg-in" maxlength="16" autocomplete="off" aria-labelledby="dlg-t" value="' + esc(o.valor) + '">' : '') +
-        '<div class="row dlg-b"><button type="button" class="grow" id="dlg-no">Cancelar</button><button type="submit" class="grow ' + (o.peligro ? 'bad' : 'pri') + '" id="dlg-ok">' + esc(o.ok || 'Aceptar') + '</button></div></form>';
+        '<div class="row dlg-b"><button type="button" class="grow" id="dlg-no">' + esc(o.no || 'Cancelar') + '</button><button type="submit" class="grow ' + (o.peligro ? 'bad' : 'pri') + '" id="dlg-ok">' + esc(o.ok || 'Aceptar') + '</button></div></form>';
       const cerrar = (v) => { d.remove(); if (antes && antes.isConnected) antes.focus({ preventScroll: true }); fin(v); };
       d.cancelar = () => cerrar(null);
       d.querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); const v = pide ? $('#dlg-in').value.trim() : true; if (v) cerrar(v); else $('#dlg-in').focus(); });
@@ -311,7 +311,7 @@
       '<div class="ini-acc">' + sesionCard() +
       (princ === 'unirse' ? unirse : '') + listaPartidas(pts, princ === 'reanudar') +
       '<button class="' + pri('solo') + 'ini-solo" data-a="solo"><b>Jugar contra la máquina</b><span>De 1 a 7 rivales, tú solo</span></button>' +
-      '<button class="ini-solo" data-a="crear"><b>Crear partida para varios</b><span>Esta pantalla hace de mesa y los demás se unen con su móvil</span></button>' +
+      '<section class="ini-crear card-box"><h2>Crear partida para varios</h2><div class="mut sm">Los demás se unen con su móvil. Si empiezas en el tuyo, la tele puede hacer de mesa después.</div><div class="row"><button data-a="crearJugar">🎮 Jugar desde aquí</button><button data-a="crear">📺 Esta pantalla es la mesa</button></div></section>' +
       (princ === 'unirse' ? '' : unirse) +
       '<div class="ini-mas"><section><h3>Ver la mesa en esta pantalla</h3><div class="row">' + cod('i-codigo2') + '<button class="grow" data-a="vermesa">Ver partida</button></div></section>' +
       '<div class="ini-links">' + (instalable() ? '<button data-a="instalar">📲 Descargar la app</button>' : '') + '<button data-a="compartirJuego">📤 Compartir el juego</button><button data-a="abrirEditor">Editor de jugadores</button><button data-a="demo">Demo de la liga</button></div></div></div></div>';
@@ -319,9 +319,12 @@
   function vLobby() {
     const E = A.E; const esHost = A.rol === 'host'; const yoP = yo();
     const link = location.origin + location.pathname + '#' + E.codigo;
-    const qr = yoP ? '' : qrHTML(enlaceSala()); // en la mesa, a la vista; en el móvil de un jugador está en «Compartir»
+    const qr = yoP && !(esHost && E.varios) ? '' : qrHTML(enlaceSala()); // en la mesa, a la vista; en el móvil de un jugador está en «Compartir»
     let h = '<div class="wrap sala"><div class="sala-inv' + (qr ? ' con-qr' : '') + '">' + (qr ? '<div class="sala-qr">' + qr + '<b>Escanéame para unirte</b></div>' : '') + '<div><div class="c mut">Código de la sala</div><div class="codigo">' + esc(E.codigo) + '</div>' +
       '<div class="c mut sm">' + (qr ? 'Apunta con la cámara del móvil o la tableta. También puedes entrar' : 'Entra') + ' con este código o en <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b></div><div class="row" style="justify-content:center;margin:8px 0"><button class="sm" data-a="copiarLink">📋 Copiar enlace</button><button class="sm" data-a="compartirSala">📤 ' + (qr ? 'Compartir' : 'Compartir o ver QR') + '</button>' + btnSonido() + '</div></div></div>';
+    if (esHost && !yoP && !E.jugadores.length) h += '<div class="card-box"><h3>¿La partida ya está creada en un móvil?</h3><div class="row"><span class="grow mut sm">Escribe su código y esta pantalla podrá hacer de mesa.</span><input id="i-codigo3" class="cod" aria-label="Código de la partida del móvil" placeholder="CÓDIGO" maxlength="' + R.LARGO + '" autocomplete="off" autocapitalize="characters"><button data-a="traer">Traerla aquí</button></div></div>';
+    if (esHost && yoP && E.varios) h += '<div class="card-box row"><span class="grow mut sm">La partida la lleva este dispositivo. Si tenéis una tele, puede hacer de mesa ahora o más tarde.</span><button class="sm" data-a="conectarTele">📺 Conectar una tele</button></div>';
+    if (A.rol === 'mesa') h += avisoPantalla();
     h += '<div class="card-box"><h3>Entrenadores (' + E.jugadores.length + '/' + E.opciones.maxJugadores + ')</h3>' +
       (E.jugadores.length ? E.jugadores.map((p) => {
         const yoE = p.id === A.yo; const elegir = E.opciones.tacticas === 'elegir';
@@ -400,17 +403,23 @@
       const p = jugador(l.j); return '<div class="fichaje"' + (p ? ' style="--tc:' + colorDe(p) + '"' : '') + '>' + (/ vende a | abandona a /.test(l.tx) ? '💰 ' : '✍️ ') + esc(l.tx) + '</div>';
     }).join('');
   }
-  function vMesa() {
+  /* En una pantalla que mira la partida de un móvil: su número, para reconocerla, y pedir llevar la mesa. */
+  function avisoPantalla() {
+    const E = A.E; if (A.rol !== 'mesa' || !A.numPant || !E.jugadores.some((p) => p.id === E.hostId)) return '';
+    return '<div class="aviso row"><span class="grow">📺 Pantalla <b>' + esc(A.numPant) + '</b>. La partida la lleva el dispositivo de <b>' + esc(nombreDe(E.hostId)) + '</b>: acepta allí para que esta pantalla sea la mesa.</span><button class="sm" data-a="pedirMesa">Volver a pedirlo</button></div>';
+  }
+  function vMesa() { const av = A.rol === 'mesa' ? avisoPantalla() : A.rol === 'host' && A.yo && A.E.fase !== 'final' ? '<button class="sm ancho" style="margin-bottom:var(--sp-3)" data-a="conectarTele">📺 Pasar la mesa a una tele</button>' : ''; return vMesaCuerpo(av); }
+  function vMesaCuerpo(av) { // `av` va en la columna lateral: el tablero tiene que caber entero
     const cerrado = !!R.LS.get('lj_marcador_cerrado'); // el bloque de entrenadores se puede contraer para ver más jugadas
     const E = A.E; const log = (n) => '<div class="card-box mesa-log"><h3>Últimas jugadas</h3><div class="log">' + noticias(n) + '</div></div>';
     const clas = '<div class="card-box"><h3>Clasificación</h3>' + tablaLiga(true) + '</div>';
     if (E.fase === 'jornadas' && E.partido) {
       const q = partesPartido(); /* lo que hay que decidir y lo que se narra, siempre a la vista; el resto, debajo */
-      return '<div class="wrap"><div class="mesa mesa-p"><div>' + q.marc + q.paso + '</div><div>' + q.radio + clas + '</div></div>' + q.resto + '</div>';
+      return '<div class="wrap"><div class="mesa mesa-p"><div>' + q.marc + q.paso + '</div><div>' + av + q.radio + clas + '</div></div>' + q.resto + '</div>';
     }
-    if (E.fase === 'jornadas' || E.fase === 'final') return '<div class="wrap"><div class="mesa mesa-p"><div>' + panelPartido() + '</div><div>' + clas + log(6) + '</div></div></div>';
+    if (E.fase === 'jornadas' || E.fase === 'final') return '<div class="wrap"><div class="mesa mesa-p"><div>' + panelPartido() + '</div><div>' + av + clas + log(6) + '</div></div></div>';
     return '<div class="wrap"><div class="mesa"><div>' + anillo(centroTablero(true)) + '</div>' +
-      '<div><div class="card-box plega"><button class="plega-b" data-a="plegarMarcador" aria-expanded="' + !cerrado + '"><span>👥 Entrenadores</span><i aria-hidden="true">' + (cerrado ? '▼' : '▲') + '</i></button>' + (cerrado ? '' : marcador()) + '</div>' + (E.liga ? clas : '') + log(cerrado ? 24 : 12) + '</div></div></div>';
+      '<div>' + av + '<div class="card-box plega"><button class="plega-b" data-a="plegarMarcador" aria-expanded="' + !cerrado + '"><span>👥 Entrenadores</span><i aria-hidden="true">' + (cerrado ? '▼' : '▲') + '</i></button>' + (cerrado ? '' : marcador()) + '</div>' + (E.liga ? clas : '') + log(cerrado ? 24 : 12) + '</div></div></div>';
   }
   function pidoFila() { const E = A.E; const p = yo(); const t = E && E.turno; return !!(p && t && t.j === p.id && t.pendiente && t.pendiente.tipo === 'fila'); }
   /* Dinero disponible, siempre a la vista mientras se recorre el mercado. */
@@ -865,14 +874,31 @@
     let avisado = false;
     A.codigo = codigo; A.rol = 'host'; A.enSala = true; A.E = null; A.yo = restaurado && restaurado.e.jugadores.some((p) => p.id === A.cid) ? A.cid : null;
     A.host = new R.Host(codigo, A.cid, R.tipoPorDefecto(), (h) => { if (h.cerrado) return; /* aviso tardío de una partida que ya se dejó */ A.host = h; if (h.guardada === false && !avisado) { avisado = true; toast('⚠️ No queda sitio para guardar la partida: borra alguna antigua en el inicio'); } A.E = Mo.vistaPublica(h.e); A.P = A.yo ? Mo.vistaPrivada(h.e, A.yo) : { mano: [] }; try { alEstado(); avisarRobada(); } catch (_) { /* se pinta igualmente */ } render(); }, restaurado);
+    A.numPant = ''; const h = A.host; const vistas = {}; let abierta = false;
+    h.alPantalla = async (x, n) => {
+      const num = await LJ.cripto.numero(x); const v = vistas[num]; // un número repetido con otra clave es un impostor; la misma petición solo se atiende una vez
+      if ((v && (v.x !== x || n <= v.n)) || (!v && Object.keys(vistas).length > 7)) return; if (abierta || A.host !== h) return; vistas[num] = { x, n }; abierta = true;
+      const si = await dialogo({ titulo: '¿Que la pantalla ' + num + ' sea la mesa?', texto: 'Comprueba que es el número que sale en ella. Llevará la partida y tú seguirás jugando desde aquí, aunque bloquees el móvil. Si no, solo podrá mirar.', ok: 'Sí, que sea la mesa', no: 'Solo mirar' });
+      abierta = false; if (!si || A.host !== h) return;
+      toast('Pasando la mesa a la pantalla ' + num + '…'); if (!(await h.ceder(x)) && A.host === h) toast('La otra pantalla no responde: la partida sigue aquí');
+    };
+    h.alRelevo = () => {
+      if (A.host !== h) return; const n = (yo() || {}).nombre || A.nombre; const juega = !!A.yo; h.cerrar(); A.host = null; const s = R.Host.restaurar(codigo); if (s && !((s.g || 0) > h.g)) R.Host.borrar(codigo); // solo su copia, no la de la mesa nueva
+      if (A.wl) { try { A.wl.release().catch(() => {}); } catch (_) { /* nada */ } A.wl = null; } A.wlProbado = false; // este móvil ya se puede bloquear
+      conectarCliente(codigo, juega ? n : 'Mesa', juega ? 'jugador' : 'mesa'); render(); toast('📺 La otra pantalla ya es la mesa');
+    };
     sesion({ codigo, rol: 'host' });
   }
   function conectarCliente(codigo, nombre, rol) {
-    archivar([codigo], false);
+    archivar([codigo], false); A.numPant = '';
     A.codigo = codigo; A.rol = rol; A.enSala = true; A.E = null; A.yo = rol === 'jugador' ? A.cid : null; A.nombre = nombre;
     let ult = ''; const c = new R.Cliente(codigo, A.cid, nombre, rol, R.tipoPorDefecto(), {
       estado: (e) => { if (A.cli !== c) return; A.E = e; try { const r = resumen(e); const s = JSON.stringify(r); if (s !== ult) { ult = s; apuntarCli(r); guardarFoto(); } } catch (_) { /* la lista no es imprescindible */ } try { alEstado(); } catch (_) { /* el estado se pinta igualmente */ } render(); }, priv: (p) => { if (A.cli !== c) return; A.P = p; avisarRobada(); render(); },
-      error: (m, fatal) => { if (A.cli !== c) return; toast(m); if (fatal) { quitarCli(codigo); salirSala(true); } }, red: (s) => { if (A.cli && A.cli !== c) return; A.red = s; if (!A.E) render(); }, vivo: (v) => { if (A.cli === c && v !== A.vivo) { A.vivo = v; render(); } },
+      error: (m, fatal) => { if (A.cli !== c) return; toast(m); if (fatal) { quitarCli(codigo); salirSala(true); } }, red: (s) => { if (A.cli && A.cli !== c) return; A.red = s; if (!A.E) render(); }, pantalla: (num) => { if (A.cli !== c) return; A.numPant = num; if (A.E) render(); },
+      cesion: (p) => { // esta pantalla pasa a llevar la partida
+        if (A.cli !== c) return; c.cerrar(); A.cli = null; quitarCli(codigo); p.e.hostId = A.cid; delete p.claves[A.cid]; conectarHost(codigo, p); render(); toast('📺 Esta pantalla es ahora la mesa');
+      },
+      vivo: (v) => { if (A.cli === c && v !== A.vivo) { A.vivo = v; render(); } },
     }, deHash().codigo === codigo ? deHash().huella : ''); A.cli = c;
     sesion({ codigo, rol, nombre });
   }
@@ -906,6 +932,18 @@
     cerrarSesion() { LJ.mazodb.salir().then(() => { LJ.mazodb.invitado(false); render(); }, () => render()); },
     abrirEditor() { A.vista = 'editor'; render(); window.scrollTo(0, 0); },
     crear() { const c = R.nuevoCodigo(); conectarHost(c, null); },
+    /* Crear y jugar desde el mismo dispositivo, con o sin tele. */
+    crearJugar() {
+      const n = (($('#i-nombre') || {}).value || A.nombre || '').trim(); if (!n) { pideNombre().then((x) => { if (x) ACC.crearJugar(); }); return; }
+      guardaNombre(n); conectarHost(R.nuevoCodigo(), null); A.host.e.varios = true; const r = A.host.unirseComoJugador(n);
+      if (r.ok) { A.yo = A.cid; A.P = Mo.vistaPrivada(A.host.e, A.cid); A.E = Mo.vistaPublica(A.host.e); } render(); window.scrollTo(0, 0);
+    },
+    conectarTele() { dialogo({ titulo: 'Conectar una tele · ' + A.E.codigo, texto: '1. En la tele abre ' + (location.host + location.pathname).replace(/\/$/, '') + '. 2. En «Ver la mesa en esta pantalla» escribe el código ' + A.E.codigo + '. 3. Aquí te saldrá un aviso para que sea la mesa: acéptalo.', ok: 'Entendido', no: 'Cerrar' }); },
+    pedirMesa() { if (A.cli) { A.cli.pedirMesa(); toast('Pedido: acéptalo en el otro dispositivo'); } },
+    traer() {
+      const c = ($('#i-codigo3').value || '').trim().toUpperCase(); if (c.length !== R.LARGO) return toast('El código tiene ' + R.LARGO + ' letras'); if (c === A.codigo) return toast('Ese es el código de esta sala');
+      salirSala(true); conectarCliente(c, 'Mesa', 'mesa'); render();
+    },
     unirse() {
       const n = ($('#i-nombre').value || '').trim(); const c = ($('#i-codigo').value || '').trim().toUpperCase();
       if (!n) return toast('Escribe tu nombre'); if (c.length !== R.LARGO) return toast('El código tiene ' + R.LARGO + ' letras');
