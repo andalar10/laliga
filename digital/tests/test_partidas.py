@@ -1,13 +1,13 @@
 """QR para unirse y varias partidas a la vez. Uso: python3 tests/test_partidas.py http://localhost:8765 [carpeta_capturas]
-El QR se lee de la captura de pantalla con OpenCV (pip install opencv-python-headless)."""
+El QR se lee de la captura de pantalla con ZXing (pip install zxing-cpp opencv-python-headless); el lector de OpenCV falla a veces con códigos correctos."""
 import os, sys
-import cv2, numpy as np
+import cv2, numpy as np, zxingcpp
 from playwright.sync_api import sync_playwright
 base = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765'
 out = sys.argv[2] if len(sys.argv) > 2 else '/tmp/shots'; os.makedirs(out, exist_ok=True)
 errores = []; U = base + '/?red=local'
 def lee(img):
-    im = cv2.imdecode(np.frombuffer(img, np.uint8), 1); return cv2.QRCodeDetector().detectAndDecode(im)[0]
+    im = cv2.imdecode(np.frombuffer(img, np.uint8), 1); r = zxingcpp.read_barcodes(im); return r[0].text if r else ''
 with sync_playwright() as p:
     b = p.chromium.launch()
     def nueva(w=1366, h=768):
