@@ -1,4 +1,4 @@
-"""Final del partido (resumen con goles y «Seguir») y contador de tiradas entre jornadas. Uso: python3 tests/test_resumen.py http://localhost:8765 [carpeta_capturas]"""
+"""Final del partido (resumen con goles y «Seguir»), contador de tiradas, calendario pulsable, estadísticas y duración de la liga. Uso: python3 tests/test_resumen.py http://localhost:8765 [carpeta_capturas]"""
 import os, sys
 from playwright.sync_api import sync_playwright
 base = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765'
@@ -40,7 +40,19 @@ with sync_playwright() as p:
         if tt: m.evaluate(paso, tt)
         assert f'tirada {(i + 1) // 2}/2' in cab() and 'vuelta' not in cab() and fila() == f'{(i + 1) // 2}/2', (i, cab(), fila()); vistos.append(fila())
         if i == 1: m.wait_for_selector('.dado-ov', state='detached'); m.screenshot(path=f'{out}/tirada_movil.png', full_page=True)
-    print(vistos); m.close()
+    print(vistos)
+    # calendario: cada partido jugado abre su resumen, también los de las máquinas
+    m.evaluate("LJ.ui.ACC.tab({t:'liga'})"); m.evaluate("document.querySelectorAll('main details').forEach(d=>d.open=true)"); assert m.locator('button.part').count() == m.evaluate('LJ.ui.A.E.liga.res.length')
+    for i in range(min(3, m.locator('button.part').count())): m.locator('button.part').nth(i).click(); m.wait_for_selector('.sheet .fin-p'); assert 'Última jugada' not in m.inner_text('.sheet'); m.click('.sheet [data-a=cerrar]')
+    # final de la liga: campeón, estadísticas, duración y calendario
+    m.evaluate("""()=>{const H=LJ.ui.A.host,e=H.e,Mo=LJ.motor;clearTimeout(H.timerBot);H.timerBot=1;const yo=Mo.jug(e,'yo');let n=0;while(n++<90000&&e.fase!=='final'){yo.bot=true;const a=LJ.bots.decidir(e);yo.bot=false;const r=Mo.aplicar(e,a);if(!r.ok)throw new Error(r.error)}
+      e.reloj={ult:Date.now(),fichajes:47*6e4,liga:78*6e4,parcial:false};e.jugadores.forEach(p=>{delete p.robada});H.publicar()}"""); m.wait_for_selector('.stats')
+    t = m.inner_text('main'); assert all(x in t for x in ('gana LALIGA', 'Más valiosos', 'Goleadores', 'Más acciones buenas', 'Los peores', 'Duración', '1 h 18 min', '47 min', '2 h 5 min')), t[:900]; assert m.locator('.rank li').count() >= 12
+    m.wait_for_selector('.dado-ov', state='detached')
+    for nom, w, h in (('movil', 360, 740), ('tableta', 820, 1180), ('tv', 1920, 1080)):
+        m.set_viewport_size({'width': w, 'height': h}); m.wait_for_timeout(200); assert sinscroll(m), nom; m.screenshot(path=f'{out}/liga_{nom}.png', full_page=True)
+    m.set_viewport_size({'width': 360, 'height': 740}); m.locator('.rank button').first.click(); m.wait_for_selector('.sheet .carta'); m.keyboard.press('Escape'); m.evaluate("document.querySelectorAll('main details').forEach(d=>d.open=true)")
+    m.locator('button.part').last.click(); m.wait_for_selector('.sheet .fin-p'); m.wait_for_timeout(400); m.screenshot(path=f'{out}/partido_pulsado.png'); m.close()
     # 2. dos personas y una tele: cada una sigue cuando quiere y la tele puede seguir por todos
     t = nueva('tele', 1920, 1080, '&rapido=1'); t.click('[data-a=crear]'); cod = t.inner_text('.codigo').strip(); js = []
     for cid, nom in (('a1', 'Dani'), ('b1', 'Ling')):

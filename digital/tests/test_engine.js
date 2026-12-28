@@ -433,7 +433,7 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
     { const f = JSON.parse(JSON.stringify(e)); assert(Mo.aplicar(f, { t: 'listo', j: f.hostId }, mulberry(5)).ok, 'la mesa sigue por todos'); assert(!f.partido || f.partido.paso !== 'fin'); assert.strictEqual(f.liga.res.length, 1); }
     assert(Mo.aplicar(e, { t: 'listo', j: 'a' }, mulberry(5)).ok); assert.strictEqual(e.partido, pt, 'espera a la otra persona'); assert.deepStrictEqual(Mo.pendientesPartido(e), [{ eq: 'b', tipo: 'fin' }]);
     assert(Mo.aplicar(e, { t: 'listo', j: 'b' }, mulberry(5)).ok); assert(!e.partido || e.partido !== pt, 'y sigue'); assert.strictEqual(e.liga.res.length, 1, 'el partido cuenta una sola vez');
-    assert.deepStrictEqual(e.liga.res[0], { j: 0, l: pt.l, v: pt.v, gl: pt.l === 'a' ? 1 : 0, gv: pt.v === 'a' ? 1 : 0 });
+    assert.deepStrictEqual(e.liga.res[0], { j: 0, l: pt.l, v: pt.v, gl: pt.l === 'a' ? 1 : 0, gv: pt.v === 'a' ? 1 : 0, goles: [{ eq: 'a', tipo: 'gol90' }], exp: { a: [], b: [] } });
     assert.strictEqual(e.liga.tabla.a.pts, 3); assert.strictEqual(e.liga.tabla.b.pts, 0);
   }
   { // paso de alineación: se recoloca antes del partido, no durante; no se tira hasta que confirman los dos
@@ -468,7 +468,7 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
   console.log('OK: reglas de la fase 2 (cadena de balón, penaltis, libres, córners, tarjetas, VAR, Salvador, Killer, GOL +90, rivales sin entrenador)');
 
   /* ---- ligas completas: entrenadores de la IA, 2 a 8 equipos, con y sin relleno, ambos mazos; en las impares h0 es «persona» (partidos paso a paso) ---- */
-  const LIGAS = Math.max(8, Math.min(N, 24)); let nPart = 0, nExtra = 0, nPaso = 0;
+  let maxEstado = 0; const LIGAS = Math.max(8, Math.min(N, 24)); let nPart = 0, nExtra = 0, nPaso = 0;
   for (let s = 1; s <= LIGAS; s++) {
     const rng = mulberry(s * 15485863); const n = 2 + (s % 7); const relleno = s % 3 === 0 ? 'no' : 'auto';
     const e = Mo.nuevaPartida('LIG' + s, 'host', { dados: 1 + (s % 2), mazo: MAZOS[s % MAZOS.length], relleno, vueltas: 1 + (s % 2), reglasPropias: s % 4 !== 0, finVueltas: s % 3 ? 'detener' : 'seguir' });
@@ -499,6 +499,11 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
     assert.strictEqual(L.res.length, ids.length * (ids.length - 1), 'todos los partidos de ida y vuelta');
     const gf = ids.reduce((a, id) => a + T[id].gf, 0), gc = ids.reduce((a, id) => a + T[id].gc, 0); assert.strictEqual(gf, gc, 'goles a favor = en contra');
     ids.forEach((id) => { assert.strictEqual(T[id].g + T[id].e + T[id].p, T[id].pj); assert.strictEqual(T[id].pts, 3 * T[id].g + T[id].e); });
+    L.res.forEach((r) => { [[r.l, r.gl], [r.v, r.gv]].forEach(([id, n]) => assert.strictEqual(r.goles.filter((g) => g.eq === id && !g.anulado).length, n, 'el resumen guardado cuadra')); });
+    { const G = L.res.flatMap((r) => r.goles).filter((g) => !g.anulado && g.c && ['tp', 'pf', 'ld', 'co'].includes(g.tipo)); const suma = (k) => Object.values(L.est).reduce((a, x) => a + x[k], 0);
+      assert.strictEqual(suma('g'), G.length, 'goles de futbolistas'); assert.strictEqual(suma('as'), G.filter((g) => g.as && g.as.c).length, 'asistencias'); assert(suma('pos') > 0 && suma('neg') > 0 && suma('gr') <= suma('neg') && !L.estParcial);
+      const s = Mo.estadisticas(e); assert(s.mejores.length && s.goles.length && s.mejores.every((x, i, a) => !i || a[i - 1].pts >= x.pts) && s.peores.every((x) => x.pts < 0 && !s.mejores.some((y) => y.id === x.id)) && s.goles[0].g === Math.max(...Object.values(L.est).map((x) => x.g)));
+      assert(e.reloj && e.reloj.fichajes >= 0 && e.reloj.liga >= 0 && !e.reloj.parcial); if (s.goles[0]) maxEstado = Math.max(maxEstado, JSON.stringify(Mo.vistaPublica(e)).length); }
     assert.deepStrictEqual([...vistas].sort(), [0, 1, 2], 'tiradas 0, 1 y 2 en los fichajes extra'); if (s % 2) assert(nFin > 0, 'los partidos de personas paran en el resumen');
     assert.strictEqual(e.partido, null); assert.strictEqual(e.fase, 'final'); assert(e.log.some((l) => /gana LALIGA/.test(l.tx)));
     nPart += L.res.length; nExtra += extraN;
@@ -506,5 +511,13 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
       const descansa = !e.liga.cal[e.liga.cal.length - 1].some((m) => [].concat(Array.isArray(m) ? m : Object.values(m)).includes(p.id));
       if (p.pendientes.length) console.log('  (pendiente sin gastar: liga ' + s + ', ' + ids.length + ' equipos, descansaba: ' + descansa + ')'); assert(descansa || p.pendientes.length === 0, 'pendientes consumidos al jugar'); });
   }
+  { // reloj: los parones largos no cuentan y una partida ya empezada se marca como parcial
+    const real = Date.now; let ya = 1e12; Date.now = () => ya; try {
+      const e = Mo.nuevaPartida('RELOJ', 'host'); ['a', 'b'].forEach((j) => Mo.aplicar(e, { t: 'unirse', j, nombre: j })); Mo.aplicar(e, { t: 'iniciar', j: 'host' }); const tira = () => { const t = e.turno; Mo.aplicar(e, { t: t.paso === 'tirar' ? 'tirar' : 'terminar', j: t.j }); };
+      ya += 60000; Mo.aplicar(e, { t: 'tirar', j: e.turno.j }); assert.strictEqual(e.reloj.fichajes, 60000); ya += 3600000; e.turno.pendiente = null; e.turno.paso = 'cierre'; assert(Mo.aplicar(e, { t: 'terminar', j: e.turno.j }).ok); assert.strictEqual(e.reloj.fichajes, 60000, 'un parón no cuenta');
+      delete e.reloj; ya += 1000; assert(Mo.aplicar(e, { t: 'tirar', j: e.turno.j }).ok); assert.strictEqual(e.reloj.parcial, true);
+    } finally { Date.now = real; }
+  }
+  console.log('estado público más grande al terminar una liga:', Math.round(maxEstado / 1024) + ' KB'); assert(maxEstado < 150000, 'cabe en un mensaje de Realtime');
   console.log('OK: ' + LIGAS + ' ligas completas (2–8 equipos, con y sin relleno) · ' + nPart + ' partidos · ' + nPaso + ' pasos de partidos jugados uno a uno · ' + nExtra + ' pasos de fichajes extra');
 }

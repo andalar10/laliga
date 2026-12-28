@@ -494,11 +494,34 @@
       return '<tr class="' + (id === A.yo ? 'turno' : '') + '"><td>' + (['🥇', '🥈', '🥉'][i] && A.E.fase === 'final' ? ['🥇', '🥈', '🥉'][i] : i + 1) + '</td><td class="eq"><span class="dot" style="background:' + colorEq(id) + '"></span> ' + esc(nombreDe(id)) + (id === A.yo ? ' (tú)' : '') + '</td><td>' + t.pj + '</td>' + (mini ? '' : '<td>' + t.g + '</td><td>' + t.e + '</td><td>' + t.p + '</td><td>' + t.gf + '</td><td>' + t.gc + '</td>') + '<td>' + (t.gf - t.gc) + '</td><td><b>' + t.pts + '</b></td></tr>';
     }).join('') + '</table>';
   }
+  /* Duración en minutos u horas, para leer de un vistazo. */
+  const dura = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'menos de 1 min' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
+  function duracionHTML() {
+    const r = A.E.reloj; if (!r) return ''; const tot = r.fichajes + r.liga;
+    return '<div class="card-box"><h3>⏱️ Duración</h3><dl class="cuenta">' + [['Fichajes iniciales', dura(r.fichajes)], ['Liga', dura(r.liga)], ['Total', dura(tot)]].map((x) => '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>').join('') + '</dl><div class="mut sm">Tiempo de juego, sin contar parones de más de 10 minutos.' + (r.parcial ? ' La partida ya estaba empezada: cuenta desde la actualización del juego.' : '') + '</div></div>';
+  }
+  /* Los mejores y los peores de la liga. */
+  function statsLiga() {
+    const s = Mo.estadisticas(A.E); if (!s) return '';
+    const n = (k, uno, var_) => k + ' ' + (k === 1 ? uno : var_);
+    const caja = (tit, l, val, vacio) => '<div class="card-box"><h3>' + tit + '</h3>' + (l.length ? '<ol class="rank">' + l.map((x) => '<li><button data-a="verCarta" data-id="' + esc(x.id) + '"><span class="rk-n"><b>' + esc(Mo.carta(x.id).name) + '</b><span class="mut sm">' + esc(nombreDe(x.eq)) + ' · ' + M(x.precio) + '</span></span><span class="rk-v">' + val(x) + '</span></button></li>').join('') + '</ol>' : '<div class="mut sm">' + vacio + '</div>') + '</div>';
+    const sg = (k) => (k > 0 ? '+' : k < 0 ? '−' : '') + Math.abs(k);
+    return '<h2 class="st-t">Estadísticas de la liga</h2><div class="stats">' +
+      caja('🌟 Más valiosos', s.mejores, (x) => sg(x.pts) + ' pts', 'Aún no destaca nadie') + caja('⚽ Goleadores', s.goles, (x) => n(x.g, 'gol', 'goles'), 'Todavía no hay goles con autor') +
+      caja('👍 Más acciones buenas', s.buenas, (x) => String(x.pos), 'Todavía no hay acciones') + caja('👎 Los peores', s.peores, (x) => sg(x.pts) + ' pts', 'Nadie está en negativo') + '</div>' +
+      '<div class="mut sm st-n">Puntos: gol +3, asistencia de gol +2, acción buena +1, acción mala −1, y −2 más por roja o gol en propia puerta. Las paradas cuentan como buenas y los goles encajados, como malas.' + (s.parcial ? ' La liga ya estaba empezada: solo cuentan los partidos jugados desde la actualización del juego.' : '') + '</div>';
+  }
+  /* Resumen de un partido ya jugado (al pulsarlo en el calendario). */
+  function hojaPartido(k) {
+    const r = A.E.liga.res[k]; const pt = { l: r.l, v: r.v, marcador: { [r.l]: r.gl, [r.v]: r.gv }, goles: r.goles, exp: r.exp };
+    return '<div class="c mut">Jornada ' + (r.j + 1) + '</div>' + marcadorHTML(pt) + resumenPartido(pt, true) + '<button class="pri ancho" data-a="cerrar">Cerrar</button>';
+  }
   function listaJornada(k) {
     const E = A.E; const L = E.liga; const pt = E.partido;
     return L.cal[k].map((par) => {
       const l = par[0], v = par[1]; const r = L.res.find((x) => x.j === k && x.l === l && x.v === v); const en = pt && pt.l === l && pt.v === v;
-      return '<div class="part' + (en ? ' now' : '') + '"><span>' + esc(nombreDe(l)) + '</span><b>' + (r ? r.gl + ' – ' + r.gv : en ? pt.marcador[l] + ' – ' + pt.marcador[v] + ' ⏱️' : 'vs') + '</b><span>' + esc(nombreDe(v)) + '</span></div>';
+      const tag = r ? ['button data-a="verPartido" data-k="' + L.res.indexOf(r) + '" title="Ver el resumen"', 'button'] : ['div', 'div'];
+      return '<' + tag[0] + ' class="part' + (en ? ' now' : '') + '"><span>' + esc(nombreDe(l)) + '</span><b>' + (r ? r.gl + ' – ' + r.gv : en ? pt.marcador[l] + ' – ' + pt.marcador[v] + ' ⏱️' : 'vs') + '</b><span>' + esc(nombreDe(v)) + '</span></' + tag[1] + '>';
     }).join('');
   }
   const HAB_CRACK = [
@@ -566,7 +589,8 @@
     return '<div class="prep"><div class="mut sm c" style="margin:6px 0">' + (pt.listos.includes(p.id) ? 'Ya has confirmado; puedes seguir cambiando hasta que confirme el rival.' : 'Toca un futbolista para cambiarlo de casilla o por un suplente.') + (vac ? ' Tienes ' + vac + (vac > 1 ? ' casillas vacías.' : ' casilla vacía.') : '') + '</div>' + av + campo(p) + '</div>';
   }
   /* Final del partido: quién gana, autores de los goles, expulsados y la última jugada. */
-  function resumenPartido(pt) {
+  const marcadorHTML = (pt) => '<div class="mpart-score"><span style="border-bottom:3px solid ' + colorEq(pt.l) + '">' + esc(nombreDe(pt.l)) + '</span><b>' + pt.marcador[pt.l] + '</b><i>–</i><b>' + pt.marcador[pt.v] + '</b><span style="border-bottom:3px solid ' + colorEq(pt.v) + '">' + esc(nombreDe(pt.v)) + '</span></div>';
+  function resumenPartido(pt, pasado) {
     const gl = pt.marcador[pt.l], gv = pt.marcador[pt.v]; const gana = gl === gv ? null : gl > gv ? pt.l : pt.v; const may = (x) => String(x || '').replace(/^./, (c) => c.toUpperCase());
     const gol = (g) => {
       const [quien, det] = g.tipo === 'gp' ? [may(g.nm), 'en propia puerta'] : g.tipo === 'pc' ? ['Penalti', 'cometido por ' + g.nm] : g.tipo === 'baja' ? ['Gol inicial', 'carta «Baja forma física»'] : g.tipo === 'gol90' ? ["Gol +90'", 'carta de acción']
@@ -575,8 +599,8 @@
     };
     const col = (id) => { const gs = (pt.goles || []).filter((g) => g.eq === id); const ex = (pt.exp && pt.exp[id]) || [];
       return '<div><h3><span class="dot" style="background:' + colorEq(id) + '"></span> ' + esc(nombreDe(id)) + '</h3><ul class="goles">' + (gs.map(gol).join('') || (pt.marcador[id] ? '' : '<li class="mut">Sin goles</li>')) + ex.map((c) => '<li><span aria-hidden="true">🟥</span><div><b>' + esc(Mo.carta(c).name) + '</b><div class="mut sm">expulsado, no juega el próximo partido</div></div></li>').join('') + '</ul></div>'; };
-    const ult = (A.E.radio || []).filter((x) => x.t !== 'fin').pop();
-    return '<div class="card-box fin-p"><h2 class="c">' + (gana ? '🏆 Gana ' + esc(nombreDe(gana)) : '🤝 Empate') + '</h2><div class="c mut sm">' + (gana ? '3 puntos para ' + esc(nombreDe(gana)) : '1 punto para cada uno') + '</div><div class="fin-g">' + col(pt.l) + col(pt.v) + '</div>' + (ult ? '<div class="fin-u"><span class="mut sm">Última jugada</span><div>' + esc(ult.tx) + '</div></div>' : '') + '</div>';
+    const ult = pasado ? null : (A.E.radio || []).filter((x) => x.t !== 'fin').pop(); const sin = gl + gv > (pt.goles || []).filter((g) => !g.anulado).length;
+    return '<div class="card-box fin-p"><h2 class="c">' + (gana ? '🏆 Gana ' + esc(nombreDe(gana)) : '🤝 Empate') + '</h2><div class="c mut sm">' + (gana ? '3 puntos para ' + esc(nombreDe(gana)) : '1 punto para cada uno') + '</div><div class="fin-g">' + col(pt.l) + col(pt.v) + '</div>' + (ult ? '<div class="fin-u"><span class="mut sm">Última jugada</span><div>' + esc(ult.tx) + '</div></div>' : '') + (sin ? '<div class="mut sm fin-u">Hay goles sin autor: se marcaron con una versión anterior del juego.</div>' : '') + '</div>';
   }
   function detallePaso(pt) {
     if (pt.paso === 'alineacion') return prepararAlineacion(pt);
@@ -622,7 +646,7 @@
     }
     const cols = [pt.l, pt.v];
     let h = '<div class="c mut">Jornada ' + (L.j + 1) + ' de ' + L.cal.length + ' · ' + (L.j < L.cal.length / 2 ? '1ª' : '2ª') + ' vuelta</div>';
-    h += '<div class="mpart-score"><span style="border-bottom:3px solid ' + colorEq(pt.l) + '">' + esc(nombreDe(pt.l)) + '</span><b>' + pt.marcador[pt.l] + '</b><i>–</i><b>' + pt.marcador[pt.v] + '</b><span style="border-bottom:3px solid ' + colorEq(pt.v) + '">' + esc(nombreDe(pt.v)) + '</span></div>';
+    h += marcadorHTML(pt);
     h += '<div class="c mut sm">' + (pt.paso === 'fin' ? 'Final del partido' : pt.paso === 'alineacion' ? 'Antes del partido' : 'Jugada ' + Math.min(pt.ronda * 2 + pt.k + 1, 6) + ' de 6 · ' + (pt.jug ? 'línea de ' + LJ.liga.NOM_LINEA[pt.jug.linea] : 'cierre')) + '</div>';
     const marc = '<div class="marc">' + h + '</div>';
     const fin = pt.paso === 'fin'; const paso = fin ? resumenPartido(pt) : '<div class="card-box paso-box"><div class="c b">' + esc(textoPaso(pt)) + '</div>' + detallePaso(pt) + '</div>';
@@ -632,8 +656,8 @@
   }
   function vLiga() {
     const E = A.E; const L = E.liga; if (!L) return '<div class="wrap mut">La liga aún no ha empezado</div>';
-    return '<div class="wrap">' + (E.fase === 'final' ? panelPartido() : '') + '<div class="card-box"><h3>Clasificación</h3>' + tablaLiga(false) + '</div><div class="card-box"><h3>Calendario</h3>' +
-      L.cal.map((jor, k) => '<details' + (k === L.j && E.fase !== 'final' ? ' open' : '') + '><summary><b>Jornada ' + (k + 1) + '</b> <span class="mut sm">' + (k < L.cal.length / 2 ? '1ª vuelta' : '2ª vuelta') + '</span></summary>' + listaJornada(k) + '</details>').join('') + '</div></div>';
+    return '<div class="wrap">' + (E.fase === 'final' ? panelPartido() : '') + '<div class="card-box"><h3>Clasificación</h3>' + tablaLiga(false) + '</div>' + (E.fase === 'final' ? statsLiga() + duracionHTML() : '') + '<div class="card-box"><h3>Calendario</h3><div class="mut sm">Toca un partido jugado para ver su resumen.</div>' +
+      L.cal.map((jor, k) => '<details' + (k === L.j && E.fase !== 'final' ? ' open' : '') + '><summary><b>Jornada ' + (k + 1) + '</b> <span class="mut sm">' + (k < L.cal.length / 2 ? '1ª vuelta' : '2ª vuelta') + '</span></summary>' + listaJornada(k) + '</details>').join('') + '</div>' + (E.fase === 'final' ? '' : statsLiga() + duracionHTML()) + '</div>';
   }
   function barraPartido() {
     const E = A.E; const pt = E.partido; const p = yo(); if (!pt) return '';
@@ -737,7 +761,7 @@
     if (!A.hoja || !A.E) return quitar();
     let h = '';
     try {
-      if (A.hoja.t === 'casilla') h = hojaCasilla(A.hoja.i); else if (A.hoja.t === 'carta') h = hojaCarta(A.hoja.id); else if (A.hoja.t === 'descartes') h = hojaDescartes(A.hoja.id); else if (A.hoja.t === 'filas') h = hojaFilas(A.hoja.id); else if (A.hoja.t === 'robada') h = hojaRobada();
+      if (A.hoja.t === 'casilla') h = hojaCasilla(A.hoja.i); else if (A.hoja.t === 'carta') h = hojaCarta(A.hoja.id); else if (A.hoja.t === 'descartes') h = hojaDescartes(A.hoja.id); else if (A.hoja.t === 'filas') h = hojaFilas(A.hoja.id); else if (A.hoja.t === 'robada') h = hojaRobada(); else if (A.hoja.t === 'partido') h = hojaPartido(A.hoja.k);
     } catch (_) { A.hoja = null; return quitar(); }
     const firma = JSON.stringify(A.hoja) + h.replace(/cm\d+/g, ''); if (d && d.firma === firma) return; // sin cambios: no se pierde ni el foco ni el desplazamiento
     const nueva = !d; const clave = nueva ? null : claveFoco();
@@ -1061,6 +1085,7 @@
     jugarCarta(d) { const a = { t: 'jugar_carta', carta: d.id }; if (d.fila != null) a.fila = +d.fila; if (d.obj) a.objetivo = d.obj; const r = enviar(a); if (!r || r.ok) { A.hoja = null; render(); } },
     elegirFila(d) { A.hoja = { t: 'filas', id: d.id }; renderHoja(); },
     elegirDescarte(d) { A.hoja = { t: 'descartes', id: d.id }; renderHoja(); },
+    verPartido(d) { A.hoja = { t: 'partido', k: +d.k }; renderHoja(); },
     verCarta(d) { A.hoja = { t: 'carta', id: d.id }; renderHoja(); },
     verCasilla(d) { A.hoja = { t: 'casilla', i: +d.i }; renderHoja(); },
     verRobada() { A.hoja = { t: 'robada' }; renderHoja(); },

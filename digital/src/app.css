@@ -327,6 +327,10 @@ table.liga td,table.liga th{padding:4px 5px}
 .act-mini .carta.mini{font-size:1rem;margin:0 auto;max-width:360px}
 .card-box.peq{padding:8px 12px}.card-box.peq h3{font-size:.95em;margin:0 0 4px}.card-box.peq .log{font-size:.85em;max-height:none}.card-box.peq .log>div{padding:3px 8px}
 .fila-j{min-width:0}.fila-j .carta.mini{min-width:0;width:auto;max-width:100%}.fila-j .carta.mini .m-dots{display:none}
+button.part{width:100%;background:none;border:1px solid var(--line);color:inherit;font:inherit;min-height:var(--tap);margin-top:4px;text-align:left}button.part:hover{background:var(--sel)}
+.st-t{margin:var(--sp-4) 0 var(--sp-2)}.stats{display:grid;grid-template-columns:minmax(0,1fr);gap:0 var(--sp-3)}@media(min-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}.st-n{margin-bottom:var(--sp-3)}
+.rank{list-style:none;margin:0;padding:0;counter-reset:r}.rank li{counter-increment:r}.rank li+li{border-top:1px solid var(--line)}.rank button{display:flex;align-items:center;gap:var(--sp-2);width:100%;background:none;border:0;padding:var(--sp-1) 0;text-align:left;font-weight:400;min-height:var(--tap)}.rank button::before{content:counter(r);flex:none;width:1.4em;font-weight:800;color:var(--mut)}
+.rk-n{flex:1;min-width:0;overflow-wrap:anywhere}.rk-n .sm{display:block}.rk-v{flex:none;font-weight:800;font-variant-numeric:tabular-nums}
 /* final del partido */
 .fin-p h2{margin:0;color:#ffd966;overflow-wrap:anywhere}.fin-g{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4);margin-top:var(--sp-3)}.fin-g>div{min-width:0}.fin-g h3{margin:0 0 var(--sp-2);overflow-wrap:anywhere}
 .goles{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2)}.goles li{display:flex;gap:.5em;align-items:flex-start;overflow-wrap:anywhere}.goles li>div{min-width:0}.goles .anul b{text-decoration:line-through;opacity:.7}

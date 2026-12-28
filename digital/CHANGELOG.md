@@ -9,11 +9,14 @@ Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su
 - En los fichajes entre jornadas, la cabecera y la tabla de entrenadores enseñan la **tirada (0/2, 1/2, 2/2)** en lugar de «vuelta 3/3». Durante los partidos, la vuelta ya no sale.
 - «Pasar la mesa a una tele» baja al final de la Mesa, para no quitar sitio durante la partida.
 - El botón se activa un momento después, para no saltarse el resumen con un toque de más al dado.
+- **Partidos pulsables**: en el calendario de la Liga, cada partido jugado abre su resumen, también los de las máquinas.
+- **Estadísticas de la liga**: más valiosos, goleadores, más acciones buenas y los peores, con su equipo y precio. Al tocar un futbolista se ve su carta. Están en la pestaña Liga durante toda la liga y destacadas al terminar.
+- **Duración**: tiempo de juego de los fichajes, de la liga y total, sin contar parones de más de 10 minutos.
 - Corregido: en los penaltis en contra, la radio daba como goleador al defensa que había hecho la falta.
 - La caché de la app pasa a `lj-v30`.
 
 ### Comprobaciones anti-regresión (añadidas)
-66. `tests/test_engine.js`: paso `fin` (espera a las personas, la mesa puede seguir, no cuenta dos veces) y goles anotados iguales al marcador en ligas completas.
+66. `tests/test_engine.js`: estadísticas iguales a la suma de los resúmenes, reloj con parones y tamaño del estado; paso `fin` (espera a las personas, la mesa puede seguir, no cuenta dos veces) y goles anotados iguales al marcador en ligas completas.
 67. `tests/test_resumen.py`: resumen en móvil, tableta, ordenador y tele; autores, VAR y expulsados; botón retardado; dos personas; «Seguir» desde la mesa y paso al tablero.
 
 ## v0.28 — La carta robada enseña la cuenta · 2026-12-28
