@@ -551,17 +551,17 @@
   }
   /* ---------- retransmisión de radio ---------- */
   const rapido = /[?&]rapido=1/.test(location.search);
-  const limpiaVoz = (t) => t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/\s+/g, ' ').trim();
   const narra = () => !A.E || A.E.opciones.narracion !== false; // sin narración: dado breve, sin esperas ni radio
   const dadoMs = () => (narra() ? 3500 : 1700); // lo que dura el dado rodando + el mensaje del número
   const pausaRadio = (x) => (rapido || !narra() ? 0 : Math.max(2500, Math.min(7500, 1800 + x.tx.length * 32)));
-  function hablar(x) {
-    if (!A.voz || !narra() || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  /* La voz la lleva LJ.narrador (src/js/narrador.js): pronunciación, prioridades y cola. `espera` = ms que faltan para que se vea la jugada. */
+  function hablar(x, espera) {
+    if (!A.voz || !narra()) return;
     try {
-      const u = new SpeechSynthesisUtterance(limpiaVoz(x.tx)); u.lang = 'es-ES';
-      const v = (speechSynthesis.getVoices() || []).find((w) => /^es[-_]ES/i.test(w.lang)) || (speechSynthesis.getVoices() || []).find((w) => /^es/i.test(w.lang)); if (v) u.voice = v;
-      u.rate = x.t === 'gol' ? 1.18 : 1.05; u.pitch = x.t === 'gol' ? 1.3 : 1;
-      speechSynthesis.speak(u);
+      const E = A.E, limpio = (n) => String(n).replace(/🤖\s?/g, ''); let equipos;
+      if (E) LJ.narrador.baraja(E.opciones.mazo);
+      if (E && E.partido) equipos = { local: limpio(nombreDe(E.partido.l)), visitante: limpio(nombreDe(E.partido.v)), todos: E.liga ? E.liga.equipos.map((q) => limpio(nombreDe(q.id))) : [] };
+      LJ.narrador.decir(x, { noAntes: Date.now() + (espera || 0), equipos });
     } catch (_) { /* sin voz */ }
   }
   const btnNarrar = () => (A.rol === 'host' ? '<button class="sm" data-a="narrar">' + (narra() ? '⏩ Quitar narración' : '📻 Poner narración') + '</button>' : '');
@@ -569,7 +569,7 @@
     if (!narra()) return '<div class="card-box mesa-log"><h3>Últimas jugadas</h3><div class="log">' + noticias(6) + '</div><div class="row narrar">' + btnNarrar() + '</div></div>';
     const rd = (A.E.radio || []).slice(-4); if (!rd.length) return '';
     const last = rd[rd.length - 1]; const nuevo = last.n > (A.radioVisto || 0); A.radioVisto = last.n;
-    return '<div class="radio-box t-' + esc(last.t) + (nuevo ? ' nuevo' : '') + '"><div class="radio-h"><span class="live">● EN DIRECTO</span><b>📻 LALIGA Radio</b>' + (window.speechSynthesis ? '<button class="sm" data-a="voz" title="Voz del comentarista">' + (A.voz ? '🔊 Voz' : '🔇 Voz') + '</button>' : '') + '</div>' +
+    return '<div class="radio-box t-' + esc(last.t) + (nuevo ? ' nuevo' : '') + '"><div class="radio-h"><span class="live">● EN DIRECTO</span><b>📻 LALIGA Radio</b>' + (LJ.narrador.disponible() ? '<button class="sm" data-a="voz" title="Voz del comentarista">' + (A.voz ? '🔊 Voz' : '🔇 Voz') + '</button>' : '') + '</div>' +
       '<div class="radio-now">' + (last.t === 'gol' ? '<div class="gol-big">¡GOOOOL!</div>' : '') + esc(last.tx) + '</div>' +
       rd.slice(0, -1).reverse().map((x) => '<div class="radio-prev t-' + esc(x.t) + '">' + esc(x.tx) + '</div>').join('') + (A.rol === 'host' ? '<div class="row narrar">' + btnNarrar() + '</div>' : '') + '</div>';
   }
@@ -877,7 +877,7 @@
     let m = $('#mezcla'); if (!A.enSala) { if (m) m.remove(); return; }
     if (!m) { m = document.createElement('div'); m.id = 'mezcla'; $('#capas').appendChild(m); }
     const au = LJ.audio.cfg; const sw = (k, on, ic, tx) => '<button class="mz' + (on ? ' on' : '') + '" data-a="' + k + '"><span>' + ic + ' ' + tx + '</span><b>' + (on ? 'Sí' : 'No') + '</b></button>';
-    m.innerHTML = (A.mezclaAbierta ? '<div class="mz-panel"><div class="mut sm" style="margin-bottom:6px">Sonido</div>' + sw('mus', au.musica, '🎵', 'Música') + sw('fx', au.efectos, '🔊', 'Efectos') + (A.rol === 'host' && A.E ? sw('narrar', narra(), '📻', 'Narración de los partidos') : '') + (window.speechSynthesis && narra() ? sw('voz', A.voz, '🎙️', 'Voz del comentarista') : '') + '</div>' : '');
+    m.innerHTML = (A.mezclaAbierta ? '<div class="mz-panel"><div class="mut sm" style="margin-bottom:6px">Sonido</div>' + sw('mus', au.musica, '🎵', 'Música') + sw('fx', au.efectos, '🔊', 'Efectos') + (A.rol === 'host' && A.E ? sw('narrar', narra(), '📻', 'Narración de los partidos') : '') + (LJ.narrador.disponible() && narra() ? sw('voz', A.voz, '🎙️', 'Voz del comentarista') : '') + '</div>' : '');
     document.querySelectorAll('[data-a="mezcla"]').forEach((x) => { x.textContent = icoSonido(); x.setAttribute('aria-expanded', String(!!A.mezclaAbierta)); });
   }
   /* Enseña una sola vez cada carta de acción robada, cuando el dado ya se ha parado. */
@@ -911,7 +911,7 @@
     if (tj !== A.turnoAnt) { A.turnoAnt = tj; if (tj && tj === A.yo) { toast('🎲 ¡Es tu turno!'); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } }
     if (A.fase0 !== E.fase) { if (A.fase0 === 'lobby' || ['jornadas', 'extra', 'final'].includes(E.fase)) A.tab = null; A.fase0 = E.fase; }
     const rd = E.radio || []; if (A.radioHablado == null) A.radioHablado = rd.length ? rd[rd.length - 1].n : 0;
-    rd.filter((x) => x.n > A.radioHablado).forEach((x) => { A.radioHablado = x.n; setTimeout(() => { hablar(x); try { LJ.audio.sfx({ ini: 'silbato', fin: 'silbato', gol: 'gol', parada: 'parada', roja: 'roja', tiro: 'tiro' }[x.t]); } catch (_) { /* sin audio */ } }, A.frz || 0); A.radioHasta = Math.max(A.radioHasta || 0, Date.now() + (A.frz || 0) + pausaRadio(x)); });
+    rd.filter((x) => x.n > A.radioHablado).forEach((x) => { A.radioHablado = x.n; hablar(x, A.frz); setTimeout(() => { try { LJ.audio.sfx({ ini: 'silbato', fin: 'silbato', gol: 'gol', parada: 'parada', roja: 'roja', tiro: 'tiro' }[x.t]); } catch (_) { /* sin audio */ } }, A.frz || 0); A.radioHasta = Math.max(A.radioHasta || 0, Date.now() + (A.frz || 0) + pausaRadio(x)); });
     const enFin = !!(E.partido && E.partido.paso === 'fin'); if (enFin && !A.enFin) { A.finDesde = Date.now() + (A.frz || 0) + (rapido ? 0 : 1500); if (A.yo && A.tab !== 'mesa') A.tab = 'partido'; } A.enFin = enFin;
     const mi = !enFin && !!A.yo && Mo.pendientesPartido(E).some((x) => x.eq === A.yo);
     if (mi && !A.miTirada) { toast(E.partido.paso === 'alineacion' ? '📋 Ajusta tu alineación: empieza tu partido' : '🎲 ¡Te toca en el partido!'); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); }
@@ -970,7 +970,7 @@
     if (sinNadie) R.Host.borrar(sinNadie); // una sala en la que no llegó a entrar nadie no se guarda
     if (olvidar || sinNadie) sesion(null);
     /* Nada de esta partida debe pasar a la siguiente: fichas, narración, dado congelado, mano y avisos en marcha. */
-    [A.aterrT1, A.aterrT2, A.robT, A.congT].forEach(clearTimeout); try { speechSynthesis.cancel(); } catch (_) { /* sin voz */ }
+    [A.aterrT1, A.aterrT2, A.robT, A.congT].forEach(clearTimeout); try { LJ.narrador.callar(); } catch (_) { /* sin voz */ }
     Object.assign(A, { posAnt: null, aterr: null, radioHablado: null, radioHasta: 0, congela: 0, frz: 0, robVista: null, P: { mano: [] }, red: '' });
     Object.assign(A, { enSala: false, rol: null, E: null, yo: null, tab: null, hoja: null, dadoVisto: -1, turnoAnt: null, fase0: null, miTirada: false, vivo: true });
     document.body.classList.remove('mesa-on'); render();
@@ -1049,11 +1049,11 @@
       }
       render();
     },
-    narrar() { A.radioHasta = 0; try { speechSynthesis.cancel(); } catch (_) { /* sin voz */ } enviar({ t: 'opciones', opciones: { narracion: !narra() } }); render(); },
+    narrar() { A.radioHasta = 0; try { LJ.narrador.callar(); } catch (_) { /* sin voz */ } enviar({ t: 'opciones', opciones: { narracion: !narra() } }); render(); },
     voz() {
       A.voz = !A.voz; R.LS.set('lj_voz', A.voz);
-      if (A.voz) { try { speechSynthesis.cancel(); } catch (_) { /* nada */ } hablar({ tx: 'Radio conectada. Que ruede el balón.', t: 'n' }); }
-      else { try { speechSynthesis.cancel(); } catch (_) { /* nada */ } }
+      if (A.voz) { try { LJ.narrador.callar(); } catch (_) { /* nada */ } hablar({ tx: 'Radio conectada. Que ruede el balón.', t: 'n' }); }
+      else { try { LJ.narrador.callar(); } catch (_) { /* nada */ } }
       render(); pintarMezcla();
     },
     mezcla() { A.mezclaAbierta = !A.mezclaAbierta; pintarMezcla(); },

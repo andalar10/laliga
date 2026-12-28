@@ -10,7 +10,7 @@ rd = lambda p: open(p, encoding='utf-8').read()
 safe = lambda t: t.replace('</script', '<\\/script')
 mazos = [json.load(open(f, encoding='utf-8')) for f in glob.glob(S('data', '*.json'))]
 mazos.sort(key=lambda m: (m['id'] != 'laliga', m['id']))  # LaLiga siempre la primera opción
-orden = ['board', 'formations', 'liga', 'engine', 'bots', 'cripto', 'net', 'visual', 'audio', 'mazodb', 'ui', 'editor']
+orden = ['board', 'formations', 'liga', 'engine', 'bots', 'cripto', 'net', 'visual', 'audio', 'mazodb', 'narrador', 'ui', 'editor']
 html = rd(S('index.template.html'))
 html = html.replace('/*@CSS@*/', rd(S('app.css')))
 html = html.replace('/*@CONFIG@*/', safe(rd(S('config.js'))))
@@ -32,4 +32,7 @@ for f in glob.glob(S('icons', '*.png')):
 os.makedirs(os.path.join(R, 'dist', 'audio'), exist_ok=True)
 for f in glob.glob(S('audio', '*.mp3')):
     shutil.copy(f, os.path.join(R, 'dist', 'audio', os.path.basename(f)))
+os.makedirs(os.path.join(R, 'dist', 'narrador'), exist_ok=True)
+for f in glob.glob(S('narrador', '*.json')):  # pronunciación de cada baraja
+    shutil.copy(f, os.path.join(R, 'dist', 'narrador', os.path.basename(f)))
 print('OK dist/index.html', round(len(html) / 1024), 'KB ·', len(mazos), 'mazo(s):', ', '.join(m['id'] for m in mazos))

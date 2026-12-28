@@ -2,6 +2,17 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.30 — Narrador con mejor pronunciación y prioridades · 2026-12-28
+
+- La voz de **LALIGA Radio** pronuncia los nombres extranjeros con un diccionario por baraja (`src/narrador/*.json`) y lee bien marcadores, formaciones, minutos y dinero. En pantalla no cambia nada.
+- **Los goles, penaltis, rojas y el VAR tienen prioridad**: cortan el comentario que esté sonando en lugar de esperar detrás de él. Lo que se queda viejo ya no se lee.
+- La voz sigue siendo la del dispositivo. Queda preparada, y apagada, una voz en la nube (`narrador` en `config.js`), que no envía los nombres de los entrenadores.
+- `src/js/narrador.js` es un fichero compilado: se genera desde el proyecto `narrador` y no se edita a mano. La caché de la app pasa a `lj-v31`.
+
+### Comprobaciones anti-regresión (añadidas)
+68. `tests/test_narrador.py`: el texto en pantalla no lleva fonética, un gol corta el comentario, el resultado no suena antes de que pare el dado, y los botones de voz y narración callan al instante.
+69. `grep`: `LJ.narrador` en `ui.js` (`decir`, `callar`, `disponible`, `baraja`); `narrador` en `build.py`.
+
 ## v0.29 — Resumen al terminar cada partido y contador de tiradas · 2026-12-28
 
 - Tras la última tirada ya no se salta al tablero: sale el **final del partido**, con el resultado, quién gana, los **autores de los goles** (y asistencias, penaltis, propia puerta, VAR y cartas), los expulsados, la última jugada y la clasificación.
