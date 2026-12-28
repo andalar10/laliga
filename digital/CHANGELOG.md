@@ -2,6 +2,19 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.29 — Resumen al terminar cada partido y contador de tiradas · 2026-12-28
+
+- Tras la última tirada ya no se salta al tablero: sale el **final del partido**, con el resultado, quién gana, los **autores de los goles** (y asistencias, penaltis, propia puerta, VAR y cartas), los expulsados, la última jugada y la clasificación.
+- Se queda en pantalla hasta pulsar **Seguir**. Si jugaban dos personas, espera a las dos; la mesa puede seguir por todos. Los partidos entre máquinas no paran.
+- En los fichajes entre jornadas, la cabecera y la tabla de entrenadores enseñan la **tirada (0/2, 1/2, 2/2)** en lugar de «vuelta 3/3». Durante los partidos, la vuelta ya no sale.
+- El botón se activa un momento después, para no saltarse el resumen con un toque de más al dado.
+- Corregido: en los penaltis en contra, la radio daba como goleador al defensa que había hecho la falta.
+- La caché de la app pasa a `lj-v30`.
+
+### Comprobaciones anti-regresión (añadidas)
+66. `tests/test_engine.js`: paso `fin` (espera a las personas, la mesa puede seguir, no cuenta dos veces) y goles anotados iguales al marcador en ligas completas.
+67. `tests/test_resumen.py`: resumen en móvil, tableta, ordenador y tele; autores, VAR y expulsados; botón retardado; dos personas; «Seguir» desde la mesa y paso al tablero.
+
 ## v0.28 — La carta robada enseña la cuenta · 2026-12-28
 
 - Las cartas de acción que mueven dinero (sanciones, ingresos y fin de contrato) enseñan **la cuenta de la tirada**: lo que tenías, lo cobrado al pasar por SALIDA si pasaste, la carta y lo que te queda.

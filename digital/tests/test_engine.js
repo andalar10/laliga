@@ -365,7 +365,8 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
     // al terminar el partido, la sanción se guarda y en el siguiente partido no está alineado
     const pa = Mo.jug(e, 'a'); pa.slots.find((s) => s.pos === 'DEF').carta = roja; const sup = crear('DEF', 'PB'); pa.suplentes = [sup];
     pt.ronda = 2; pt.k = 1; pt.jug = nueva('b', 'DEL'); pt.al.b.filter((s) => s.pos === 'DEL').forEach((s) => { s.carta = crear('DEL', 'PB'); });
-    assert(dado(e, 'b', 1, 1).ok); assert(!e.partido, 'sin cartas +90 el partido se cierra solo'); assert.deepStrictEqual(e.liga.sanc.a, [roja]);
+    assert(dado(e, 'b', 1, 1).ok); assert.strictEqual(e.partido.paso, 'fin', 'sin cartas +90 el partido se cierra solo'); assert.deepStrictEqual(e.liga.sanc.a, [roja]);
+    ['a', 'b'].forEach((j) => assert(Mo.aplicar(e, { t: 'listo', j }, mulberry(5)).ok));
     assert.strictEqual(e.fase, 'extra', 'con 2 equipos y sin relleno la jornada es un solo partido: toca fichajes extra');
     saltarExtra(e); confirmar(e); const pt2 = e.partido; assert(pt2, 'empieza el segundo partido (vuelta)');
     assert(pt2.al.a.every((s) => s.carta !== roja), 'el sancionado no se alinea'); assert(pt2.al.a.some((s) => s.carta === sup), 'lo sustituye un suplente de su demarcación');
@@ -427,7 +428,11 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
     pt.k = 1; pt.jug = nueva('b', 'DEL');
     assert(dado(e, 'b', 1, 1).ok); assert.strictEqual(pt.paso, 'mas90'); assert.strictEqual(e.partido, pt, 'espera a quien tiene la carta');
     assert(!Mo.aplicar(e, { t: 'jugar_gol90', j: 'b', carta: g }).ok, 'la carta no es de b');
-    assert(Mo.aplicar(e, { t: 'jugar_gol90', j: 'a', carta: g }).ok); assert(!e.partido, 'se cierra al quedarse sin cartas');
+    assert(Mo.aplicar(e, { t: 'jugar_gol90', j: 'a', carta: g }).ok); assert.strictEqual(pt.paso, 'fin', 'se cierra al quedarse sin cartas'); assert.strictEqual(e.partido, pt, 'el resultado espera en pantalla');
+    assert.deepStrictEqual(pt.goles, [{ eq: 'a', tipo: 'gol90' }]); assert(!Mo.aplicar(e, { t: 'dado', j: 'a' }).ok); assert(!Mo.aplicar(e, { t: 'listo', j: 'zz' }).ok, 'un extraño no puede seguir');
+    { const f = JSON.parse(JSON.stringify(e)); assert(Mo.aplicar(f, { t: 'listo', j: f.hostId }, mulberry(5)).ok, 'la mesa sigue por todos'); assert(!f.partido || f.partido.paso !== 'fin'); assert.strictEqual(f.liga.res.length, 1); }
+    assert(Mo.aplicar(e, { t: 'listo', j: 'a' }, mulberry(5)).ok); assert.strictEqual(e.partido, pt, 'espera a la otra persona'); assert.deepStrictEqual(Mo.pendientesPartido(e), [{ eq: 'b', tipo: 'fin' }]);
+    assert(Mo.aplicar(e, { t: 'listo', j: 'b' }, mulberry(5)).ok); assert(!e.partido || e.partido !== pt, 'y sigue'); assert.strictEqual(e.liga.res.length, 1, 'el partido cuenta una sola vez');
     assert.deepStrictEqual(e.liga.res[0], { j: 0, l: pt.l, v: pt.v, gl: pt.l === 'a' ? 1 : 0, gv: pt.v === 'a' ? 1 : 0 });
     assert.strictEqual(e.liga.tabla.a.pts, 3); assert.strictEqual(e.liga.tabla.b.pts, 0);
   }
@@ -476,11 +481,14 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
       assert(p && !p.bot, 'alguien tiene que poder actuar en la fase ' + e.fase + ' (seed ' + s + ')');
       p.bot = true; try { a = LJ.bots.decidir(e, rng); } finally { p.bot = false; } return a;
     };
+    let nFin = 0; const vistas = new Set();
     let pasos = 0, extraN = 0; const fases = new Set();
     while (e.fase !== 'final') {
       if (++pasos > 300000) throw new Error('liga sin terminar (seed ' + s + ', fase ' + e.fase + ')');
       fases.add(e.fase); if (e.fase === 'extra') extraN++; if (e.fase === 'jornadas' && e.partido) nPaso++;
       const a = accionPara(); assert(a, 'sin acción (fase ' + e.fase + ')');
+      if (e.partido && e.partido.paso === 'fin') { const q = e.partido; [q.l, q.v].forEach((id) => assert.strictEqual((q.goles || []).filter((g) => g.eq === id && !g.anulado).length, q.marcador[id], 'autores = marcador')); nFin++; }
+      if (e.fase === 'extra') e.jugadores.forEach((p) => { const x = Mo.tiradasExtra(e, p.id); assert(x >= 0 && x <= 2); if (e.turno.j === p.id) vistas.add(x); });
       const r = Mo.aplicar(e, a, rng); assert(r.ok, 'acción rechazada ' + JSON.stringify(a) + ' → ' + r.error + ' (fase ' + e.fase + ', seed ' + s + ')');
       if (pasos % 9 === 0) invariantes(e);
     }
@@ -491,6 +499,7 @@ assert.strictEqual(Object.keys(LJ.mazos)[0], 'laliga');
     assert.strictEqual(L.res.length, ids.length * (ids.length - 1), 'todos los partidos de ida y vuelta');
     const gf = ids.reduce((a, id) => a + T[id].gf, 0), gc = ids.reduce((a, id) => a + T[id].gc, 0); assert.strictEqual(gf, gc, 'goles a favor = en contra');
     ids.forEach((id) => { assert.strictEqual(T[id].g + T[id].e + T[id].p, T[id].pj); assert.strictEqual(T[id].pts, 3 * T[id].g + T[id].e); });
+    assert.deepStrictEqual([...vistas].sort(), [0, 1, 2], 'tiradas 0, 1 y 2 en los fichajes extra'); if (s % 2) assert(nFin > 0, 'los partidos de personas paran en el resumen');
     assert.strictEqual(e.partido, null); assert.strictEqual(e.fase, 'final'); assert(e.log.some((l) => /gana LALIGA/.test(l.tx)));
     nPart += L.res.length; nExtra += extraN;
     e.jugadores.forEach((p) => { assert(p.mano.every((id) => ['elim_fila', 'elim_mercado', 'ficha_descartes', 'gol90', 'var'].includes(Mo.accion(id).k)), 'manos coherentes'); // con equipos impares y sin relleno, quien descansa en la última jornada puede quedarse con una carta sin partido en el que gastarla

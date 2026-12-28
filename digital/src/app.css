@@ -327,6 +327,10 @@ table.liga td,table.liga th{padding:4px 5px}
 .act-mini .carta.mini{font-size:1rem;margin:0 auto;max-width:360px}
 .card-box.peq{padding:8px 12px}.card-box.peq h3{font-size:.95em;margin:0 0 4px}.card-box.peq .log{font-size:.85em;max-height:none}.card-box.peq .log>div{padding:3px 8px}
 .fila-j{min-width:0}.fila-j .carta.mini{min-width:0;width:auto;max-width:100%}.fila-j .carta.mini .m-dots{display:none}
+/* final del partido */
+.fin-p h2{margin:0;color:#ffd966;overflow-wrap:anywhere}.fin-g{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4);margin-top:var(--sp-3)}.fin-g>div{min-width:0}.fin-g h3{margin:0 0 var(--sp-2);overflow-wrap:anywhere}
+.goles{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2)}.goles li{display:flex;gap:.5em;align-items:flex-start;overflow-wrap:anywhere}.goles li>div{min-width:0}.goles .anul b{text-decoration:line-through;opacity:.7}
+.fin-u{margin-top:var(--sp-3);padding-top:var(--sp-3);border-top:1px solid var(--line)}
 /* radio */
 .radio-box{background:linear-gradient(160deg,#1b2340,#0e1224);border:1px solid #ffffff2a;border-radius:16px;padding:12px 14px;margin:10px 0}
 .radio-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}.radio-h b{flex:1}.radio-h .live{color:#ff5a5a;font-size:.8em;font-weight:800;letter-spacing:.08em;animation:parp 1.2s infinite}
