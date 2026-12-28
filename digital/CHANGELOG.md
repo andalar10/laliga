@@ -2,6 +2,14 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.27 — «Sigue hasta el final» por defecto · 2026-12-28
+
+- En las partidas nuevas, «Al completar las vueltas…» viene marcado en **«sigue hasta el final»**: quien acaba sus vueltas sigue jugando turnos hasta que las completan todos. «Deja de jugar» se puede elegir igual que antes.
+- Las partidas ya creadas conservan la opción que tenían. La caché de la app pasa a `lj-v28`.
+
+### Comprobaciones anti-regresión (añadidas)
+64. `tests/test_engine.js`: el valor por defecto de `finVueltas` es `seguir`.
+
 ## v0.26 — Crear la partida en el móvil y pasar la mesa a la tele después · 2026-12-27
 
 - **Crear partida para varios** ofrece dos caminos: «Jugar desde aquí» (creas la partida y juegas en el mismo dispositivo) o «Esta pantalla es la mesa» (como hasta ahora).

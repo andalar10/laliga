@@ -166,6 +166,7 @@ function partida(seed, nJug, opts, stats) {
 const N = parseInt(process.argv[2] || '120', 10);
 const stats = { acciones: {}, clausulazos: 0, deudas: 0, rechazos: 0, turnos: 0 };
 let k = 0;
+assert.strictEqual(Mo.nuevaPartida('DEFECT', 'host').opciones.finVueltas, 'seguir', 'por defecto, quien acaba sigue hasta el final');
 for (let s = 1; s <= N; s++) {
   const nJug = 2 + (s % 5); const dados = s % 2 ? 1 : 2; const finVueltas = s % 3 ? 'detener' : 'seguir';
   partida(s * 7919, nJug, { dados, finVueltas, mazo: MAZOS[s % MAZOS.length] }, stats); k++;

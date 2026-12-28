@@ -11,7 +11,7 @@
 
   const COLORES = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fa5'];
   const NOM_COLOR = ['Rojo', 'Azul', 'Verde', 'Amarillo', 'Morado', 'Naranja', 'Turquesa', 'Rosa'];
-  const OPCIONES = { mazo: 'laliga', dados: 1, reglasPropias: true, vueltas: 3, dineroInicial: 150, finVueltas: 'detener', tacticas: 'azar', bots: 0, maxJugadores: 8, relleno: 'auto', narracion: true };
+  const OPCIONES = { mazo: 'laliga', dados: 1, reglasPropias: true, vueltas: 3, dineroInicial: 150, finVueltas: 'seguir', tacticas: 'azar', bots: 0, maxJugadores: 8, relleno: 'auto', narracion: true };
   const KEYS = {
     'Baja forma física': 'baja_forma', 'Tarjeta roja': 'tarjeta_roja', 'Finalización de contrato': 'contrato',
     'Sanción 7M': 'sancion7', 'Sanción 4M': 'sancion4', 'Eliminación de fila': 'elim_fila',
