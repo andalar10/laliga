@@ -682,12 +682,18 @@
     }
     return h + '<div class="row">' + acc + '<button class="grow" data-a="cerrar">Cerrar</button></div></div>';
   }
+  /* La cuenta de la tirada: lo que se tenía, lo cobrado al pasar por SALIDA, la carta y lo que queda. */
+  function cuentaRobada(r, c, p) {
+    const d = r.din; if (!d || !p) return ''; const sg = (n) => (n < 0 ? '−' : '+') + M(Math.abs(n)); const pe = A.E.turno && A.E.turno.j === p.id && A.E.turno.pendiente;
+    const fin = !d.debe ? [p.dinero === d.queda ? 'Te quedan' : 'Te quedaron', M(d.queda)] : pe && pe.tipo === 'deuda' ? ['Te faltan (vende futbolistas)', M(Math.max(0, pe.importe - p.dinero))] : ['Vendiste futbolistas', 'pagada'];
+    return '<dl class="cuenta">' + [['Tenías', M(d.antes)]].concat(d.salida ? [['Paso por SALIDA', sg(d.salida)]] : [], [[c.nombre, sg(d.carta)], fin]).map((x) => '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>').join('') + '</dl>';
+  }
   /* Carta de acción recién robada: se enseña en grande con lo que ha provocado y dónde queda. */
   function hojaRobada() {
     const r = A.P.robada; const c = Mo.accion(r.id); const p = yo();
     const guardada = A.P.mano.includes(r.id); const espera = c.k === 'baja_forma' || c.k === 'tarjeta_roja';
     const li = (r.tx || []).map((x) => '<div>' + esc(x) + '</div>').join('');
-    return '<div class="robada"><h3 class="c">🃏 Has robado una carta de acción</h3>' + accionHTML(r.id, usoAccion(r.id)) +
+    return '<div class="robada"><h3 class="c">🃏 Has robado una carta de acción</h3>' + accionHTML(r.id, usoAccion(r.id)) + cuentaRobada(r, c, p) +
       '<div class="aviso">' + (guardada ? 'Guardada en <b>Mi equipo</b>. Solo tú la ves.' : espera ? 'Se aplicará en tu próxima jornada. La tienes en <b>Mi equipo</b>.' : (li || 'Carta ya utilizada.')) + '</div>' +
       '<div class="c">Tienes <b>💶 ' + M(p.dinero) + '</b></div><div class="row" style="margin-top:10px"><button class="pri grow" data-a="cerrar">Entendido</button></div></div>';
   }

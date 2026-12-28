@@ -2,6 +2,15 @@
 
 Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su lista de comprobaciones anti-regresión.
 
+## v0.28 — La carta robada enseña la cuenta · 2026-12-28
+
+- Las cartas de acción que mueven dinero (sanciones, ingresos y fin de contrato) enseñan **la cuenta de la tirada**: lo que tenías, lo cobrado al pasar por SALIDA si pasaste, la carta y lo que te queda.
+- Si no llega para pagar, dice cuánto falta y que hay que vender futbolistas; se actualiza con cada venta.
+- Las reglas no cambian: SALIDA se cobra antes de resolver la casilla. La caché de la app pasa a `lj-v29`.
+
+### Comprobaciones anti-regresión (añadidas)
+65. `tests/test_carta_accion.py`: la cuenta con SALIDA (3 + 6 − 7 = 2), sin SALIDA, con deuda y tras vender; sin cuenta en las cartas que no mueven dinero.
+
 ## v0.27 — «Sigue hasta el final» por defecto · 2026-12-28
 
 - En las partidas nuevas, «Al completar las vueltas…» viene marcado en **«sigue hasta el final»**: quien acaba sus vueltas sigue jugando turnos hasta que las completan todos. «Deja de jugar» se puede elegir igual que antes.

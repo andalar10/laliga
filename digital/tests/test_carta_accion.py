@@ -29,6 +29,21 @@ with sync_playwright() as p:
         pg.click('.sheet [data-a=cerrar]'); pg.evaluate('LJ.ui.A.host.publicar()'); pg.wait_for_timeout(60)
         assert not pg.query_selector('.sheet'), 'se enseña una sola vez'
         pg.click('.barra [data-a=verRobada]'); pg.wait_for_selector('.sheet .robada'); pg.click('.sheet [data-a=cerrar]')
+    # La cuenta de la tirada: con SALIDA, sin ella, con deuda y tras vender; y nada si la carta no mueve dinero
+    def cuenta(k, din, salida, ficha=False):
+        pg.evaluate(PREP, k); pg.evaluate("""([din,salida,ficha])=>{const A=LJ.ui.A,e=A.host.e,p=e.jugadores.find(x=>x.id===A.yo);p.dinero=din;p.slots.forEach(s=>{s.carta=null});p.suplentes=[];
+          if(ficha){const s=p.slots[1],s2=p.slots[2];for(const x of [s,s2]){const id=LJ.mazo.idsJ.find(i=>LJ.mazo.jug[i].pos===x.pos&&!p.slots.some(y=>y.carta===i));x.carta=id;e.pagado[id]=6}}
+          const C=LJ.tablero.CASILLAS;if(salida){p.casilla=C.length-1;const i=C.findIndex((c,n)=>n>0&&n<6&&c.tipo==='accion');Math.random=()=>i/6+.01}A.host.publicar()}""", [din, salida, ficha])
+        pg.evaluate("LJ.ui.ACC.tab({t:'tablero'})"); pg.click('.barra [data-a=tirar]'); pg.wait_for_selector('.sheet .robada'); pg.wait_for_selector('.dado-ov', state='detached')
+        return pg.evaluate("[...document.querySelectorAll('.cuenta div')].map(d=>d.querySelector('dt').textContent+' '+d.querySelector('dd').textContent)")
+    r = cuenta('sancion7', 3, True) ; print(r); pg.screenshot(path=f'{out}/cuenta_salida.png'); assert r == ['Tenías 3M', 'Paso por SALIDA +6M', 'Sanción 7M −7M', 'Te quedan 2M'], r; pg.click('.sheet [data-a=cerrar]')
+    r = cuenta('ingreso4', 10, False); assert r == ['Tenías 10M', 'Ingresos 4M +4M', 'Te quedan 14M'], r; pg.click('.sheet [data-a=cerrar]')
+    r = cuenta('sancion7', 3, False); assert r == ['Tenías 3M', 'Sanción 7M −3M', 'Te quedan 0M'], r; pg.click('.sheet [data-a=cerrar]')
+    r = cuenta('sancion7', 3, False, True); pg.screenshot(path=f'{out}/cuenta_deuda.png'); assert r == ['Tenías 3M', 'Sanción 7M −7M', 'Te faltan (vende futbolistas) 4M'], r
+    ven = "()=>{const A=LJ.ui.A;const id=A.host.e.jugadores.find(x=>x.id===A.yo).slots.find(s=>s.carta).carta;return A.host.aplicar({t:'vender',j:A.yo,carta:id})}"
+    fin = "[...document.querySelectorAll('.cuenta dd')].pop().textContent"
+    assert pg.evaluate(ven)['ok']; pg.evaluate("LJ.ui.ACC.verRobada()"); assert pg.evaluate(fin) == '1M'; assert pg.evaluate(ven)['ok']; pg.evaluate("LJ.ui.ACC.verRobada()"); assert pg.evaluate(fin) == 'pagada' and pg.evaluate("LJ.ui.A.host.e.jugadores.find(x=>x.id===LJ.ui.A.yo).dinero") == 2; pg.click('.sheet [data-a=cerrar]')
+    assert cuenta('var', 10, True) == []; pg.click('.sheet [data-a=cerrar]')
     # Jugarla desde la propia ventana
     pg.evaluate(PREP, 'elim_fila'); pg.click('.barra [data-a=tirar]'); pg.click('.sheet .robada [data-a=elegirFila]')
     antes = pg.evaluate("LJ.ui.A.E.mercado"); vis = pg.inner_text('.sheet .fila-pick').lower()

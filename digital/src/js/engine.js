@@ -167,7 +167,7 @@
   function robarAccion(e, p, rng) {
     if (!e.accionMazo.length) e.accionMazo = barajar(e.accionDescartes.splice(0), rng);
     if (!e.accionMazo.length) { log(e, 'No quedan cartas de acción'); return; }
-    const id = e.accionMazo.pop(); const c = accion(id); const n0 = e.logN;
+    const id = e.accionMazo.pop(); const c = accion(id); const n0 = e.logN; const d0 = p.dinero; const sal = e.turno.salida || 0;
     const secreta = !['contrato', 'sancion7', 'sancion4', 'ingreso7', 'ingreso4'].includes(c.k); // las que se guardan son secretas: solo las ve quien las roba
     log(e, p.nombre + ' roba ' + (secreta ? 'una carta de acción' : '«' + c.nombre + '»'), p.id);
     switch (c.k) {
@@ -180,6 +180,8 @@
       default: p.mano.push(id); // elim_fila, elim_mercado, ficha_descartes, gol90, var: se guardan (privadas)
     }
     p.robada = { n: e.logN, id, tx: e.log.filter((l) => l.n > n0 + 1).map((l) => l.tx) }; // privada: su dueño la ve en grande con lo que ha provocado
+    const deu = e.turno.pendiente && e.turno.pendiente.tipo === 'deuda' ? e.turno.pendiente.importe : 0;
+    if (deu || p.dinero !== d0) p.robada.din = { antes: d0 - sal, salida: sal, carta: deu ? -deu : p.dinero - d0, queda: p.dinero, debe: !!deu }; // la cuenta de esta tirada, con lo cobrado en SALIDA
   }
 
   /* ---------- clausulazo ---------- */
@@ -240,9 +242,9 @@
     const total = vals.reduce((a, b) => a + b, 0);
     e.dados = { seq: e.dados.seq + 1, valores: vals, quien: p.id, motivo: 'mover' };
     const N = TB().N; const bruto = p.casilla + total; const pasadas = Math.floor(bruto / N); const hasta = bruto % N;
-    p.casilla = hasta; delete p.robada;
+    p.casilla = hasta; delete p.robada; e.turno.salida = 0;
     for (let k = 1; k <= pasadas; k++) {
-      p.vueltas++; const exacto = k === pasadas && hasta === 0; const cobro = exacto ? 9 : 6; p.dinero += cobro;
+      p.vueltas++; const exacto = k === pasadas && hasta === 0; const cobro = exacto ? 9 : 6; p.dinero += cobro; e.turno.salida += cobro;
       log(e, p.nombre + (exacto ? ' cae justo en SALIDA' : ' pasa por SALIDA') + ' (vuelta ' + p.vueltas + ') y cobra ' + M(cobro), p.id);
     }
     log(e, p.nombre + ' saca ' + vals.join(' + ') + (n > 1 ? ' = ' + total : '') + ' → ' + TB().CASILLAS[hasta].nombre, p.id);
