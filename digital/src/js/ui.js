@@ -408,7 +408,10 @@
     const E = A.E; if (A.rol !== 'mesa' || !A.numPant || !E.jugadores.some((p) => p.id === E.hostId)) return '';
     return '<div class="aviso row"><span class="grow">📺 Pantalla <b>' + esc(A.numPant) + '</b>. La partida la lleva el dispositivo de <b>' + esc(nombreDe(E.hostId)) + '</b>: acepta allí para que esta pantalla sea la mesa.</span><button class="sm" data-a="pedirMesa">Volver a pedirlo</button></div>';
   }
-  function vMesa() { const av = A.rol === 'mesa' ? avisoPantalla() : A.rol === 'host' && A.yo && A.E.fase !== 'final' ? '<button class="sm ancho" style="margin-bottom:var(--sp-3)" data-a="conectarTele">📺 Pasar la mesa a una tele</button>' : ''; return vMesaCuerpo(av); }
+  function vMesa() { // pasar la mesa a una tele no hace falta durante la partida: al final del todo
+    const pasar = A.rol === 'host' && A.yo && A.E.fase !== 'final' ? '<div class="wrap c pasar-tele"><button class="sm" data-a="conectarTele">📺 Pasar la mesa a una tele</button></div>' : '';
+    return vMesaCuerpo(A.rol === 'mesa' ? avisoPantalla() : '') + pasar;
+  }
   function vMesaCuerpo(av) { // `av` va en la columna lateral: el tablero tiene que caber entero
     const cerrado = !!R.LS.get('lj_marcador_cerrado'); // el bloque de entrenadores se puede contraer para ver más jugadas
     const E = A.E; const log = (n) => '<div class="card-box mesa-log"><h3>Últimas jugadas</h3><div class="log">' + noticias(n) + '</div></div>';

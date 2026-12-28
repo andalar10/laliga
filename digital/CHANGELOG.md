@@ -7,6 +7,7 @@ Registro de **funcionalidades** (no de commits técnicos). Cada entrada lleva su
 - Tras la última tirada ya no se salta al tablero: sale el **final del partido**, con el resultado, quién gana, los **autores de los goles** (y asistencias, penaltis, propia puerta, VAR y cartas), los expulsados, la última jugada y la clasificación.
 - Se queda en pantalla hasta pulsar **Seguir**. Si jugaban dos personas, espera a las dos; la mesa puede seguir por todos. Los partidos entre máquinas no paran.
 - En los fichajes entre jornadas, la cabecera y la tabla de entrenadores enseñan la **tirada (0/2, 1/2, 2/2)** en lugar de «vuelta 3/3». Durante los partidos, la vuelta ya no sale.
+- «Pasar la mesa a una tele» baja al final de la Mesa, para no quitar sitio durante la partida.
 - El botón se activa un momento después, para no saltarse el resumen con un toque de más al dado.
 - Corregido: en los penaltis en contra, la radio daba como goleador al defensa que había hecho la falta.
 - La caché de la app pasa a `lj-v30`.
